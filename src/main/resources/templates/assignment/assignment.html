@@ -19,12 +19,26 @@
         после выдачи, виден. У материала назван узел, на котором он лежит.
 
         «Не сдано» приходит из сервиса вычисленным (инвариант 12).
+
+        Страница рабочего места (ADR-0066, design.md tablet-shell, Р4):
+        слева — та же сводка с отбором из адреса (assignment/summary :: pane),
+        справа — Задание в .card-body. Ссылка списка меняет только карточку;
+        «К списку» видна в однопанельном режиме и ведёт на сводку с тем же
+        отбором. Формы карточки меняют обе панели: после удаления сводка
+        обновляется вместе с карточкой, отказ показывается раскрытым блоком
+        действия (ADR-0042) — это та же разметка. «Показать ученику» —
+        обычная ссылка: показ условия идёт на весь экран, не в панель.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/assignments')}}">← К Заданиям</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{assignment/summary :: pane(${listed.assignment.id})}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body">
+<p class="to-list"><a th:href="@{${shell.carried(query.link('/assignments'))}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Задание для ' + ${listed.studentName}">Задание для Иванов Пётр</h1>
@@ -59,6 +73,7 @@
         <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
            th:text="'№ ' + ${problem.number}">№ 12</a>
         <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
+        <a class="btn" th:href="@{/problems/{id}/show(id=${problem.problem.id.value},from=${shell.here})}">Показать ученику</a>
         <p class="marks"
            th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
         <p class="marks"
@@ -84,7 +99,8 @@
     <details class="more" name="assignment-actions" th:attr="open=${shell.opened('/due-date')} ? 'open'">
         <summary>Срок</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{/assignments/{id}/due-date(id=${listed.assignment.id.value})}">
+            <form class="inline-form" method="post" th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/due-date')}}"
+                  up-submit up-target=".panes" up-history="true">
                 <label>Новый срок <input type="date" name="dueDate" th:value="${listed.assignment.dueDate}"></label>
                 <button type="submit" class="btn-primary">Перенести срок</button>
                 <button type="button" data-close>Отмена</button>
@@ -96,12 +112,16 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <form method="post" data-confirm="Это действие необратимо."
-                  th:action="@{/assignments/{id}/deletion(id=${listed.assignment.id.value})}">
+                  th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/deletion')}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Задание</button>
                 <button type="button" data-close>Отмена</button>
             </form>
         </div>
     </details>
+</div>
+</div>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>

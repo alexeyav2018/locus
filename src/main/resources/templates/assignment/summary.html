@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+    Левая панель Заданий — сводка с отбором (design.md tablet-shell, Р4).
+    Ею пользуются обе страницы рабочего места: сводка /assignments (карточка
+    пустая) и страница Задания /assignments/{id} (справа — Задание). Обе
+    отдают обе панели целиком, без скрипта это обычные полные страницы.
+
+    Параметр selected — идентификатор открытого Задания или null у сводки:
+    у выбранной строки aria-current и заголовок уровнем ниже — заголовок
+    страницы Задания у карточки.
+
+    Модель: query (AssignmentQuery — отбор как пришёл в адресе), filter
+    (AssignmentFilter — для полей формы), students, batches, assignments,
+    filterError. Список уже отфильтрован по владельцу сервисом — шаблон
+    о владельце не знает и знать не должен. «Не сдано» приходит из сервиса
+    вычисленным (инвариант 12): шаблон показывает признак, а не сравнивает
+    даты.
+
+    Ссылки списка несут отбор (query.link) и возврат (shell.carried), меняют
+    только карточку (up-target="#card") и адрес (up-history: карточка —
+    не main, и без признака Unpoly адрес бы не сменил). Форма отбора меняет
+    обе панели. Заданий здесь не заводят: выдача начинается с поиска
+    по библиотеке (С4) — пустой сводке об этом сказано словами.
+
+    Период срока назван dueFrom и dueTo, а не from: имя занято возвратом,
+    и он переживает отбор скрытым полем — запрос адреса GET-формы браузер
+    отбрасывает (ADR-0060).
+*/-->
+<section class="pane pane--list" th:fragment="pane(selected)">
+    <p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
+    <div class="page-head">
+        <div>
+            <h1 th:if="${selected == null}">Задания</h1>
+            <h2 th:unless="${selected == null}">Задания</h2>
+            <p class="lead">Что выдано, кому и в какой срок. Ближайшие по сроку — первыми.</p>
+        </div>
+        <span class="scope scope--personal">Мой кабинет</span>
+    </div>
+
+    <p class="alert" role="alert" th:if="${filterError}" th:text="${filterError}">Начало периода позже его конца</p>
+
+    <details class="more" th:attr="open=${filter.student != null or filter.batch != null or filter.from != null or filter.to != null or filter.onlyNotSubmitted} ? 'open'">
+    <summary>Отбор</summary>
+    <form class="more-body" method="get" th:action="@{/assignments}" up-submit up-target=".panes" up-history="true">
+        <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
+        <div class="grid grid--2">
+            <label>Ученик
+                <select name="student">
+                    <option value="">— любой —</option>
+                    <option th:each="one : ${students}"
+                            th:value="${one.id.value}"
+                            th:text="${one.name}"
+                            th:selected="${filter.student == one.id}">Иванов Пётр</option>
+                </select>
+            </label>
+            <!--/* Раздача названа именем Группы на момент выдачи и датой:
+                   Группу с тех пор могли переименовать или удалить, а Раздача
+                   помнит, кому и когда выдавали (ADR-0016). */-->
+            <label>Раздача
+                <select name="batch">
+                    <option value="">— любая —</option>
+                    <option th:each="one : ${batches}"
+                            th:value="${one.id.value}"
+                            th:text="'«' + ${one.groupName} + '» от ' + ${#temporals.format(one.issuedOn, 'dd.MM.yyyy')}"
+                            th:selected="${filter.batch == one.id}">«9Б» от 01.09.2026</option>
+                </select>
+            </label>
+            <label>Срок от <input type="date" name="dueFrom" th:value="${filter.from}"></label>
+            <label>Срок до <input type="date" name="dueTo" th:value="${filter.to}"></label>
+        </div>
+        <label>
+            <input type="checkbox" name="notSubmitted" value="true" th:checked="${filter.onlyNotSubmitted}">
+            только несданные
+        </label>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Отобрать</button>
+            <a class="btn" th:href="@{${shell.carried('/assignments')}}"
+               up-target=".panes" up-history="true">Сбросить</a>
+        </div>
+    </form>
+    </details>
+
+    <div class="empty" th:if="${#lists.isEmpty(assignments)}">
+        <p>Заданий по этим условиям нет. Выдача начинается
+        с <a th:href="@{/problems}">поиска по библиотеке</a>: отметьте найденные Задачи
+        и нажмите «Выдать ДЗ».</p>
+        <a class="btn btn-primary" th:href="@{/problems}">К поиску Задач</a>
+    </div>
+
+    <ul class="picklist" up-nav th:unless="${#lists.isEmpty(assignments)}">
+        <li th:each="item : ${assignments}" th:id="'assignment-' + ${item.assignment.id.value}">
+            <a th:href="@{${shell.carried(query.link('/assignments/' + item.assignment.id.value))}}"
+               th:attr="aria-current=${selected == item.assignment.id} ? 'page'"
+               up-target="#card" up-history="true">
+                <span class="picklist-title" th:text="${item.studentName}">Иванов Пётр</span>
+                <span class="picklist-meta">
+                    <span th:text="'срок ' + ${#temporals.format(item.assignment.dueDate, 'dd.MM.yyyy')}">срок 08.09.2026</span>
+                    <span th:text="'выдано ' + ${#temporals.format(item.assignment.issuedOn, 'dd.MM.yyyy')}">выдано 01.09.2026</span>
+                    <span th:text="'задач: ' + ${#lists.size(item.assignment.problems)}">задач: 3</span>
+                    <!--/* «Не сдано» — одним словом в одном th:text: человек видит его
+                           слитно, и тест ищет его целиком, а не по кускам разметки. */-->
+                    <span class="badge badge--bad" th:if="${item.notSubmitted}" th:text="'не сдано'">не сдано</span>
+                </span>
+            </a>
+        </li>
+    </ul>
+</section>
+</body>
+</html>

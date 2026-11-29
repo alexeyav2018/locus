@@ -126,6 +126,38 @@ class AssignmentsAreFilteredByOwnerTest extends IntegrationTest {
         assertThat(foreignBatch.body()).doesNotContain(groupName).doesNotContain(studentName);
     }
 
+    /**
+     * Левая панель страницы своего Задания — та же сводка, что
+     * на {@code /assignments} (design.md tablet-shell, Р4), и чужих
+     * Заданий в ней нет ни строкой, ни именем Ученика, ни в отборе —
+     * даже когда отбор в адресе называет чужого Ученика или чужую Раздачу.
+     */
+    @Test
+    void anotherTeachersAssignmentsDoNotReachTheListBesideOwnAssignment() {
+        TestAccounts.Account first = accounts.settled(Role.TEACHER);
+        TestAccounts.Account second = accounts.settled(Role.TEACHER);
+        String foreignName = TestLibrary.unique("Иванов Пётр");
+        String foreignGroup = TestLibrary.unique("9Б");
+        StudentId foreign = students.create(first.id(), foreignName);
+        AssignmentBatchId foreignBatch = batches.create(first.id(), foreignGroup, today());
+        AssignmentId theirs = issued(first, foreign, foreignBatch);
+        StudentId own = students.create(second.id(), TestLibrary.unique("Сидоров Олег"));
+        AssignmentId mine = issued(second, own, null);
+        Browser other = loggedIn(second);
+
+        String page = other.get("/assignments/" + mine.value()).body();
+        String byForeignStudent = other.get("/assignments/" + mine.value() + "?student=" + foreign.value()).body();
+        String byForeignBatch = other.get("/assignments/" + mine.value() + "?batch=" + foreignBatch.value()).body();
+
+        assertThat(page).as("своё Задание в списке, чужого нет")
+                .contains(row(mine)).doesNotContain(row(theirs))
+                .doesNotContain(foreignName).doesNotContain(foreignGroup)
+                .doesNotContain("value=\"" + foreign.value() + "\"");
+        assertThat(byForeignStudent).as("отбор по чужому Ученику пуст").doesNotContain(row(theirs));
+        assertThat(byForeignBatch).as("отбор по чужой Раздаче пуст")
+                .doesNotContain(row(theirs)).doesNotContain(foreignGroup);
+    }
+
     /** Перенос срока и удаление чужого Задания и чужой Раздачи ничего не меняют. */
     @Test
     void movingDueDateAndDeletingAnotherTeachersAssignmentsChangeNothing() {

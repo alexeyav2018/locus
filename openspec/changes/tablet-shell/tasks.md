@@ -55,16 +55,16 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
 
 ## 3. Задания на каркасе
 
-- [ ] 3.1 `AssignmentController.assignment`: в модель — та же сводка
+- [x] 3.1 `AssignmentController.assignment`: в модель — та же сводка
   с отбором из параметров запроса (как у `list`), выбранное Задание;
   логики в контроллере нет — разбор отбора вынести в общий метод,
   которым пользуются оба обработчика (`AssignmentControllerIsThinTest`).
-- [ ] 3.2 `assignment/list.html` и `assignment/assignment.html` на каркасе:
+- [x] 3.2 `assignment/list.html` и `assignment/assignment.html` на каркасе:
   общий фрагмент списка с отбором (GET-форма `up-target=".panes"`),
   ссылки списка с отбором и `up-target="#card"`, `up-nav`; карточка
   `.card-body` с «К списку»; пустая карточка с подсказкой; формы карточки
   `up-submit` с целью `.panes`; «Показать ученику» у каждой Задачи.
-- [ ] 3.3 `AssignmentScreenTest` и соседние тесты разметки под новую
+- [x] 3.3 `AssignmentScreenTest` и соседние тесты разметки под новую
   разметку; новые проверки: страница Задания содержит список с тем же
   отбором; чужое Задание — 404 и не в левой панели
   (`AssignmentsAreFilteredByOwnerTest` или новый тест изоляции).

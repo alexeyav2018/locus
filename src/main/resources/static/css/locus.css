@@ -333,6 +333,9 @@ a:hover { color: var(--primary-hover); }
 }
 .picklist a:hover { background: var(--surface-2); }
 .picklist a[aria-current="page"], .picklist a.up-current { background: var(--personal-soft); color: var(--personal); }
+.picklist-title { display: block; font-weight: 600; }
+.picklist-meta { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; color: var(--muted); font-size: 0.85rem; }
+.picklist a[aria-current="page"] .picklist-meta, .picklist a.up-current .picklist-meta { color: inherit; }
 
 /* Палец: на сенсорном экране мелкие цели рабочего места дорастают до --tap. */
 @media (pointer: coarse) {
