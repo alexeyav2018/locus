@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); case \"$input\" in *openspec/backlog.md*) ;; *) exit 0 ;; esac; check=\"$HOME/.claude/skills/backlog-maintenance/check_backlog.py\"; if [ ! -f \"$check\" ]; then echo \"check_backlog: проверялки $check нет — бэклог не проверен (навык backlog-maintenance не установлен)\" >&2; exit 2; fi; printf '%s' \"$input\" | python3 \"$check\" --hook"
+            "command": "input=$(cat); case \"$input\" in *openspec/backlog.md*) ;; *) exit 0 ;; esac; check=\"$CLAUDE_PROJECT_DIR/.claude/skills/backlog-maintenance/check_backlog.py\"; if [ ! -f \"$check\" ]; then echo \"check_backlog: проверялки $check нет — бэклог не проверен (навык .claude/skills/backlog-maintenance)\" >&2; exit 2; fi; printf '%s' \"$input\" | python3 \"$check\" --hook"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "check=\"$HOME/.claude/skills/backlog-maintenance/check_backlog.py\"; if [ ! -f \"$check\" ]; then echo \"check_backlog: проверялки $check нет — бэклог не проверен (навык backlog-maintenance не установлен)\"; exit 0; fi; python3 \"$check\" --session-start"
+            "command": "check=\"$CLAUDE_PROJECT_DIR/.claude/skills/backlog-maintenance/check_backlog.py\"; if [ ! -f \"$check\" ]; then echo \"check_backlog: проверялки $check нет — бэклог не проверен (навык .claude/skills/backlog-maintenance)\"; exit 0; fi; python3 \"$check\" --session-start"
           }
         ]
       }

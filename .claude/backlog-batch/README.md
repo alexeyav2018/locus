@@ -10,28 +10,38 @@
 
 ## Управление
 
+Сам инструмент — `backlog-batch` из проектного навыка
+(`.claude/skills/backlog-batch/bin/backlog-batch`; исполняется его копия,
+которую кладёт `install`, ссылка в `~/.local/bin`),
+проект ему называется именем конфига: `backlog-batch locus <команда>`.
+`.claude/backlog-batch/locus-backlog` — обёртка, которая зовёт его с этим именем.
+
 ```bash
-.claude/backlog-batch/locus-backlog start    # включить периодические запуски
-.claude/backlog-batch/locus-backlog stop     # выключить расписание
-.claude/backlog-batch/locus-backlog status   # что сейчас происходит
-.claude/backlog-batch/locus-backlog attach   # подключиться к живой сессии
-.claude/backlog-batch/locus-backlog kill     # прервать текущую сессию и цикл
-.claude/backlog-batch/locus-backlog next     # что взяла бы следующая сессия
+backlog-batch locus start    # включить периодические запуски
+backlog-batch locus stop     # выключить расписание
+backlog-batch locus status   # что сейчас происходит
+backlog-batch locus attach   # подключиться к живой сессии
+backlog-batch locus kill     # прервать текущую сессию и цикл
+backlog-batch locus next     # что взяла бы следующая сессия
+backlog-batch locus run      # один цикл сейчас, на переднем плане
+backlog-batch list           # все проекты с конфигом
 ```
 
 `stop` останавливает **расписание**, а не текущую работу: начатая сессия
 доигрывает до конца, но новой цикл уже не поднимает. Прервать сразу — `kill`:
 он гасит и цикл, и сессию, незакоммиченное останется в рабочем дереве как есть.
 
-История запусков — `journalctl --user -u locus-backlog.service`.
+История запусков — `journalctl --user -u backlog-batch@locus.service`.
 
 ## Как это устроено
 
 | Часть | Где | Что делает |
 | --- | --- | --- |
-| расписание | `~/.config/systemd/user/locus-backlog.timer` | `OnCalendar=*:2/30`, круглосуточно |
-| запуск | `~/.config/systemd/user/locus-backlog.service` | зовёт `locus-backlog run`, `TimeoutStartSec=infinity` |
-| скрипт | `locus-backlog` | управление, цикл сессий, подъём сессии в tmux |
+| расписание | `~/.config/systemd/user/backlog-batch@.timer` (экземпляр `backlog-batch@locus.timer`) | `OnCalendar=*:2/30`, круглосуточно |
+| запуск | `~/.config/systemd/user/backlog-batch@.service` | зовёт `backlog-batch locus run`, `TimeoutStartSec=infinity` |
+| инструмент | `.claude/skills/backlog-batch/bin/backlog-batch`, копия — `~/.local/lib/backlog-batch/` | управление, цикл сессий, подъём сессии в tmux; исполняется копия ([ADR-0065](../../openspec/context/adr/0065-navyki-bekloga-v-repozitorii-proekta.md)) |
+| конфиг проекта | `~/.config/backlog-batch/locus.env` | `REPO` (клон батча), имя сессии, ключ ssh, пределы |
+| очередь | `check_backlog.py --next` навыка `backlog-maintenance` | что брать: активное изменение или первая свободная строка |
 | задание | `task-prompt.md` | что сессия делает; версионируется вместе с проектом |
 | правило вопросов | `question-policy.md` | когда спрашивать владельца; идёт через `--append-system-prompt-file` |
 
@@ -43,8 +53,11 @@
 
 ## Цикл
 
-`locus-backlog run` — цикл до `MAX_RUNS=10` сессий:
+`backlog-batch locus run` — цикл до `MAX_RUNS=10` сессий:
 
+0. перед каждой сессией клон перематывается с `origin/develop` (только
+   перемоткой, и только если он на `develop` и чист; `SYNC_BRANCH` в конфиге) —
+   строки бэклога, запушенные из другого клона, видны сразу;
 1. есть ли что брать? Нет — цикл окончен, Claude не стартует;
 2. поднять сессию в tmux и ждать, пока она освободит замок (опрос раз в 30 с);
 3. сессия ничего не закоммитила — цикл окончен; расписание остановлено
@@ -54,7 +67,9 @@
 `task-prompt.md`: активное изменение в `openspec/changes/` либо строка таблицы
 порядка с пустым «Статусом», у которой все зависимости с ✅. Зависимость,
 которой в таблице нет (`project-skeleton`, `rubricator-tree`), выполнена,
-если её изменение лежит в архиве. Посмотреть ответ — `locus-backlog next`.
+если её изменение лежит в архиве. Правило считает `check_backlog.py --next`
+из навыка `backlog-maintenance` — своего разбора таблицы у батча нет.
+Посмотреть ответ — `backlog-batch locus next`.
 
 **Стоп по «ничего не закоммитила»** — защита квоты. Сессия, сделавшая хоть
 что-то, обязательно коммитит (раздел, слияние, пометка строки при отказе).
@@ -66,10 +81,11 @@
 ответа владельца, поэтому `TimeoutStartSec=infinity`. Пока служба активна,
 таймер её повторно не запускает: это второй замок поверх имени tmux-сессии.
 
-Сам скрипт лежит в рабочем дереве, и сессии меняют его, переключая ветки,
-пока цикл работает. Поэтому `esac; exit $?` стоит одной строкой: bash
-разбирает строку целиком и выходит, а не дочитывает новую версию файла
-с прежнего смещения.
+Исполняется установленная копия инструмента, и сессии, переключая ветки
+клона, её не меняют; правка инструмента доходит до машины повторным
+`backlog-batch install` из основного клона. Вызов `main "$@"; exit $?` в конце скрипта стоит одной строкой
+по-прежнему: bash разбирает её целиком, и правка файла посреди работы цикла
+его не собьёт.
 
 **`KillMode=process` в юните обязателен.** По умолчанию systemd после
 завершения `ExecStart` гасит всё, что осталось в контрольной группе, —

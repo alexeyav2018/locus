@@ -6,7 +6,8 @@
 
 Метод ведения этой очереди — формат файла, порядок, карточки, значения
 «Статуса», процедуры добавления, взятия и закрытия — записан в навыке
-`backlog-maintenance` (`~/.claude/skills/backlog-maintenance/SKILL.md`)
+`backlog-maintenance` (`.claude/skills/backlog-maintenance/SKILL.md`,
+[ADR-0065](context/adr/0065-navyki-bekloga-v-repozitorii-proekta.md))
 и здесь не пересказывается. Файл — формата 2 этого навыка; соблюдение
 формата проверяет `check_backlog.py` из каталога навыка, его же зовут
 хуки `.claude/settings.json` после правки бэклога и в начале сессии.

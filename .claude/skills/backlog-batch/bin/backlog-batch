@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+# backlog-batch — периодический прогон openspec/backlog.md любого проекта.
+#
+# Один инструмент на все проекты: проектное — в конфиге
+# ~/.config/backlog-batch/<проект>.env, расписание — шаблонные юниты systemd
+# backlog-batch@<проект>.{service,timer}. Исходник лежит в проекте
+# (.claude/skills/backlog-batch/bin/), а исполняется установленная копия
+# ~/.local/lib/backlog-batch/backlog-batch: сессии переключают ветки клона,
+# и копию это не меняет. Обновить копию — повторить install.
+#
+# Что брать из очереди, решает check_backlog.py --next навыка
+# backlog-maintenance из клона батча: своего разбора бэклога у батча нет.
+set -uo pipefail
+
+TOOL="$(readlink -f "${BASH_SOURCE[0]}")"
+LIB_DIR="$HOME/.local/lib/backlog-batch"
+CONF_DIR="${BACKLOG_BATCH_CONF:-$HOME/.config/backlog-batch}"
+UNIT_DIR="$HOME/.config/systemd/user"
+
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+usage() {
+    cat <<'USAGE'
+backlog-batch — периодический прогон бэклога проекта
+
+  backlog-batch <проект> start      включить периодические запуски (переживает перезагрузку)
+  backlog-batch <проект> stop       выключить их; текущая сессия доигрывает, новых цикл не поднимает
+  backlog-batch <проект> status     расписание, текущая задача, очередь, репозиторий
+  backlog-batch <проект> attach     подключиться к живой сессии в терминале
+  backlog-batch <проект> kill       прервать текущую сессию и весь цикл (незакоммиченное останется)
+  backlog-batch <проект> next       что взяла бы следующая сессия
+  backlog-batch <проект> run [N]    один цикл прямо сейчас, на переднем плане (так зовёт таймер);
+                                    N — не больше N сессий вместо MAX_RUNS
+
+  backlog-batch init <проект> <каталог-клона>   завести конфиг проекта
+  backlog-batch install                         скопировать инструмент в ~/.local/lib/backlog-batch,
+                                                поставить юниты systemd и ссылку в ~/.local/bin (ничего не включает)
+  backlog-batch list                            проекты с конфигом и состояние их расписания
+
+Конфиг проекта — ~/.config/backlog-batch/<проект>.env (переменные оболочки):
+  REPO          каталог клона, в котором работает батч (обязательно)
+  SESSION       имя tmux-сессии, она же замок            (по умолчанию <проект>-backlog)
+  KEY           ключ ssh для git, если нужен отдельный   (по умолчанию не задан)
+  MAX_RUNS      сессий подряд за запуск                  (по умолчанию 10)
+  POLL          период опроса сессии, секунды            (по умолчанию 30)
+  PROMPT        файл задания сессии                      (по умолчанию $REPO/.claude/backlog-batch/task-prompt.md)
+  POLICY        правило вопросов, системным промптом     (по умолчанию $REPO/.claude/backlog-batch/question-policy.md)
+  SYNC_BRANCH   ветка, которую перед каждой сессией перематывают с origin; пусто — не перематывать (по умолчанию develop)
+
+Проверялка очереди — $REPO/.claude/skills/backlog-maintenance/check_backlog.py,
+переопределяется переменной окружения BACKLOG_CHECK.
+USAGE
+}
+
+die() { echo "backlog-batch: $*" >&2; exit 1; }
+
+load_config() {
+    local file="$CONF_DIR/$1.env"
+    [ -f "$file" ] || die "нет конфига $file (backlog-batch init $1 <каталог-клона>)"
+    # shellcheck disable=SC1090
+    . "$file"
+    [ -n "${REPO:-}" ] || die "в $file не задан REPO"
+    [ -d "$REPO/.git" ] || die "REPO=$REPO — не клон git"
+    SESSION="${SESSION:-$1-backlog}"
+    MAX_RUNS="${MAX_RUNS:-10}"
+    POLL="${POLL:-30}"
+    PROMPT="${PROMPT:-$REPO/.claude/backlog-batch/task-prompt.md}"
+    POLICY="${POLICY:-$REPO/.claude/backlog-batch/question-policy.md}"
+    KEY="${KEY:-}"
+    SYNC_BRANCH="${SYNC_BRANCH-develop}"
+    PROJECT="$1"
+    CHECK="${BACKLOG_CHECK:-$REPO/.claude/skills/backlog-maintenance/check_backlog.py}"
+    TIMER="backlog-batch@$1.timer"
+    SERVICE="backlog-batch@$1.service"
+    if [ -n "$KEY" ]; then
+        export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
+    fi
+}
+
+# Что взяла бы сессия: активное изменение либо первая свободная строка таблицы
+# порядка. Печатает ответ; код возврата 1 — брать нечего.
+next_item() {
+    [ -f "$CHECK" ] || { echo "нет проверялки $CHECK (навык backlog-maintenance)" >&2; return 2; }
+    python3 -I "$CHECK" --next "$REPO" 2>&1
+}
+
+# Перемотать клон с origin, чтобы увидеть строки бэклога, запушенные из других клонов.
+# Только перемоткой, только если клон на нужной ветке и чист: чужую работу не трогаем.
+sync_repo() {
+    [ -n "$SYNC_BRANCH" ] || return 0
+    git -C "$REPO" fetch -q origin 2>/dev/null || { echo "fetch не удался — работаем с тем, что есть"; return 0; }
+    [ "$(git -C "$REPO" branch --show-current)" = "$SYNC_BRANCH" ] \
+        || { echo "клон не на $SYNC_BRANCH — перемотка пропущена"; return 0; }
+    [ -z "$(git -C "$REPO" status --porcelain)" ] \
+        || { echo "в клоне есть правки — перемотка пропущена"; return 0; }
+    git -C "$REPO" merge -q --ff-only "origin/$SYNC_BRANCH" \
+        || echo "перемотка не вышла: $SYNC_BRANCH расходится с origin — нужен человек"
+}
+
+# Снимок всех локальных веток: не сдвинулась ни одна — сессия ничего не закоммитила.
+refs_snapshot() {
+    git -C "$REPO" for-each-ref --format='%(objectname) %(refname)' refs/heads
+}
+
+cmd_init() {
+    local project="${1:-}" repo="${2:-}"
+    [ -n "$project" ] && [ -n "$repo" ] || die "нужно: init <проект> <каталог-клона>"
+    repo="$(readlink -f "$repo")"
+    [ -d "$repo/.git" ] || die "$repo — не клон git"
+    [ -f "$repo/openspec/backlog.md" ] || die "в $repo нет openspec/backlog.md"
+    local file="$CONF_DIR/$project.env"
+    [ ! -e "$file" ] || die "конфиг $file уже есть"
+    mkdir -p "$CONF_DIR"
+    cat >"$file" <<EOF
+# Конфиг батча бэклога, проект $project. Описание переменных — backlog-batch --help.
+REPO=$repo
+SESSION=$project-backlog
+#KEY=\$HOME/.ssh/${project}_backlog
+#MAX_RUNS=10
+#POLL=30
+#SYNC_BRANCH=develop
+EOF
+    echo "создан $file"
+}
+
+cmd_install() {
+    mkdir -p "$UNIT_DIR" "$HOME/.local/bin" "$LIB_DIR"
+    local src="$TOOL"
+    TOOL="$LIB_DIR/backlog-batch"
+    if [ "$src" != "$TOOL" ]; then
+        # Во временный файл и переименованием: идущий цикл дочитывает прежнюю копию.
+        cp "$src" "$TOOL.new" && chmod +x "$TOOL.new" && mv -f "$TOOL.new" "$TOOL" \
+            || die "не удалось скопировать $src в $TOOL"
+    fi
+    cat >"$UNIT_DIR/backlog-batch@.service" <<EOF
+[Unit]
+Description=Батч бэклога %i: цикл сессий, пока в очереди есть что брать
+
+[Service]
+Type=oneshot
+ExecStart=$TOOL %i run
+
+# Цикл ждёт каждую сессию до конца, а сессия может часами ждать ответа
+# владельца. Пока служба активна, таймер её повторно не запускает — второй
+# замок поверх имени tmux-сессии. Ограничения по времени поэтому нет.
+TimeoutStartSec=infinity
+
+# Сессия живёт в tmux и переживает завершение этого юнита — так и задумано:
+# замок держит имя tmux-сессии, а не systemd.
+#
+# KillMode=process обязателен. По умолчанию (control-group) systemd после
+# завершения ExecStart гасит всё, что осталось в контрольной группе юнита,
+# включая только что порождённый tmux-сервер. Отказ выглядит как успех:
+# служба рапортует «запущена задача», а сессии нет.
+KillMode=process
+EOF
+    cat >"$UNIT_DIR/backlog-batch@.timer" <<'EOF'
+[Unit]
+Description=Батч бэклога %i: расписание попыток
+
+[Timer]
+OnCalendar=*:2/30
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
+EOF
+    ln -sfn "$TOOL" "$HOME/.local/bin/backlog-batch"
+    systemctl --user daemon-reload
+    echo "инструмент — $TOOL, юниты — $UNIT_DIR, ссылка — $HOME/.local/bin/backlog-batch; расписание НЕ включено"
+}
+
+cmd_list() {
+    local f name
+    shopt -s nullglob
+    for f in "$CONF_DIR"/*.env; do
+        name="$(basename "$f" .env)"
+        printf '%-16s %-45s расписание: %s\n' "$name" "$(. "$f"; echo "${REPO:-?}")" \
+            "$(systemctl --user is-active "backlog-batch@$name.timer" 2>/dev/null || true)"
+    done
+}
+
+cmd_status() {
+    echo "== расписание =="
+    if systemctl --user is-active --quiet "$TIMER"; then
+        systemctl --user list-timers "$TIMER" --no-pager | sed -n '1,2p'
+    else
+        echo "остановлено (backlog-batch $PROJECT start — включить)"
+    fi
+
+    echo
+    echo "== текущая задача =="
+    if tmux has-session -t "=$SESSION" 2>/dev/null; then
+        echo "идёт; смотреть — backlog-batch $PROJECT attach"
+    else
+        echo "не идёт"
+    fi
+    systemctl --user is-active --quiet "$SERVICE" \
+        && echo "цикл запусков идёт; ход — journalctl --user -u $SERVICE"
+
+    echo
+    echo "== очередь =="
+    next_item || true
+
+    echo
+    echo "== активное изменение =="
+    ( cd "$REPO" && npx -y @fission-ai/openspec@latest list 2>/dev/null ) || echo "не определено"
+
+    echo
+    echo "== репозиторий =="
+    echo "каталог: $REPO"
+    echo "ветка:   $(git -C "$REPO" branch --show-current)"
+    echo "правки:  $(git -C "$REPO" status --short | wc -l) файлов не закоммичено"
+    if [ -n "$SYNC_BRANCH" ] && git -C "$REPO" rev-parse -q --verify "origin/$SYNC_BRANCH" >/dev/null; then
+        echo "позади origin/$SYNC_BRANCH: $(git -C "$REPO" rev-list --count "HEAD..origin/$SYNC_BRANCH") коммитов (по последнему fetch)"
+    fi
+    git -C "$REPO" log --oneline -3
+}
+
+# Цикл: сессия отработала — смотрим очередь; есть что брать — поднимаем
+# следующую сразу, не дожидаясь таймера. Не больше MAX_RUNS за запуск.
+cmd_run() {
+    local n out code before
+    [ -z "${1:-}" ] || { [[ "$1" =~ ^[1-9][0-9]*$ ]] || die "run: N — целое больше нуля"; MAX_RUNS="$1"; }
+    for ((n = 1; n <= MAX_RUNS; n++)); do
+        sync_repo
+        out="$(next_item)"; code=$?
+        if [ "$code" -ne 0 ]; then
+            echo "$out — цикл окончен"
+            break
+        fi
+        # Замок: tmux откажется создать сессию с занятым именем — это и есть проверка.
+        before="$(refs_snapshot)"
+        if ! tmux new-session -d -s "$SESSION" -c "$REPO" \
+                "$(printf '%q %q _session' "$TOOL" "$PROJECT")" 2>/dev/null; then
+            echo "сессия $SESSION уже идёт — запуск пропущен"
+            break
+        fi
+        echo "сессия $n из $MAX_RUNS запущена: $out"
+        while tmux has-session -t "=$SESSION" 2>/dev/null; do
+            sleep "$POLL"
+        done
+        echo "сессия $n из $MAX_RUNS завершилась"
+
+        if [ "$(refs_snapshot)" = "$before" ]; then
+            echo "сессия ничего не закоммитила — цикл остановлен, чтобы не жечь квоту впустую"
+            break
+        fi
+        if ! systemctl --user is-active --quiet "$TIMER"; then
+            echo "расписание остановлено — новых сессий цикл не поднимает"
+            break
+        fi
+    done
+}
+
+cmd_session() {
+    cd "$REPO" || exit 1
+    [ -f "$PROMPT" ] || die "нет файла задания $PROMPT"
+    unset CLAUDE_CODE_CHILD_SESSION
+    export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
+    local args=(--dangerously-skip-permissions --remote-control "$SESSION")
+    [ -f "$POLICY" ] && args+=(--append-system-prompt-file "$POLICY")
+    exec claude "${args[@]}" "$(cat "$PROMPT")"
+}
+
+main() {
+    case "${1:-}" in
+        ""|-h|--help|help) usage; return 0 ;;
+        init)    shift; cmd_init "$@"; return $? ;;
+        install) cmd_install; return $? ;;
+        list)    cmd_list; return $? ;;
+    esac
+    [ $# -ge 1 ] || { usage; return 1; }
+    load_config "$1"
+    case "${2:-status}" in
+        start)
+            systemctl --user cat "$TIMER" >/dev/null 2>&1 || die "юнитов нет — сначала backlog-batch install"
+            systemctl --user enable --now "$TIMER" || return 1
+            systemctl --user list-timers "$TIMER" --no-pager
+            ;;
+        stop)
+            systemctl --user disable --now "$TIMER"
+            echo "Расписание остановлено. Текущая задача, если идёт, доигрывает до конца."
+            ;;
+        attach) exec tmux attach -t "=$SESSION" ;;
+        kill)
+            # Сначала цикл, потом сессию: иначе цикл увидит её конец и поднимет новую.
+            # KillMode=process — останавливается только сам цикл, tmux гасим отдельно.
+            systemctl --user stop "$SERVICE"
+            if tmux kill-session -t "=$SESSION" 2>/dev/null; then
+                echo "Сессия и цикл прерваны. Проверьте git status в $REPO."
+            else
+                echo "Живой сессии нет; цикл, если шёл, остановлен."
+            fi
+            ;;
+        next) next_item || true ;;
+        status) cmd_status ;;
+        run) cmd_run "${3:-}" ;;
+        _session) cmd_session ;;
+        *) usage; return 1 ;;
+    esac
+}
+
+# Вся логика — в функциях, а вызов и выход одной строкой: bash разберёт её целиком,
+# и правка этого файла посреди работы цикла его не собьёт.
+main "$@"; exit $?

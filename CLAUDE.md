@@ -613,15 +613,19 @@ openspec status            # готовность артефактов по из
 
 ### Ведение бэклога
 
-Метод и формат файла — в навыке `backlog-maintenance`
-(`~/.claude/skills/backlog-maintenance/SKILL.md`), он единственный источник
+Метод и формат файла — в проектном навыке `backlog-maintenance`
+(`.claude/skills/backlog-maintenance/SKILL.md`), он единственный источник
 правил: порядок, карточки, значения «Статуса», процедуры. Бэклог Локуса —
 формата 2 этого навыка. Соблюдение формата проверяет `check_backlog.py`
 из каталога навыка; его зовут хуки `.claude/settings.json` после правки
 бэклога и в начале сессии — нарушения видны в тот же ход, но правку
 не запрещают. Факты самой очереди (доменный инвариант, кто переводит строки
 в `построено` и `на стенде`, разбор таблицы батчем) — в разделе 1
-`openspec/backlog.md`. Решение — [ADR-0062](openspec/context/adr/0062-navyk-bekloga-universalnyj-s-nomerom-formata.md).
+`openspec/backlog.md`. Прогон очереди без человека — навык `backlog-batch`
+(`.claude/skills/backlog-batch/`), проектная часть — `.claude/backlog-batch/`.
+Решения — [ADR-0062](openspec/context/adr/0062-navyk-bekloga-universalnyj-s-nomerom-formata.md)
+и [ADR-0065](openspec/context/adr/0065-navyki-bekloga-v-repozitorii-proekta.md):
+навыки живут в репозитории, личных копий с теми же именами быть не должно.
 
 ### Журнал решений
 
