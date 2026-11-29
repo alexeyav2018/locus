@@ -6,6 +6,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -38,6 +39,7 @@ public final class TabletBrowser implements AutoCloseable {
     public static final Orientation PORTRAIT = new Orientation("portrait", 800, 1280);
 
     private static final int SERVER_PORT = 3000;
+    private static final Duration STARTUP = Duration.ofMinutes(3);
     private static final Path SHOTS = Paths.get("target", "tablet");
 
     public record Orientation(String name, int width, int height) {
@@ -70,7 +72,9 @@ public final class TabletBrowser implements AutoCloseable {
                 .withCommand("/bin/sh", "-c",
                         "npx -y playwright@" + version + " run-server --port " + SERVER_PORT + " --host 0.0.0.0")
                 .withExposedPorts(SERVER_PORT)
-                .waitingFor(Wait.forLogMessage(".*Listening on.*", 1));
+                // npx качает пакет playwright при каждом запуске контейнера: обычно
+                // секунды, но при медленном реестре npm — дольше минуты по умолчанию.
+                .waitingFor(Wait.forLogMessage(".*Listening on.*", 1).withStartupTimeout(STARTUP));
         container.start();
         Playwright playwright = Playwright.create();
         Browser browser = playwright.chromium().connect(

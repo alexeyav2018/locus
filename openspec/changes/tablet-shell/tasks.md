@@ -103,9 +103,9 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
 
 ## 6. Документы и версия
 
-- [ ] 6.1 `ux-concept.md`, `architecture.md`, `glossary.md`, `standards.md`
+- [x] 6.1 `ux-concept.md`, `architecture.md`, `glossary.md`, `standards.md`
   — по списку в начале; `mvn clean package` зелёный.
-- [ ] 6.2 Версия в `pom.xml` — 3.22.0; строка `CHANGELOG.md`: «Каркас
+- [x] 6.2 Версия в `pom.xml` — 3.22.0; строка `CHANGELOG.md`: «Каркас
   рабочего места для планшета: полоса разделов, две панели с заменой
   карточки без перезагрузки (Unpoly), Задания — первым экраном, показ
   условия ученику, манифест приложения».
