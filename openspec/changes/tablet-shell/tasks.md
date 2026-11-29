@@ -86,14 +86,14 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
 
 ## 5. Проверка в эмуляции планшета
 
-- [ ] 5.1 `pom.xml`: `com.microsoft.playwright:playwright` (тест,
+- [x] 5.1 `pom.xml`: `com.microsoft.playwright:playwright` (тест,
   свойство `playwright.version` = 1.65.1, сверить с последней);
   surefire — `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
-- [ ] 5.2 Тестовая опора `TabletBrowser`: контейнер
+- [x] 5.2 Тестовая опора `TabletBrowser`: контейнер
   `mcr.microsoft.com/playwright:v<версия>-noble` с `npx playwright run-server`,
   `exposeHostPorts`, `BrowserType.connect`, контексты 1280×800 и 800×1280
   с `hasTouch`, вход формой, снимки в `target/tablet/`.
-- [ ] 5.3 `TabletShellBrowserTest`: полоса слева / внизу; нет
+- [x] 5.3 `TabletShellBrowserTest`: полоса слева / внизу; нет
   горизонтальной прокрутки на сводке, Задании, показе условия; цели
   касания ≥ 44 px; касание Задания меняет карточку и адрес без
   перезагрузки (метка на `window`); подтверждение удаления в карточке
