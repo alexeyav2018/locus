@@ -48,6 +48,14 @@
             версии в самом WebJar) — поднимается версия здесь и только здесь.
         -->
         <unpoly.version>3.14.3</unpoly.version>
+        <!--
+            Playwright — проверка каркаса в эмуляции планшета (design.md tablet-shell, Р8).
+            Одно свойство задаёт и клиент, и образ браузера mcr.microsoft.com/playwright:
+            surefire передаёт его тестам, TabletBrowser берёт из него тег образа.
+            Браузер клиент не скачивает (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD ниже) —
+            он живёт в контейнере, как база и хранилище.
+        -->
+        <playwright.version>1.65.1</playwright.version>
     </properties>
 
     <dependencyManagement>
@@ -225,6 +233,12 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${playwright.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -280,6 +294,18 @@
                     <includeOnlyProperties>
                         <includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
                     </includeOnlyProperties>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>1</PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>
+                    </environmentVariables>
+                    <systemPropertyVariables>
+                        <playwright.version>${playwright.version}</playwright.version>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
         </plugins>
