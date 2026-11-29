@@ -122,7 +122,7 @@ class MasteryScreenTest extends IntegrationTest {
         String body = teacher.get(screen()).body();
 
         assertThat(body)
-                .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+                .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, interactive-widget=resizes-content\">")
                 .contains("Владение");
         assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("четыре ячейки и одна у второй Задачи").isEqualTo(5);
         assertThat(count(body, ">без изменения<")).isEqualTo(5);

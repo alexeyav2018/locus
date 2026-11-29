@@ -19,6 +19,13 @@
     личные и есть у Администратора тоже, а прочие пункты кабинета — только
     у Учителя (design.md assistant-chat, Р9).
 
+    Скриптов два и только из каркаса (ADR-0066): Unpoly — постоянный адрес,
+    за которым UnpolyResources держит файл WebJar нужной версии, — и свой
+    locus.js после него.
+    Оба с defer: порядок исполнения — порядок в разметке, так что locus.js
+    уже видит window.up. Viewport с interactive-widget=resizes-content:
+    экранная клавиатура планшета ужимает страницу, а не перекрывает поле.
+
     Подвал (fragment «footer») — версия сборки и короткий хеш коммита (ADR-0043).
     Подключается последним в <body> КАЖДОЙ страницы, в том числе формы входа и
     страницы ошибки: данные берёт ShellAdvice.build, а не shell, так что подвал
@@ -32,10 +39,12 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
     <meta http-equiv="refresh" content="3" th:if="${refresh}">
     <link rel="stylesheet" th:href="@{/css/locus.css}">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <script th:src="@{/vendor/unpoly/unpoly.min.js}" defer></script>
     <script th:src="@{/js/locus.js}" defer></script>
 </head>
 <body>
@@ -84,6 +93,89 @@
         </div>
     </header>
 </th:block>
+<!--/*
+    Полоса разделов — каркас рабочего места (ADR-0066, design.md tablet-shell,
+    Р3–Р4). Альтернатива шапке для экранов, перенесённых на планшетный каркас;
+    прочие страницы остаются на «header», пока их не перенесут.
+
+    Страница рабочего места берёт его так:
+        <body class="workspace">
+            <th:block th:replace="~{fragments/shell :: rail}"/>
+            <main id="main" class="workspace-main">…</main>
+            <th:block th:replace="~{fragments/shell :: footer}"/>
+        </body>
+    Полоса — слева в альбомной ориентации, внизу в книжной и в окне уже
+    600 px (locus.css, «Рабочее место»). Пункты — те же, что в шапке, с той же
+    логикой по ролям и той же границей общего и личного. Переход на раздел,
+    у которого есть страница рабочего места (Shell.workspace), подменяет
+    только <main> (up-follow, up-target="main"), полоса остаётся; на прочие
+    разделы — обычная ссылка. Раздел переехал — допиши его в
+    ShellAdvice.WORKSPACE_SECTIONS.
+
+    Две панели «список и карточка» внутри <main>:
+        <div class="panes">
+            <section class="pane pane--list">… ссылки up-target="#card" …</section>
+            <section class="pane pane--card" id="card">
+                <div class="card-body">
+                    <p class="to-list"><a …>К списку</a></p> …
+                </div>
+            </section>
+        </div>
+    Каждый адрес отдаёт обе панели целиком; без скрипта это полные страницы.
+    Две колонки — от 50rem ширины .panes, меньше — одна: при карточке
+    с .card-body видна карточка, без неё — список. «К списку» видна только
+    в однопанельном режиме.
+*/-->
+<th:block th:fragment="rail">
+    <a class="skip-link" href="#main">К содержимому</a>
+    <nav class="rail" th:if="${shell != null}" aria-label="Разделы" up-nav>
+        <th:block th:replace="~{fragments/shell :: raillink('home', '/', 'Главная', 'M3 11l9-8 9 8M5 10v10h14V10')}"/>
+        <div class="navgroup navgroup--shared">
+            <span class="navgroup-label">Библиотека</span>
+            <th:block th:replace="~{fragments/shell :: raillink('taxonomy', '/taxonomy', 'Рубрикатор', 'M4 3h6v5H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 8v11h7M7 12h7')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('problems', '/problems', 'Задачи', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('dictionaries', '/dictionaries', 'Словари', 'M5 4h14v16H5zM9 4v16M12 9h4M12 13h4')}"/>
+        </div>
+        <div class="navgroup navgroup--personal" th:if="${shell.teacher or shell.administrator}">
+            <span class="navgroup-label">Кабинет</span>
+            <th:block th:if="${shell.teacher}">
+            <th:block th:replace="~{fragments/shell :: raillink('students', '/students', 'Ученики', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('groups', '/groups', 'Группы', 'M9 11a3 3 0 100-6 3 3 0 000 6zM2 20a7 7 0 0114 0M16 5a3 3 0 010 6M18 14a6 6 0 014 6')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('assignments', '/assignments', 'Задания', 'M10 6h10M10 12h10M10 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('warmups', '/warmups', 'Разминки', 'M13 2L4 14h7l-1 8 9-12h-7z')}"/>
+            <th:block th:replace="~{fragments/shell :: raillink('schedule', '/schedule', 'Расписание', 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4')}"/>
+            </th:block>
+            <th:block th:replace="~{fragments/shell :: raillink('assistant', '/assistant', 'Помощник', 'M4 4h16v12H9l-5 4z')}"/>
+        </div>
+        <div class="navgroup navgroup--admin" th:if="${shell.administrator}">
+            <span class="navgroup-label">Админ</span>
+            <th:block th:replace="~{fragments/shell :: raillink('users', '/users', 'Учётные записи', 'M8 14a5 5 0 110-10 5 5 0 010 10zM11.5 11.5L20 20M16 16l2-2M18 18l2-2')}"/>
+        </div>
+        <div class="rail-foot">
+            <a class="me" th:href="@{/password}" title="Сменить пароль" th:text="${shell.login}">admin</a>
+            <form class="logout" method="post" th:action="@{/logout}">
+                <button type="submit" class="raillink">
+                    <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+                    <span class="raillabel">Выйти</span>
+                </button>
+            </form>
+        </div>
+    </nav>
+</th:block>
+<!--/*
+    Пункт полосы: значок — встроенный <svg> без скрипта, подпись — словом под ним.
+    Отметку текущего ставит сервер (aria-current), после подмены <main> —
+    Unpoly по up-nav полосы; up-alias считает текущим и адреса под разделом.
+*/-->
+<a th:fragment="raillink(section, href, label, icon)" class="raillink" th:href="@{${href}}"
+   th:classappend="${shell.section == section} ? 'is-active'"
+   th:attr="aria-current=${shell.section == section} ? 'page'"
+   th:up-follow="${shell.workspace(section)} ? 'true'"
+   th:up-target="${shell.workspace(section)} ? 'main'"
+   th:up-alias="${section != 'home'} ? ${href + '/* ' + href + '?*'}">
+    <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
+    <span class="raillabel" th:text="${label}">Задания</span>
+</a>
 <th:block th:fragment="footer">
     <footer class="buildinfo" th:if="${build != null and build.version != null}">
         <span>Locus <span class="buildinfo-version" th:text="${build.version}">1.0.0</span></span>

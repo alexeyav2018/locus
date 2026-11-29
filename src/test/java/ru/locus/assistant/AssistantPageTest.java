@@ -257,7 +257,7 @@ class AssistantPageTest extends IntegrationTest {
     @Test
     void pasteSectionFillsTheFirstEmptyField() throws IOException {
         String script = Files.readString(Path.of("src/main/resources/static/js/locus.js"), StandardCharsets.UTF_8);
-        String paste = script.substring(script.indexOf("input[type=file][data-paste-file]"));
+        String paste = script.substring(script.indexOf("// 9. Вставка картинки из буфера"));
         String styles = Files.readString(Path.of("src/main/resources/static/css/locus.css"), StandardCharsets.UTF_8);
 
         assertThat(paste).contains("[data-paste-status]", "addEventListener('paste'", "'text/plain'",

@@ -291,6 +291,66 @@ class AssignmentScreenTest extends IntegrationTest {
                 .contains("name=\"dueFrom\"").contains("name=\"dueTo\"");
     }
 
+    /**
+     * Рабочее место (design.md tablet-shell, Р4): страница Задания — обе
+     * панели. Слева та же сводка с отбором из адреса, выбранное отмечено,
+     * ссылки списка несут отбор и меняют только карточку; справа —
+     * Задание с «К списку» на сводку с тем же отбором.
+     */
+    @Test
+    void assignmentPageShowsTheSummaryWithTheSameFilter() {
+        StudentId other = students.create(account.id(), TestLibrary.unique("Петрова Анна"));
+        AssignmentId mine = issued(student, today().plusDays(2));
+        AssignmentId sibling = issued(student, today().plusDays(4));
+        AssignmentId ofOther = issued(other, today().plusDays(3));
+        String filter = "?student=" + student.value();
+
+        String body = teacher.get("/assignments/" + mine.value() + filter).body();
+
+        assertThat(body).as("слева — сводка с тем же отбором")
+                .contains(row(mine)).contains(row(sibling)).doesNotContain(row(ofOther))
+                .contains("class=\"pane pane--list\"").contains("class=\"card-body\"");
+        assertThat(body).as("ссылки списка несут отбор и меняют карточку")
+                .contains("href=\"/assignments/" + sibling.value() + filter + "\"")
+                .contains("up-target=\"#card\"");
+        assertThat(body).as("выбранное отмечено")
+                .containsPattern("href=\"/assignments/" + mine.value() + "\\" + filter + "\"[^>]*aria-current=\"page\"");
+        assertThat(body).as("«К списку» — на сводку с тем же отбором")
+                .contains("href=\"/assignments" + filter + "\"");
+        assertThat(body).as("формы карточки несут отбор")
+                .contains("action=\"/assignments/" + mine.value() + "/due-date" + filter + "\"")
+                .contains("action=\"/assignments/" + mine.value() + "/deletion" + filter + "\"");
+    }
+
+    /** Действие в карточке возвращает к тому же отбору: слева остаётся тот же список. */
+    @Test
+    void actionsInTheCardKeepTheFilter() {
+        AssignmentId mine = issued(student, today().plusDays(2));
+        String filter = "?student=" + student.value();
+
+        Browser.Page moved = teacher.postForm("/assignments/" + mine.value() + "/due-date" + filter,
+                Map.of("dueDate", today().plusDays(9).toString()));
+        Browser.Page deleted = teacher.postForm("/assignments/" + mine.value() + "/deletion" + filter, Map.of());
+
+        assertThat(moved.redirectsTo("/assignments/" + mine.value() + filter)).isTrue();
+        assertThat(deleted.redirectsTo("/assignments" + filter)).isTrue();
+    }
+
+    /** Сводка — пустая карточка с подсказкой; на странице Задания — «Показать ученику» у каждой Задачи. */
+    @Test
+    void summaryHasAnEmptyCardAndTheAssignmentOffersShowingEachProblem() {
+        AssignmentId mine = issued(student, today().plusDays(2));
+
+        String summary = teacher.get("/assignments").body();
+        String page = teacher.get("/assignments/" + mine.value()).body();
+
+        assertThat(summary).contains("Выберите Задание слева").doesNotContain("class=\"card-body\"");
+        assertThat(page)
+                .contains("href=\"/problems/" + first.value() + "/show?from=")
+                .contains("href=\"/problems/" + second.value() + "/show?from=")
+                .contains("Показать ученику");
+    }
+
     /** Сводка — раздел шапки: без возврата ни «назад», ни скрытого поля. */
     @Test
     void summaryWithoutAReturnHasNoBackAndNoHiddenReturn() {

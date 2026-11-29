@@ -1,10 +1,44 @@
 /*
- * Locus — точечные улучшения поверх серверных страниц (ADR-0020, ADR-0041).
+ * Locus — точечные улучшения поверх серверных страниц (ADR-0020, ADR-0066).
  * Без этого файла каждая страница работает: он ничего не добавляет к функциям,
- * только убирает неудобство. Библиотек и сборки нет.
+ * только убирает неудобство. Сборки нет; рядом — только Unpoly, который
+ * заменяет панели страницы кусками полных страниц.
+ *
+ * Поведение двух видов. Слушатели на document (клики, отправка, вставка)
+ * видят и вставленные Unpoly элементы сами. Поведение, которое вешается
+ * на найденный элемент, объявляется через onEach: enhance(root) подключает
+ * его ко всему подходящему внутри root — при загрузке ко всему документу,
+ * а после замены панели к вставленному куску (up:fragment:inserted).
+ * Иначе подменённая панель молча теряла бы подсказки, закладки и сцены рамок.
  */
 (function () {
     'use strict';
+
+    var initializers = [];
+
+    // Объявить поведение элементов по селектору; один элемент — один раз.
+    function onEach(selector, init) {
+        var done = new WeakSet();
+        initializers.push(function (root) {
+            var found = Array.from(root.querySelectorAll(selector));
+            if (root.matches && root.matches(selector)) {
+                found.unshift(root);
+            }
+            found.forEach(function (element) {
+                if (!done.has(element)) {
+                    done.add(element);
+                    init(element);
+                }
+            });
+        });
+    }
+
+    // Подключить объявленное поведение внутри root — в порядке объявления.
+    function enhance(root) {
+        initializers.forEach(function (run) {
+            run(root);
+        });
+    }
 
     // 0. Признак «скрипт работает»: по нему показываются кнопки «Отмена» в блоках.
     document.documentElement.classList.add('js');
@@ -24,6 +58,10 @@
 
     // 1. Подтверждение необратимых действий: <form data-confirm="Это необратимо.">.
     //    Вопрос называет действие словами с кнопки, а текст берёт из атрибута.
+    //    Слушатель — в фазе перехвата: форму с up-submit Unpoly отправляет
+    //    сам из всплытия и гасит событие для прочих слушателей, но отменённую
+    //    (defaultPrevented) не трогает. Без перехвата удаление в подменённой
+    //    карточке ушло бы без вопроса.
     document.addEventListener('submit', function (event) {
         var form = event.target;
         var note = form.getAttribute && form.getAttribute('data-confirm');
@@ -34,11 +72,11 @@
         if (!window.confirm('«' + label + '». ' + note + ' Продолжить?')) {
             event.preventDefault();
         }
-    });
+    }, true);
 
     // 2. Список с множественным выбором: клик по пункту отмечает и снимает его
     //    без Ctrl/⌘ — иначе на компьютере выбор нескольких значений неочевиден.
-    document.querySelectorAll('select[multiple]').forEach(function (select) {
+    onEach('select[multiple]', function (select) {
         select.addEventListener('mousedown', function (event) {
             var option = event.target;
             if (option.tagName !== 'OPTION' || event.shiftKey) {
@@ -59,7 +97,7 @@
     });
 
     // 3. Выбранный пункт списка с выбором узла виден сразу: прокрутить к нему.
-    document.querySelectorAll('select[multiple]').forEach(function (select) {
+    onEach('select[multiple]', function (select) {
         var chosen = select.querySelector('option:checked');
         if (chosen) {
             select.scrollTop = Math.max(0, chosen.offsetTop - 8);
@@ -140,7 +178,7 @@
             });
     }
 
-    document.querySelectorAll('input[data-assembly-source]').forEach(function (input) {
+    onEach('input[data-assembly-source]', function (input) {
         // Поле слота одно (ADR-0049) и носит имя слота, чтобы без скрипта
         // отправиться готовым PDF. Со скриптом файл уходит только в черновик:
         // имя снимается, иначе форма понесла бы его ещё и готовым файлом,
@@ -516,7 +554,7 @@
     });
 
     // Форма, перерисованная после отказа, показывает поставленные рамки.
-    document.querySelectorAll('li.assembly-row').forEach(function (row) {
+    onEach('li.assembly-row', function (row) {
         if (field(row, 'Crop') && field(row, 'Crop').value) {
             openStage(row);
         }
@@ -546,8 +584,9 @@
         }).join('\n');
     }
 
-    var watched = Array.from(document.querySelectorAll('form[data-unsaved]')).map(function (form) {
-        return {form: form, read: snapshot(form)};
+    var watched = [];
+    onEach('form[data-unsaved]', function (form) {
+        watched.push({form: form, read: snapshot(form)});
     });
     var submitted = false;
 
@@ -559,7 +598,7 @@
 
     window.addEventListener('beforeunload', function (event) {
         var unsaved = !submitted && watched.some(function (item) {
-            return item.form.getAttribute('data-unsaved') === 'sent' || snapshot(item.form) !== item.read;
+            return document.contains(item.form) && item.form.getAttribute('data-unsaved') === 'sent' || snapshot(item.form) !== item.read;
         });
         if (unsaved) {
             event.preventDefault();
@@ -573,7 +612,7 @@
     //    их поля остаются в форме и уходят любой кнопкой. Открытая закладка
     //    пишется в скрытое поле tab только при отправке: переключение не меняет
     //    полей, и вопрос раздела 7 без правки не задаётся.
-    document.querySelectorAll('[data-tabs]').forEach(function (container) {
+    onEach('[data-tabs]', function (container) {
         var panels = Array.from(container.querySelectorAll(':scope > [data-tab]'));
         if (panels.length < 2) {
             return;
@@ -650,50 +689,61 @@
     //    data-paste-status. Текст в буфере не трогается — Excel и Word кладут
     //    рядом с текстом картинку, а вставка текста в запрос важнее. Вид
     //    картинки не проверяется: отказ по номеру поля даёт сервер.
-    var pasteFields = Array.from(document.querySelectorAll('input[type=file][data-paste-file]'));
-    if (pasteFields.length) {
+    //    Поля ищутся в момент вставки: панель могла смениться после загрузки.
+    var tellPaste = function (text) {
         var pasteStatus = document.querySelector('[data-paste-status]');
-        var tellPaste = function (text) {
-            if (pasteStatus) {
-                pasteStatus.textContent = text;
-            }
-        };
-        document.addEventListener('paste', function (event) {
-            var data = event.clipboardData;
-            if (!data || Array.from(data.types).indexOf('text/plain') >= 0) {
-                return;
-            }
-            var item = Array.from(data.items).find(function (entry) {
-                return entry.kind === 'file' && entry.type.indexOf('image/') === 0;
-            });
-            var blob = item && item.getAsFile();
-            if (!blob) {
-                return;
-            }
-            event.preventDefault();
-            var field = pasteFields.find(function (input) {
-                return input.files.length === 0;
-            });
-            if (!field) {
-                tellPaste('Свободного поля нет: очистите одно из полей файла.');
-                return;
-            }
-            var number = field.name.replace(/\D/g, '');
-            var subtype = item.type.split('/')[1];
-            var name = 'Вставка ' + number + '.' + (subtype === 'jpeg' ? 'jpg' : subtype);
-            try {
-                var transfer = new DataTransfer();
-                transfer.items.add(new File([blob], name, {type: item.type}));
-                field.files = transfer.files;
-            } catch (ignored) {
-                // Старый браузер не даёт собрать список файлов: остаётся кнопка.
-            }
-            if (field.files.length === 0) {
-                tellPaste('Вставить не удалось: выберите файл кнопкой «Файл ' + number + '».');
-                return;
-            }
-            field.dispatchEvent(new Event('change', {bubbles: true}));
-            tellPaste(name + ' — в поле «Файл ' + number + '».');
+        if (pasteStatus) {
+            pasteStatus.textContent = text;
+        }
+    };
+    document.addEventListener('paste', function (event) {
+        var pasteFields = Array.from(document.querySelectorAll('input[type=file][data-paste-file]'));
+        if (!pasteFields.length) {
+            return;
+        }
+        var data = event.clipboardData;
+        if (!data || Array.from(data.types).indexOf('text/plain') >= 0) {
+            return;
+        }
+        var item = Array.from(data.items).find(function (entry) {
+            return entry.kind === 'file' && entry.type.indexOf('image/') === 0;
+        });
+        var blob = item && item.getAsFile();
+        if (!blob) {
+            return;
+        }
+        event.preventDefault();
+        var field = pasteFields.find(function (input) {
+            return input.files.length === 0;
+        });
+        if (!field) {
+            tellPaste('Свободного поля нет: очистите одно из полей файла.');
+            return;
+        }
+        var number = field.name.replace(/\D/g, '');
+        var subtype = item.type.split('/')[1];
+        var name = 'Вставка ' + number + '.' + (subtype === 'jpeg' ? 'jpg' : subtype);
+        try {
+            var transfer = new DataTransfer();
+            transfer.items.add(new File([blob], name, {type: item.type}));
+            field.files = transfer.files;
+        } catch (ignored) {
+            // Старый браузер не даёт собрать список файлов: остаётся кнопка.
+        }
+        if (field.files.length === 0) {
+            tellPaste('Вставить не удалось: выберите файл кнопкой «Файл ' + number + '».');
+            return;
+        }
+        field.dispatchEvent(new Event('change', {bubbles: true}));
+        tellPaste(name + ' — в поле «Файл ' + number + '».');
+    });
+
+    // Всё объявленное — к документу при загрузке и к каждому куску,
+    // который Unpoly вставил вместо панели (ADR-0066).
+    enhance(document);
+    if (window.up) {
+        document.addEventListener('up:fragment:inserted', function (event) {
+            enhance(event.target);
         });
     }
 })();

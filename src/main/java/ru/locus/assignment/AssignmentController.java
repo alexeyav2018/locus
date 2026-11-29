@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,7 +14,6 @@ import ru.locus.Addresses;
 import ru.locus.problem.ProblemId;
 import ru.locus.problem.ProblemService;
 import ru.locus.student.GroupService;
-import ru.locus.student.StudentId;
 import ru.locus.student.StudentService;
 
 /**
@@ -63,30 +63,13 @@ public class AssignmentController {
 
     /**
      * Сводка. Условия отбора в адресе, форма {@code GET} — как у поиска
-     * по библиотеке: у отобранного есть собственная ссылка. Период срока —
-     * {@code dueFrom} и {@code dueTo}: {@code from} — возврат (ADR-0042).
+     * по библиотеке: у отобранного есть собственная ссылка. Разбор отбора —
+     * {@link AssignmentQuery}, общий со страницей Задания: её левая панель —
+     * та же сводка (design.md tablet-shell, Р4).
      */
     @GetMapping(Addresses.ASSIGNMENTS)
-    public String list(@RequestParam(required = false) Long student,
-                       @RequestParam(required = false) Long batch,
-                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueFrom,
-                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueTo,
-                       @RequestParam(defaultValue = "false") boolean notSubmitted,
-                       Model model) {
-        model.addAttribute("students", students.all());
-        model.addAttribute("batches", assignments.batches());
-        try {
-            AssignmentFilter filter = new AssignmentFilter(
-                    student == null ? null : new StudentId(student),
-                    batch == null ? null : new AssignmentBatchId(batch),
-                    dueFrom, dueTo, notSubmitted);
-            model.addAttribute("filter", filter);
-            model.addAttribute("assignments", assignments.list(filter));
-        } catch (IllegalArgumentException refusal) {
-            model.addAttribute("filter", AssignmentFilter.none());
-            model.addAttribute("assignments", List.of());
-            model.addAttribute("error", refusal.getMessage());
-        }
+    public String list(@ModelAttribute("query") AssignmentQuery query, Model model) {
+        summary(query, model);
         return "assignment/list";
     }
 
@@ -130,39 +113,42 @@ public class AssignmentController {
         }
     }
 
+    /** Страница Задания: слева — сводка с отбором из адреса, справа — само Задание. */
     @GetMapping(Addresses.ASSIGNMENTS + "/{id}")
-    public String assignment(@PathVariable long id, Model model) {
-        return renderAssignment(new AssignmentId(id), model);
+    public String assignment(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query, Model model) {
+        return renderAssignment(new AssignmentId(id), query, model);
     }
 
     @PostMapping(Addresses.ASSIGNMENTS + "/{id}/due-date")
     public String changeDueDate(@PathVariable long id,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
+                                @ModelAttribute("query") AssignmentQuery query,
                                 Model model) {
         AssignmentId assignmentId = new AssignmentId(id);
         try {
             assignments.changeDueDate(assignmentId, dueDate);
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderAssignment(assignmentId, model);
+            return renderAssignment(assignmentId, query, model);
         }
-        return atAssignment(id);
+        return "redirect:" + query.link(Addresses.ASSIGNMENTS + "/" + id);
     }
 
     /**
      * Удаляет Задание и возвращает к сводке: страницы больше нет, а Раздача,
      * если была, остаётся следом выдачи, а не списком живых Заданий.
+     * Отбор сводки переживает удаление: слева остаётся тот же список.
      */
     @PostMapping(Addresses.ASSIGNMENTS + "/{id}/deletion")
-    public String delete(@PathVariable long id, Model model) {
+    public String delete(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query, Model model) {
         AssignmentId assignmentId = new AssignmentId(id);
         try {
             assignments.delete(assignmentId);
         } catch (AssignmentInUseException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderAssignment(assignmentId, model);
+            return renderAssignment(assignmentId, query, model);
         }
-        return "redirect:" + Addresses.ASSIGNMENTS;
+        return "redirect:" + query.link(Addresses.ASSIGNMENTS);
     }
 
     @GetMapping(Addresses.ASSIGNMENTS + "/batches/{id}")
@@ -192,8 +178,29 @@ public class AssignmentController {
         return "assignment/form";
     }
 
-    private String renderAssignment(AssignmentId id, Model model) {
+    /**
+     * Сводка для левой панели: Ученики и Раздачи для формы отбора,
+     * отобранные Задания. Перепутанный период — пустой список с причиной,
+     * а отбор сброшен: ссылки списка не должны нести отклонённое.
+     */
+    private void summary(AssignmentQuery query, Model model) {
+        model.addAttribute("students", students.all());
+        model.addAttribute("batches", assignments.batches());
+        try {
+            AssignmentFilter filter = query.filter();
+            model.addAttribute("filter", filter);
+            model.addAttribute("assignments", assignments.list(filter));
+        } catch (IllegalArgumentException refusal) {
+            model.addAttribute("query", AssignmentQuery.none());
+            model.addAttribute("filter", AssignmentFilter.none());
+            model.addAttribute("assignments", List.of());
+            model.addAttribute("filterError", refusal.getMessage());
+        }
+    }
+
+    private String renderAssignment(AssignmentId id, AssignmentQuery query, Model model) {
         ListedAssignment listed = assignments.assignment(id);
+        summary(query, model);
         model.addAttribute("listed", listed);
         model.addAttribute("problems", assignments.problemsOf(listed.assignment()));
         model.addAttribute("theory", assignments.theoryOf(listed.assignment()));

@@ -114,7 +114,7 @@
 | `problem-search-by-numbers` | Т | `library-search` | — | M | нет | общее | ✅ |
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
-| `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | |
+| `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | построено |
 | `tablet-works-warmup` | — | `tablet-shell` | — | M | нет | личное | |
 | `tablet-student-mastery` | — | `tablet-shell` | — | M | нет | личное | |
 | `tablet-search-issue` | — | `tablet-shell` | — | M | нет | общее и личное | |
@@ -3122,7 +3122,7 @@ change не заводится: итог — выбранная раскладк
 **Основание.** [research/tablet-interface.md](research/tablet-interface.md)
 (Q16, Q17).
 
-**Что входит.** Главная, Задания (список и страница), дерево с Задачами
+**Что входит.** Главная, дерево с Задачами
 и теорией, страница Задачи и теории в режиме чтения, просмотр файла,
 страница Помощника. Экраны администратора (заведение и правка Задач,
 вычитка, сборка PDF, рубрикатор, словари, учётные записи) не входят.

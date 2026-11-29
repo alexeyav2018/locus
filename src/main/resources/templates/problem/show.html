@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!--/*
+    Показ условия ученику (design.md tablet-shell, Р6): планшет повёрнут
+    к ученику, на экране — только картинки страниц условия во всю высоту
+    и «Закрыть». Ни шапки, ни полосы разделов, ни решения, разметки,
+    имён Учеников, Заданий и кнопок учителя: всё это личное или лишнее
+    при ученике. Номер Задачи — мелко, учителю сориентироваться.
+
+    Листание — горизонтальная лента со scroll-snap, без скрипта. Картинки —
+    те же, что у страницы просмотра условия (ADR-0052), не больше двадцати.
+    Подвал версии обязателен на каждой странице (EveryPageShowsTheVersionTest).
+*/-->
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/shell :: head}"/>
+    <title th:text="'Задача № ' + ${problem.number} + ' — Locus'">Задача — Locus</title>
+</head>
+<body class="showing">
+<main id="main" class="show">
+    <div class="show-bar">
+        <span class="show-number" th:text="'№ ' + ${problem.number}">№ 12</span>
+        <a class="btn btn-primary show-close" th:href="@{${shell.backOr(view.fallback)}}">Закрыть</a>
+    </div>
+    <div class="show-strip" th:unless="${view.image or view.unreadable}">
+        <figure class="show-page" th:each="page : ${view.pages}">
+            <img th:src="@{${page.src}}" th:width="${page.width}" th:height="${page.height}"
+                 th:attr="loading=${page.number > 1} ? 'lazy'"
+                 th:alt="'Страница ' + ${page.number}">
+            <figcaption class="show-count"
+                        th:text="${page.number} + ' / ' + ${#lists.size(view.pages)}">1 / 2</figcaption>
+        </figure>
+    </div>
+    <div class="show-strip" th:if="${view.image}">
+        <figure class="show-page">
+            <img th:src="${view.link}" alt="Условие">
+        </figure>
+    </div>
+    <p class="show-fallback" th:if="${view.unreadable}">Показать это условие на странице не удалось.</p>
+</main>
+<th:block th:replace="~{fragments/shell :: footer}"/>
+</body>
+</html>

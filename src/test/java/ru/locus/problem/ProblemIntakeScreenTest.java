@@ -421,7 +421,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
     @Test
     void scriptBuildsTheTabsAndWritesTheOpenOneOnSubmit() throws IOException {
         String script = Files.readString(Path.of("src/main/resources/static/js/locus.js"), StandardCharsets.UTF_8);
-        String tabs = script.substring(script.indexOf("querySelectorAll('[data-tabs]')"));
+        String tabs = script.substring(script.indexOf("onEach('[data-tabs]'"));
 
         assertThat(tabs).contains("'tablist'", "'role', 'tab'", "'tabpanel'", "data-tab-open",
                 "panel.hidden = !chosen", "ArrowRight", "name=tab",

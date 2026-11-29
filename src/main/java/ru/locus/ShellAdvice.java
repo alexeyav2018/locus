@@ -27,6 +27,13 @@ import ru.locus.user.User;
 @ControllerAdvice
 public class ShellAdvice {
 
+    /**
+     * Разделы, перенесённые на каркас рабочего места. Одно место на весь
+     * перенос: экран переехал на {@code shell :: rail} — раздел дописывается
+     * сюда (ADR-0066).
+     */
+    static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of("assignments");
+
     private final CurrentUser currentUser;
     private final Build build;
 
@@ -89,6 +96,16 @@ public class ShellAdvice {
     public record Shell(String login, boolean administrator, boolean teacher, String section,
                         String back, String here, String posted,
                         java.util.Map<String, String> params) {
+
+        /**
+         * Есть ли у раздела страница рабочего места ({@code shell :: rail},
+         * design.md tablet-shell, Р3). Полоса помечает подменой основной
+         * области только переходы на такие разделы: страница прежнего каркаса
+         * со своей шапкой внутри полосы оказалась бы чужой.
+         */
+        public boolean workspace(String section) {
+            return WORKSPACE_SECTIONS.contains(section);
+        }
 
         /** Куда ведёт «назад»: на пришедший адрес, а без него — на раздел по умолчанию. */
         public String backOr(String fallback) {

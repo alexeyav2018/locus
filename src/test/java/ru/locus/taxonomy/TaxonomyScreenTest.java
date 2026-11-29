@@ -334,12 +334,12 @@ class TaxonomyScreenTest extends IntegrationTest {
     }
 
     /**
-     * Задача 4.2, пересмотренная ADR-0041: в шаблонах нет ни одной строки
-     * JavaScript. Свёртка ветвей — штатный {@code details}, выбор узла —
-     * обычная ссылка, операции — обычные формы с перезагрузкой страницы
-     * (ADR-0020). Единственное, что допущено, — подключение общего файла
-     * {@code /js/locus.js} из каркаса {@code fragments/shell.html}: точечные
-     * улучшения без него не нужны, страница работает и без них.
+     * Задача 4.2, пересмотренная ADR-0041 и ADR-0066: в шаблонах нет ни одной
+     * строки JavaScript. Свёртка ветвей — штатный {@code details}, выбор узла —
+     * обычная ссылка, операции — обычные формы (ADR-0020). Допущено ровно два
+     * подключения из каркаса {@code fragments/shell.html}: Unpoly
+     * ({@code /vendor/unpoly/}, файл WebJar) и общий файл {@code /js/locus.js} после него; страница работает
+     * и без них.
      */
     @Test
     void noTemplateCarriesAScript() throws IOException {
@@ -351,10 +351,15 @@ class TaxonomyScreenTest extends IntegrationTest {
                             .doesNotContain("script")
                             .doesNotContainPattern("\\son[a-z]+\\s*="));
         }
-        assertThat(Files.readString(shell, StandardCharsets.UTF_8))
-                .as("каркас подключает только общий файл, без встроенного кода")
+        String frame = Files.readString(shell, StandardCharsets.UTF_8);
+        assertThat(frame)
+                .as("каркас подключает только Unpoly и общий файл, без встроенного кода")
                 .doesNotContain("<script>")
+                .contains("th:src=\"@{/vendor/unpoly/unpoly.min.js}\"")
                 .contains("th:src=\"@{/js/locus.js}\"");
+        assertThat(count(frame, "<script "))
+                .as("подключений скрипта в каркасе ровно два")
+                .isEqualTo(2);
     }
 
     private static int count(String body, String fragment) {

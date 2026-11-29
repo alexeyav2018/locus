@@ -226,6 +226,30 @@ public class ProblemController {
         return "file/viewer";
     }
 
+    /**
+     * Показ условия ученику (design.md tablet-shell, Р6): только картинки
+     * страниц условия и «Закрыть». Задача — общее, фильтра по владельцу нет;
+     * картинки — те же адреса, что у страницы просмотра условия.
+     */
+    @GetMapping(Addresses.PROBLEMS + "/{id}/show")
+    public String show(@PathVariable long id, Model model) {
+        Problem problem = shown(new ProblemId(id));
+        model.addAttribute("problem", problem);
+        model.addAttribute("view", filePages.view("Условие — Задача № " + problem.number(),
+                problems.conditionLink(problem.id()).toString(), problem.conditionFile(),
+                Addresses.PROBLEMS + "/" + id + "/condition", Addresses.PROBLEMS + "/" + id));
+        return "problem/show";
+    }
+
+    /** Задача для показа ученику; нет такой — 404, как у чужой страницы просмотра. */
+    private Problem shown(ProblemId id) {
+        try {
+            return problems.problem(id);
+        } catch (IllegalArgumentException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
     /** Картинка страницы условия для страницы просмотра (ADR-0052). */
     @GetMapping(Addresses.PROBLEMS + "/{id}/condition/pages/{page}")
     public ResponseEntity<byte[]> conditionPage(@PathVariable long id, @PathVariable int page, WebRequest request) {
