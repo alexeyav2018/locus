@@ -720,6 +720,20 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .viewer-pages img { display: block; box-shadow: 0 0 0 1px var(--border); border-radius: 0; }
 .viewer-fallback { padding: 1.25rem 0.5rem; }
 
+/* Показ условия ученику (tablet-shell, Р6): страница на весь экран без шапки,
+   горизонтальная лента страниц со scroll-snap — листается пальцем без скрипта,
+   прокрутка внутри ленты, у страницы горизонтальной прокрутки нет. */
+body.showing { margin: 0; background: var(--surface); overflow: hidden; }
+.show { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.show-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; }
+.show-number { color: var(--muted); font-size: 0.85rem; }
+.show-close { min-height: var(--tap); min-width: var(--tap); }
+.show-strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.show-page { flex: 0 0 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 0; scroll-snap-align: center; }
+.show-page img { flex: 1 1 auto; min-height: 0; max-width: 100%; max-height: calc(100% - 1.75rem); width: auto; height: auto; object-fit: contain; background: #fff; }
+.show-count { color: var(--muted); font-size: 0.85rem; }
+.show-fallback { padding: 1.25rem 1rem; }
+
 /* Предпросмотр текста Задачи: страницы отрисовки картинками в самой форме.
    Вид «без текста» прячет поля текстов и кнопку предпросмотра без скрипта. */
 .text-preview { margin: 0.5rem 0 1rem; }

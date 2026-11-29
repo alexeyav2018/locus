@@ -48,6 +48,7 @@
 <div class="row">
     <a class="btn btn-primary" th:href="@{/problems/{id}/condition(id=${problem.id.value},from=${shell.here})}">PDF условия</a>
     <a class="btn" th:href="@{/problems/{id}/solution(id=${problem.id.value},from=${shell.here})}">PDF решения</a>
+    <a class="btn" th:href="@{/problems/{id}/show(id=${problem.id.value},from=${shell.here})}">Показать ученику</a>
 </div>
 <p class="hint">Ссылки действуют ограниченное время; постоянного адреса у файла нет.</p>
 
