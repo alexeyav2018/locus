@@ -3,6 +3,7 @@ package ru.locus.security;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -11,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import ru.locus.Addresses;
 import ru.locus.user.CurrentUser;
 
@@ -42,7 +45,12 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, CurrentUser currentUser) throws Exception {
-        RequestMatcher staticResources = PathRequest.toStaticResources().atCommonLocations();
+        // Обычные места статики Spring Boot и /vendor/** — оттуда каркас берёт
+        // Unpoly (ADR-0066, UnpolyResources). Этот адрес в обычные места
+        // не входит, а форме входа и смене пароля скрипт нужен так же.
+        RequestMatcher staticResources = new OrRequestMatcher(
+                PathRequest.toStaticResources().atCommonLocations(),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/vendor/**"));
         http
                 // Рамок нет ни у нас, ни у чужих: PDF на странице просмотра
                 // показан картинками страниц (ADR-0052), встраивать нечего.

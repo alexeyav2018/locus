@@ -16,21 +16,23 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
 
 ## 1. Unpoly и скрипт, переживающий подмену
 
-- [ ] 1.1 `pom.xml`: зависимость `org.webjars.npm:unpoly` (последняя
+- [x] 1.1 `pom.xml`: зависимость `org.webjars.npm:unpoly` (последняя
   версия WebJar, свойство `unpoly.version`); проверить, что в jar есть
-  `META-INF/resources/webjars/unpoly/<версия>/dist/unpoly.min.js`.
-- [ ] 1.2 `SecurityConfig`: `/webjars/**` без входа и мимо
-  `PasswordChangeFilter`, как статические ресурсы.
-- [ ] 1.3 `shell :: head`: `<script>` Unpoly (путь с версией) перед
+  `META-INF/resources/webjars/unpoly/<версия>/unpoly.min.js` (без `dist/`).
+- [x] 1.2 Адрес и доступ: `UnpolyResources` отдаёт файл WebJar
+  по постоянному `/vendor/unpoly/unpoly.min.js` (каталог версии — из
+  `pom.properties` WebJar); `SecurityConfig` — `GET /vendor/**` без входа
+  и мимо `PasswordChangeFilter` в общем матчере статики (design.md Р1).
+- [x] 1.3 `shell :: head`: `<script>` Unpoly (`/vendor/unpoly/unpoly.min.js`) перед
   `locus.js`, оба `defer`; `<link rel="manifest">`; viewport
   `width=device-width, initial-scale=1, interactive-widget=resizes-content`.
-- [ ] 1.4 `locus.js`: функция `enhance(root)` — всё поэлементное
+- [x] 1.4 `locus.js`: функция `enhance(root)` — всё поэлементное
   подключение ищет внутри `root`; `enhance(document)` при загрузке
   и `enhance(event.target)` на `up:fragment:inserted`, если есть `window.up`;
   метка от двойного подключения там, где обработчик вешается на элемент.
-- [ ] 1.5 `TaxonomyScreenTest.noTemplateCarriesAScript`: допустить ровно
+- [x] 1.5 `TaxonomyScreenTest.noTemplateCarriesAScript`: допустить ровно
   два `<script src>` в каркасе — `locus.js` и Unpoly; тест каркаса
-  (`ShellScreenTest` или ближайший): страница отдаёт путь Unpoly, по нему
+  `ShellScriptsTest`: страница отдаёт путь Unpoly, по нему
   `200` с JavaScript без входа, ссылка на манифест есть.
   Проверка: `mvn test -Dtest='TaxonomyScreenTest,EveryPageShowsTheVersionTest,*Shell*Test'`.
 

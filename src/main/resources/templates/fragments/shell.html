@@ -19,6 +19,13 @@
     личные и есть у Администратора тоже, а прочие пункты кабинета — только
     у Учителя (design.md assistant-chat, Р9).
 
+    Скриптов два и только из каркаса (ADR-0066): Unpoly — постоянный адрес,
+    за которым UnpolyResources держит файл WebJar нужной версии, — и свой
+    locus.js после него.
+    Оба с defer: порядок исполнения — порядок в разметке, так что locus.js
+    уже видит window.up. Viewport с interactive-widget=resizes-content:
+    экранная клавиатура планшета ужимает страницу, а не перекрывает поле.
+
     Подвал (fragment «footer») — версия сборки и короткий хеш коммита (ADR-0043).
     Подключается последним в <body> КАЖДОЙ страницы, в том числе формы входа и
     страницы ошибки: данные берёт ShellAdvice.build, а не shell, так что подвал
@@ -32,10 +39,12 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
     <meta http-equiv="refresh" content="3" th:if="${refresh}">
     <link rel="stylesheet" th:href="@{/css/locus.css}">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <script th:src="@{/vendor/unpoly/unpoly.min.js}" defer></script>
     <script th:src="@{/js/locus.js}" defer></script>
 </head>
 <body>

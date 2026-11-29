@@ -95,7 +95,7 @@ class WorkScreenTest extends IntegrationTest {
                 .contains("Работы: " + studentName)
                 .contains("№ " + first.value())
                 .contains("№ " + second.value())
-                .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+                .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, interactive-widget=resizes-content\">")
                 .contains("accept=\"image/*,application/pdf\"");
         assertThat(count(page.body(), "Принять Работу")).as("форма приёма у каждой из двух Задач").isEqualTo(2);
         assertThat(count(page.body(), "multiple")).isGreaterThanOrEqualTo(2);
