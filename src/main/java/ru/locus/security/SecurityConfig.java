@@ -48,9 +48,12 @@ public class SecurityConfig {
         // Обычные места статики Spring Boot и /vendor/** — оттуда каркас берёт
         // Unpoly (ADR-0066, UnpolyResources). Этот адрес в обычные места
         // не входит, а форме входа и смене пароля скрипт нужен так же.
+        // Манифест и его значок — тоже: браузер читает их со страницы входа.
         RequestMatcher staticResources = new OrRequestMatcher(
                 PathRequest.toStaticResources().atCommonLocations(),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/vendor/**"));
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/vendor/**"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/manifest.webmanifest"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/icon.svg"));
         http
                 // Рамок нет ни у нас, ни у чужих: PDF на странице просмотра
                 // показан картинками страниц (ADR-0052), встраивать нечего.

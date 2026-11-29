@@ -38,18 +38,18 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
 
 ## 2. Каркас рабочего места
 
-- [ ] 2.1 `Shell` / `ShellAdvice`: признак «у раздела есть страница
+- [x] 2.1 `Shell` / `ShellAdvice`: признак «у раздела есть страница
   рабочего места» (набор разделов, сейчас `assignments`).
-- [ ] 2.2 `shell :: rail`: пункты шапки по ролям, группы общего и личного,
+- [x] 2.2 `shell :: rail`: пункты шапки по ролям, группы общего и личного,
   встроенные `<svg>`-значки с подписью, `aria-current`, имя входа,
   «Выйти»; `up-follow up-target="main"` только у разделов рабочего места.
   Комментарий фрагмента — как пользоваться каркасом и две панели.
-- [ ] 2.3 `locus.css`: `.workspace` (полоса слева / внизу в книжной и
+- [x] 2.3 `locus.css`: `.workspace` (полоса слева / внизу в книжной и
   до 600 px, прокрутка полосы внутри неё), `.panes` с `container-type`,
   две колонки от 720 px контейнера, одна — по `:has(.card-body)`,
   «К списку» только в однопанельном, `up-current` как `aria-current`;
   `pointer: coarse` — цели не меньше `--tap`; `dvh`.
-- [ ] 2.4 `static/manifest.webmanifest` и `static/icon.svg`; отдаётся
+- [x] 2.4 `static/manifest.webmanifest` и `static/icon.svg`; отдаётся
   с типом `application/manifest+json` (при нужде — сопоставление типа
   в `application.yaml`); service worker не заводится.
 
@@ -68,7 +68,9 @@ Playwright в контейнере рядом с Testcontainers); `glossary.md` 
   разметку; новые проверки: страница Задания содержит список с тем же
   отбором; чужое Задание — 404 и не в левой панели
   (`AssignmentsAreFilteredByOwnerTest` или новый тест изоляции).
-  Проверка: `mvn test -Dtest='Assignment*Test'`.
+  Проверка: `mvn test -Dtest='Assignment*Test,ShellScriptsTest,TaxonomyScreenTest'`
+  (раздел 2 собран без Docker — `ShellScriptsTest` с проверкой манифеста
+  ещё не прогонялся).
 
 ## 4. Показ условия ученику
 

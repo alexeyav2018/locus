@@ -52,4 +52,18 @@ class ShellScriptsTest extends IntegrationTest {
         assertThat(script.contentType()).contains("javascript");
         assertThat(script.body()).contains("up.");
     }
+
+    /** Манифест и значок — без входа и с типом, по которому браузер их узнаёт (Р7). */
+    @Test
+    void theManifestAndItsIconAreServedWithoutLogin() {
+        Browser visitor = new Browser(port);
+        Browser.Page manifest = visitor.get("/manifest.webmanifest");
+        assertThat(manifest.status()).isEqualTo(200);
+        assertThat(manifest.contentType()).contains("application/manifest+json");
+        assertThat(manifest.body()).contains("\"start_url\": \"/\"").contains("/icon.svg");
+
+        Browser.Page icon = visitor.get("/icon.svg");
+        assertThat(icon.status()).isEqualTo(200);
+        assertThat(icon.contentType()).contains("image/svg+xml");
+    }
 }

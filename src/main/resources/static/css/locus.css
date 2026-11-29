@@ -233,6 +233,113 @@ a:hover { color: var(--primary-hover); }
     .split > .sticky { position: static; max-height: none; }
 }
 
+/* Рабочее место — каркас планшета (ADR-0066, design.md tablet-shell, Р3–Р4).
+   Полоса разделов слева в альбомной ориентации и внизу в книжной и в окне
+   уже 600 px; основная область — <main class="workspace-main">. Страница
+   не прокручивается вбок: длинная полоса прокручивается внутри себя. */
+.workspace {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    min-height: 100vh; min-height: 100dvh;
+}
+.rail {
+    position: sticky; top: 0; z-index: 50;
+    height: 100vh; height: 100dvh; width: 5.75rem;
+    display: flex; flex-direction: column; gap: 0.15rem;
+    padding: 0.5rem 0.35rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+    background: var(--surface); border-right: 1px solid var(--border);
+}
+.rail::-webkit-scrollbar { display: none; }
+.rail .navgroup {
+    flex-direction: column; align-items: stretch; gap: 0.15rem;
+    margin: 0.3rem 0 0; padding: 0.35rem 0 0; border-left: 0; border-top: 1px solid var(--border);
+}
+.rail .navgroup-label { display: block; margin: 0 0 0.1rem; font-size: 0.6rem; text-align: center; }
+.raillink {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem;
+    width: 100%; min-width: var(--tap); min-height: var(--tap); padding: 0.4rem 0.2rem;
+    border: 0; border-radius: var(--radius-sm); background: none;
+    color: var(--muted); font: 600 0.72rem/1.15 var(--font); text-align: center; text-decoration: none;
+    cursor: pointer; overflow-wrap: anywhere;
+}
+.raillink:hover { background: var(--surface-2); color: var(--text); }
+.railicon {
+    flex: none; width: 1.5rem; height: 1.5rem;
+    fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+/* Текущий раздел: сервер ставит aria-current, Unpoly после подмены — up-current. */
+.raillink[aria-current="page"], .raillink.up-current { background: var(--surface-2); color: var(--text); }
+.navgroup--shared .raillink[aria-current="page"], .navgroup--shared .raillink.up-current { background: var(--shared-soft); color: var(--shared); }
+.navgroup--personal .raillink[aria-current="page"], .navgroup--personal .raillink.up-current { background: var(--personal-soft); color: var(--personal); }
+.rail-foot {
+    margin-top: auto; padding-top: 0.35rem; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem;
+}
+.rail .me {
+    display: block; margin: 0; padding: 0 0.2rem; min-height: var(--tap); line-height: var(--tap);
+    font-size: 0.72rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rail .logout { display: block; }
+.rail .logout .raillink { min-height: var(--tap); padding: 0.4rem 0.2rem; font-size: 0.72rem; color: var(--muted); }
+.workspace-main { min-width: 0; padding: 1rem 1.25rem 4rem; }
+
+@media (orientation: portrait), (max-width: 599px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .rail {
+        order: 2; top: auto; bottom: 0; height: auto; width: auto;
+        flex-direction: row; align-items: stretch;
+        overflow-x: auto; overflow-y: hidden;
+        padding: 0.25rem 0.35rem calc(0.25rem + env(safe-area-inset-bottom));
+        border-right: 0; border-top: 1px solid var(--border);
+    }
+    .rail .navgroup { flex-direction: row; margin: 0 0 0 0.3rem; padding: 0 0 0 0.3rem; border-top: 0; border-left: 1px solid var(--border); }
+    .rail .navgroup-label { display: none; }
+    .raillink, .rail .logout .raillink { flex: none; width: 4.5rem; }
+    .rail-foot { flex-direction: row; align-items: center; margin: 0 0 0 auto; padding: 0 0 0 0.3rem; border-top: 0; border-left: 1px solid var(--border); }
+    .rail .me { max-width: 6rem; }
+    .workspace-main { padding: 1rem 1rem 4rem; }
+    /* Ярлык версии — над нижней полосой, а не поверх её пунктов. */
+    .workspace .buildinfo { bottom: calc(var(--tap) + 1.5rem); }
+}
+
+/* Две панели «список и карточка». Ширину решает контейнер, а не окно:
+   основная область у полосы слева уже окна. Две колонки — от 50rem
+   ширины .panes (книжная планшета 800 px даёт одну), меньше — одна:
+   с содержимым карточки (.card-body) видна карточка, без него — список. */
+.panes { container-type: inline-size; display: flex; gap: 1.25rem; align-items: flex-start; }
+.pane { flex: 1 1 100%; min-width: 0; }
+@container (max-width: 49.99rem) {
+    .panes:has(.pane--card .card-body) > .pane--list { display: none; }
+    .panes:not(:has(.pane--card .card-body)) > .pane--card { display: none; }
+}
+@container (min-width: 50rem) {
+    .pane--list {
+        flex: 0 0 22rem; position: sticky; top: 1rem;
+        max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
+    }
+    .to-list { display: none; }
+}
+.to-list { margin: 0 0 0.75rem; font-size: 0.92rem; }
+.to-list a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; }
+.to-list a:hover { color: var(--text); text-decoration: underline; }
+.pane-empty { color: var(--muted); text-align: center; padding: 3rem 1rem; }
+
+/* Список выбора в левой панели: строка — цель для пальца, выбранная
+   отмечена сервером (aria-current) или Unpoly после подмены (up-current). */
+.picklist { list-style: none; margin: 0; padding: 0; }
+.picklist li { margin: 0; }
+.picklist a {
+    display: block; min-height: var(--tap); padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-sm); color: var(--text); text-decoration: none;
+}
+.picklist a:hover { background: var(--surface-2); }
+.picklist a[aria-current="page"], .picklist a.up-current { background: var(--personal-soft); color: var(--personal); }
+
+/* Палец: на сенсорном экране мелкие цели рабочего места дорастают до --tap. */
+@media (pointer: coarse) {
+    .workspace summary, .workspace .back a, .workspace .button, .workspace button,
+    .workspace input[type="checkbox"] + label, .workspace select { min-height: var(--tap); }
+}
+
 /* ---------- 4. Компоненты ---------- */
 
 /* Карточка */
