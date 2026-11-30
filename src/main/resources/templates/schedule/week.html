@@ -19,7 +19,9 @@
 
         Ссылки Встреч и «+ Занятие» меняют только карточку (up-target="#card")
         и адрес; навигация недель — обе панели: адрес недели карточки
-        не несёт. Каждая ссылка несёт неделю (week) и возврат (shell.carried,
+        не несёт. Списки дней — up-nav: Unpoly отмечает выбранную Встречу
+        (aria-current) и тогда, когда сервер перерисовал только карточку.
+        Каждая ссылка несёт неделю (week) и возврат (shell.carried,
         ADR-0060), чтобы после действия слева была та же неделя.
     */-->
 </head>
@@ -58,7 +60,7 @@
                th:attr="aria-label='Новое Занятие на ' + ${#temporals.format(day.date, 'dd.MM')}">+ Занятие</a>
         </div>
         <p class="muted day-empty" th:if="${day.empty}">Встреч нет</p>
-        <ul class="picklist" th:unless="${day.empty}">
+        <ul class="picklist" up-nav th:unless="${day.empty}">
             <th:block th:each="meeting : ${day.meetings}"><li th:replace="~{fragments/meeting :: pick(${meeting}, ${week}, ${selected})}"></li></th:block>
             <th:block th:each="away : ${day.movedAway}"><li th:replace="~{fragments/meeting :: pickAway(${away}, ${week}, ${selected})}"></li></th:block>
         </ul>
