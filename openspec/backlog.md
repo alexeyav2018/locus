@@ -115,7 +115,7 @@
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
 | `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | ✅ |
-| `manifest-png-icons` | Т | — | — | XS | нет | не затрагивает | построено |
+| `manifest-png-icons` | Т | — | — | XS | нет | не затрагивает | на стенде |
 | `tablet-works-warmup` | — | `tablet-shell` | — | M | нет | личное | |
 | `tablet-student-mastery` | — | `tablet-shell` | — | M | нет | личное | |
 | `tablet-search-issue` | — | `tablet-shell` | — | M | нет | общее и личное | |
