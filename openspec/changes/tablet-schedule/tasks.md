@@ -9,20 +9,20 @@
 
 ## 1. Неделя и Встреча
 
-- [ ] 1.1 `ScheduleController`: параметр `week` у Встречи и её действий,
+- [x] 1.1 `ScheduleController`: параметр `week` у Встречи и её действий,
   неделя слева в модели (`LessonService.week`; без `week` — неделя
   фактической даты Встречи), переадресации действий несут `week`
   и `from`; `schedule` в `ShellAdvice.WORKSPACE_SECTIONS`.
-- [ ] 1.2 `schedule/week.html` на каркасе: фрагмент `pane(week, selected)` —
+- [x] 1.2 `schedule/week.html` на каркасе: фрагмент `pane(week, selected)` —
   заголовок с датами, навигация недель (цель `.panes`), дни с «+ Занятие»
   (цель `#card`), Встречи и «перенесена на» строками `.picklist`
   (цель `#card`, `aria-current` у выбранной); пустая карточка;
   `fragments/meeting.html` — строки выбора; `locus.css` — дни в левой
   панели.
-- [ ] 1.3 `schedule/meeting.html` на каркасе: «← К списку», Встреча,
+- [x] 1.3 `schedule/meeting.html` на каркасе: «← К списку», Встреча,
   действия под кнопками формами `up-submit` с целью `.panes`, несущими
   `week` и `from`.
-- [ ] 1.4 Тесты разметки: `ScheduleScreenTest`, `MeetingScreenTest`,
+- [x] 1.4 Тесты разметки: `ScheduleScreenTest`, `MeetingScreenTest`,
   `MeetingMarksOnScreenTest`, `MeetingActionsTest`, `ReturnNavigationTest`,
   `ShellAdviceTest` и соседние, что ищут строки недели и Встречи; новые —
   неделя слева на Встрече, `week` переживает действие, неделя Встречи

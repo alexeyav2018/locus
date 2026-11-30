@@ -75,8 +75,8 @@ class LessonsAreFilteredByOwnerTest extends IntegrationTest {
                 .as("чужие Встречи не показаны в неделе ни именем, ни ссылкой")
                 .doesNotContain(studentName)
                 .doesNotContain(groupName)
-                .doesNotContain("/schedule/lessons/" + weekly.value() + "?")
-                .doesNotContain("/schedule/lessons/" + once.value() + "?");
+                .doesNotContain("/schedule/lessons/" + weekly.value() + "/")
+                .doesNotContain("/schedule/lessons/" + once.value() + "/");
         assertThat(other.get("/").body())
                 .as("и на главной")
                 .doesNotContain(studentName)
@@ -122,6 +122,15 @@ class LessonsAreFilteredByOwnerTest extends IntegrationTest {
                 .as("Поправки А не видны Б")
                 .doesNotContain(studentName)
                 .doesNotContain("перенесена");
+
+        String ownName = TestLibrary.unique("Своя Встреча");
+        LessonId own2 = lessons.create(second.id(), students.create(second.id(), ownName),
+                LessonTiming.once(thursday, LocalTime.of(9, 0), 60));
+        assertThat(other.get("/schedule/lessons/" + own2.value() + "/meetings/" + thursday).body())
+                .as("в неделе слева на своей Встрече Б чужих Встреч нет (tablet-schedule)")
+                .contains(ownName)
+                .doesNotContain(studentName)
+                .doesNotContain("/schedule/lessons/" + weekly.value() + "/");
     }
 
     private Browser loggedIn(TestAccounts.Account account) {

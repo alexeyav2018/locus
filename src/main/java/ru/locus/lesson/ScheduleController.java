@@ -38,6 +38,11 @@ import ru.locus.student.StudentService;
  *
  * Встреча открывается по Занятию и плановой дате — её ключу (ADR-0048);
  * перенос, отмена, возврат и неявка — отдельные действия на её странице.
+ *
+ * Страницы раздела — на каркасе рабочего места (design.md tablet-schedule):
+ * неделя слева, Встреча, Занятие или форма справа. Неделю слева держит
+ * параметр {@code week} — любая дата недели; его несут ссылки, действия
+ * и их переадресации, чтобы после действия слева была та же неделя.
  */
 @Controller
 public class ScheduleController {
@@ -60,6 +65,7 @@ public class ScheduleController {
     public String week(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                        Model model) {
         model.addAttribute("week", lessons.week(week));
+        model.addAttribute("selected", null);
         return "schedule/week";
     }
 
@@ -143,8 +149,9 @@ public class ScheduleController {
     @GetMapping(MEETING)
     public String meeting(@PathVariable long id,
                           @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                           Model model) {
-        return renderMeeting(new LessonId(id), date, model);
+        return renderMeeting(new LessonId(id), date, week, model);
     }
 
     @PostMapping(MEETING + "/move")
@@ -153,56 +160,70 @@ public class ScheduleController {
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate movedDate,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime start,
                        @RequestParam(required = false) Integer durationMinutes,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                        @RequestParam(required = false) String from,
                        Model model) {
-        return adjust(new LessonId(id), date, from, model,
+        return adjust(new LessonId(id), date, week, from, model,
                 () -> lessons.move(new LessonId(id), date, MeetingAdjustment.Move.of(movedDate, start, durationMinutes)));
     }
 
     @PostMapping(MEETING + "/cancellation")
     public String cancel(@PathVariable long id,
                          @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                          @RequestParam(required = false) String from,
                          Model model) {
-        return adjust(new LessonId(id), date, from, model, () -> lessons.cancel(new LessonId(id), date));
+        return adjust(new LessonId(id), date, week, from, model, () -> lessons.cancel(new LessonId(id), date));
     }
 
     @PostMapping(MEETING + "/restoration")
     public String restore(@PathVariable long id,
                           @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                           @RequestParam(required = false) String from,
                           Model model) {
-        return adjust(new LessonId(id), date, from, model, () -> lessons.restore(new LessonId(id), date));
+        return adjust(new LessonId(id), date, week, from, model, () -> lessons.restore(new LessonId(id), date));
     }
 
     @PostMapping(MEETING + "/absence")
     public String absence(@PathVariable long id,
                           @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                           @RequestParam boolean absent,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                           @RequestParam(required = false) String from,
                           Model model) {
-        return adjust(new LessonId(id), date, from, model, () -> lessons.markAbsence(new LessonId(id), date, absent));
+        return adjust(new LessonId(id), date, week, from, model, () -> lessons.markAbsence(new LessonId(id), date, absent));
     }
 
     /**
-     * Действие над Встречей; после него — та же страница Встречи с прежним
-     * возвратом, при отказе — она же с сообщением и раскрытым блоком
-     * отклонённого действия (ADR-0042).
+     * Действие над Встречей; после него — та же страница Встречи с прежними
+     * неделей слева и возвратом, при отказе — она же с сообщением и раскрытым
+     * блоком отклонённого действия (ADR-0042).
      */
-    private String adjust(LessonId id, LocalDate date, String from, Model model, Runnable action) {
+    private String adjust(LessonId id, LocalDate date, LocalDate week, String from, Model model, Runnable action) {
         try {
             action.run();
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderMeeting(id, date, model);
+            return renderMeeting(id, date, week, model);
         }
         UriComponentsBuilder page = UriComponentsBuilder.fromPath(LESSONS + "/{id}/meetings/{date}");
+        if (week != null) {
+            page.queryParam("week", week);
+        }
         ReturnTo.safe(from).ifPresent(back -> page.queryParam("from", back));
         return "redirect:" + page.buildAndExpand(id.value(), date).encode().toUriString();
     }
 
-    private String renderMeeting(LessonId id, LocalDate date, Model model) {
-        model.addAttribute("details", lessons.meeting(id, date));
+    /**
+     * Встреча справа, неделя слева (design.md tablet-schedule, Р1): та,
+     * из которой Встречу открыли, без неё — неделя фактической даты.
+     */
+    private String renderMeeting(LessonId id, LocalDate date, LocalDate week, Model model) {
+        MeetingDetails details = lessons.meeting(id, date);
+        model.addAttribute("details", details);
+        model.addAttribute("week", lessons.week(week == null ? details.meeting().date() : week));
+        model.addAttribute("selected", details.meeting());
         return "schedule/meeting";
     }
 
