@@ -47,8 +47,9 @@ import ru.locus.student.StudentService;
  * на список, все с тем же возвратом.
  *
  * Итоги и отметки участника приходят параллельными списками
- * {@code problem}/{@code outcome} и {@code topic}/{@code method}/{@code status};
- * читаются они сырыми из запроса — почему, сказано в {@link Mark#fromForm}.
+ * {@code problem} и {@code topic}/{@code method}, значения — радиогруппами
+ * {@code outcome-<i>} и {@code status-<i>} по номеру строки; читаются они
+ * сырыми из запроса — почему, сказано в {@link Mark#fromForm}.
  * Отклонённая форма показывается снова с введённым ({@link EnteredOutcomes}).
  */
 @Controller
@@ -142,10 +143,11 @@ public class WarmupController {
         List<Outcome> outcomes = List.of();
         List<Mark> marks = List.of();
         try {
-            outcomes = Outcome.fromForm(request.getParameterValues("problem"), request.getParameterValues("outcome"));
+            outcomes = Outcome.fromForm(request.getParameterValues("problem"),
+                                        i -> request.getParameter("outcome-" + i));
             marks = Mark.fromForm(request.getParameterValues("topic"),
                                   request.getParameterValues("method"),
-                                  request.getParameterValues("status"));
+                                  i -> request.getParameter("status-" + i));
             warmups.record(warmupId, student, outcomes, marks);
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());

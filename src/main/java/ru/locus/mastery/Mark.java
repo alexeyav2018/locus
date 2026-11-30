@@ -2,6 +2,7 @@ package ru.locus.mastery;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.taxonomy.TaxonomyNodeId;
 
@@ -29,32 +30,36 @@ public record Mark(TaxonomyNodeId topic, SolutionMethodId method, MasteryStatus 
     }
 
     /**
-     * Отметки из формы ячеек: три параллельных списка {@code topic},
-     * {@code method}, {@code status}, по элементу на ячейку, собираются
-     * по индексу. Пустой {@code status} — «без изменения». Списки
-     * контроллер читает сырыми из запроса, а не через
+     * Отметки из формы ячеек: два параллельных списка {@code topic}
+     * и {@code method}, по элементу на ячейку, и значение ячейки
+     * с номером {@code i} — радиогруппа {@code status-<i>}
+     * (design.md tablet-works-warmup, Р4): у радиогруппы имя одно
+     * на группу, поэтому значения ячеек одним повторяющимся именем идти
+     * не могут. Пустое или отсутствующее значение — «без изменения».
+     * Списки контроллер читает сырыми из запроса, а не через
      * {@code @RequestParam List<String>}: конвертер Spring разбирает
      * единственное значение как список через запятую и пустую строку
-     * превращает в пустой список — у Задачи с одной ячейкой «без изменения»
-     * списки разошлись бы по длине, и форма ломалась бы молча.
+     * превращает в пустой список — списки разошлись бы по длине,
+     * и форма ломалась бы молча.
      *
      * @param topics   значения {@code topic}; {@code null} — полей нет
      * @param methods  значения {@code method}; {@code null} — полей нет
-     * @param statuses значения {@code status}; {@code null} — полей нет
+     * @param statusAt значение {@code status-<i>} по номеру ячейки;
+     *                 {@code null} — поле не пришло
      * @throws IllegalArgumentException разошедшиеся длины — испорченная
      *         форма; неизвестное значение шкалы отвергает
      *         {@link MasteryStatus#valueOf}
      */
-    public static List<Mark> fromForm(String[] topics, String[] methods, String[] statuses) {
+    public static List<Mark> fromForm(String[] topics, String[] methods, IntFunction<String> statusAt) {
         String[] t = topics == null ? new String[0] : topics;
         String[] m = methods == null ? new String[0] : methods;
-        String[] v = statuses == null ? new String[0] : statuses;
-        if (t.length != m.length || t.length != v.length) {
-            throw new IllegalArgumentException("Форма ячеек повреждена: Темы, Методы и значения не сходятся по числу");
+        if (t.length != m.length) {
+            throw new IllegalArgumentException("Форма ячеек повреждена: Темы и Методы не сходятся по числу");
         }
         List<Mark> marks = new ArrayList<>();
         for (int i = 0; i < t.length; i++) {
-            MasteryStatus status = v[i].isBlank() ? null : MasteryStatus.valueOf(v[i]);
+            String value = statusAt.apply(i);
+            MasteryStatus status = value == null || value.isBlank() ? null : MasteryStatus.valueOf(value);
             marks.add(new Mark(new TaxonomyNodeId(Long.parseLong(t[i])),
                                new SolutionMethodId(Long.parseLong(m[i])),
                                status));

@@ -260,8 +260,8 @@ public class StudentWorkController {
     }
 
     /**
-     * Отметки из формы ячеек — три параллельных списка {@code topic},
-     * {@code method}, {@code status}. Читаются сырыми из запроса, а не через
+     * Отметки из формы ячеек — параллельные списки {@code topic}
+     * и {@code method} и значение ячейки радиогруппой {@code status-<i>}. Читаются сырыми из запроса, а не через
      * {@code @RequestParam List<String>}: почему — в {@link Mark#fromForm}.
      * В запросе с файлами обычные поля доступны так же: к этому моменту
      * тело уже разобрано привязкой {@code files}.
@@ -269,7 +269,7 @@ public class StudentWorkController {
     private static List<Mark> marksFrom(HttpServletRequest request) {
         return Mark.fromForm(request.getParameterValues("topic"),
                              request.getParameterValues("method"),
-                             request.getParameterValues("status"));
+                             i -> request.getParameter("status-" + i));
     }
 
     /**

@@ -2,6 +2,7 @@ package ru.locus.warmup;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 import ru.locus.problem.ProblemId;
 
 /**
@@ -25,28 +26,25 @@ public record Outcome(ProblemId problem, WarmupOutcome value) {
     }
 
     /**
-     * Итоги из формы участника: два параллельных списка {@code problem}
-     * и {@code outcome}, по элементу на Задачу состава, собираются
-     * по индексу. Пустой {@code outcome} — пустая клетка. Списки контроллер
-     * читает сырыми из запроса по той же причине, что у
-     * {@link ru.locus.mastery.Mark#fromForm}: конвертер Spring превращает
-     * единственную пустую строку в пустой список, и длины разошлись бы.
+     * Итоги из формы участника: список {@code problem}, по элементу
+     * на Задачу состава, и итог Задачи с номером {@code i} — радиогруппа
+     * {@code outcome-<i>} (design.md tablet-works-warmup, Р4), как значения
+     * ячеек у {@link ru.locus.mastery.Mark#fromForm}. Пустое или
+     * отсутствующее значение — пустая клетка. Список контроллер читает
+     * сырым из запроса по той же причине, что там.
      *
-     * @param problems значения {@code problem}; {@code null} — полей нет
-     * @param values   значения {@code outcome}; {@code null} — полей нет
-     * @throws IllegalArgumentException разошедшиеся длины — испорченная
-     *         форма; неизвестное значение отвергает
+     * @param problems  значения {@code problem}; {@code null} — полей нет
+     * @param outcomeAt значение {@code outcome-<i>} по номеру Задачи;
+     *                  {@code null} — поле не пришло
+     * @throws IllegalArgumentException неизвестное значение отвергает
      *         {@link WarmupOutcome#valueOf}
      */
-    public static List<Outcome> fromForm(String[] problems, String[] values) {
+    public static List<Outcome> fromForm(String[] problems, IntFunction<String> outcomeAt) {
         String[] p = problems == null ? new String[0] : problems;
-        String[] v = values == null ? new String[0] : values;
-        if (p.length != v.length) {
-            throw new IllegalArgumentException("Форма итогов повреждена: Задачи и итоги не сходятся по числу");
-        }
         List<Outcome> outcomes = new ArrayList<>();
         for (int i = 0; i < p.length; i++) {
-            WarmupOutcome value = v[i].isBlank() ? null : WarmupOutcome.valueOf(v[i]);
+            String raw = outcomeAt.apply(i);
+            WarmupOutcome value = raw == null || raw.isBlank() ? null : WarmupOutcome.valueOf(raw);
             outcomes.add(new Outcome(new ProblemId(Long.parseLong(p[i])), value));
         }
         return List.copyOf(outcomes);

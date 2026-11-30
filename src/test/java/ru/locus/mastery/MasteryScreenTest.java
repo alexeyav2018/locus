@@ -167,7 +167,7 @@ class MasteryScreenTest extends IntegrationTest {
         assertThat(works.findByAssignment(owner, assignment)).isEmpty();
         assertThat(marks.countByStudent(owner, student)).isZero();
         assertThat(count(refused.body(), Pattern.compile("value=\"CORRECT\"\\s+checked"))).isEqualTo(1);
-        assertThat(count(refused.body(), Pattern.compile("value=\"MASTERED\"\\s+selected"))).isEqualTo(1);
+        assertThat(count(refused.body(), Pattern.compile("value=\"MASTERED\"\\s+checked"))).isEqualTo(1);
     }
 
     /**
@@ -342,8 +342,13 @@ class MasteryScreenTest extends IntegrationTest {
     @SafeVarargs
     private static List<Map.Entry<String, String>> cells(List<Map.Entry<String, String>>... cells) {
         List<Map.Entry<String, String>> fields = new ArrayList<>();
+        int index = 0;
         for (List<Map.Entry<String, String>> cell : cells) {
-            fields.addAll(cell);
+            for (Map.Entry<String, String> field : cell) {
+                // Значение ячейки — радиогруппа своей строки: status-<номер>.
+                fields.add(field.getKey().equals("status") ? Map.entry("status-" + index, field.getValue()) : field);
+            }
+            index++;
         }
         return fields;
     }

@@ -196,7 +196,7 @@ class MasteryIsFilteredByOwnerTest extends IntegrationTest {
                 Map.entry("note", ""),
                 Map.entry("topic", String.valueOf(topic.value())),
                 Map.entry("method", String.valueOf(method.value())),
-                Map.entry("status", status));
+                Map.entry("status-0", status));
     }
 
     private Browser loggedIn(TestAccounts.Account account) {

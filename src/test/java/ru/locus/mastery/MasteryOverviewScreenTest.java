@@ -145,6 +145,6 @@ class MasteryOverviewScreenTest extends IntegrationTest {
                 java.util.Map.entry("note", ""),
                 java.util.Map.entry("topic", String.valueOf(topic.value())),
                 java.util.Map.entry("method", String.valueOf(method.value())),
-                java.util.Map.entry("status", status)));
+                java.util.Map.entry("status-0", status)));
     }
 }

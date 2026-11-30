@@ -10,13 +10,13 @@
 
 ## 1. Разбор форм и сегменты
 
-- [ ] 1.1 `Mark.fromForm(topics, methods, statusAt)` и
+- [x] 1.1 `Mark.fromForm(topics, methods, statusAt)` и
   `Outcome.fromForm(problems, outcomeAt)` — значение по номеру строки
   (`IntFunction<String>`), отсутствие — пусто; прежние перегрузки
   с массивом значений снять, их тесты разбора перевести.
-- [ ] 1.2 Контроллеры (`StudentWorkController`, `WarmupController`)
+- [x] 1.2 Контроллеры (`StudentWorkController`, `WarmupController`)
   читают `status-<i>` и `outcome-<i>`.
-- [ ] 1.3 `fragments/mastery-cells.html` — сегменты `.choices`
+- [x] 1.3 `fragments/mastery-cells.html` — сегменты `.choices`
   с `status-<i>`; `locus.css` — `.choices` (цель `--tap`, выбранное
   через `:has(:checked)`, видимый фокус, перенос ряда).
 

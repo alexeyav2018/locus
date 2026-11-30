@@ -256,12 +256,12 @@ class WarmupScreenTest extends IntegrationTest {
                                                      MasteryStatus status) {
         return List.of(
                 Map.entry("problem", String.valueOf(first.value())),
-                Map.entry("outcome", atFirst == null ? "" : atFirst.name()),
+                Map.entry("outcome-0", atFirst == null ? "" : atFirst.name()),
                 Map.entry("problem", String.valueOf(second.value())),
-                Map.entry("outcome", atSecond == null ? "" : atSecond.name()),
+                Map.entry("outcome-1", atSecond == null ? "" : atSecond.name()),
                 Map.entry("topic", String.valueOf(cellTopic.value())),
                 Map.entry("method", String.valueOf(cellMethod.value())),
-                Map.entry("status", status == null ? "" : status.name()));
+                Map.entry("status-0", status == null ? "" : status.name()));
     }
 
     private LocalDate today() {
