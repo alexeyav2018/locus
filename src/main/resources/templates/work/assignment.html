@@ -2,15 +2,19 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:replace="~{fragments/shell :: head}"/>
-    <!--/* Экран рассчитан на телефон: снимки решений учитель загружает
-           там же, где их получил, — в мессенджере на телефоне.
-           Файл при этом необязателен (ADR-0063). viewport — чтобы страница масштабировалась под
-           ширину устройства; ниже — ни таблиц, ни фиксированных ширин. */-->
     <title>Приём Работ — Locus</title>
     <!--/*
-        Экран приёма по Заданию (С5): Ученик, срок, «не сдано», и по каждой
-        Задаче состава — либо принятая Работа с файлами, датой получения,
-        вердиктом и примечанием и действиями над ней, либо форма приёма.
+        Экран приёма по Заданию (С5) на каркасе рабочего места (ADR-0066,
+        design.md tablet-works-warmup, Р1): слева — шапка Задания (Ученик,
+        срок, «не сдано») и Задачи состава с состоянием словом, справа —
+        карточка одной выбранной Задачи (selected): принятая Работа с файлами,
+        датой получения, вердиктом и примечанием и действиями над ней,
+        либо форма приёма. Без выбора карточка пуста и просит выбрать:
+        в однопанельном режиме открытая карточка спрятала бы список.
+
+        Состояние Задачи в списке — словом (ux-concept §4): «нет Работы»,
+        «не проверена» или вердикт, у Работы без файла ещё «без файла».
+        Считается здесь из той же карты Работ (works), что и карточка.
 
         На паре «Задание × Задача» Работа одна (ADR-0038): повторная
         присылка — «добавить файлы» к ней, а не вторая форма приёма.
@@ -26,58 +30,101 @@
 
         Файлы — только по временной подписанной ссылке (ADR-0021): ключ
         хранилища в разметку не попадает, ссылка считается при показе
-        и живёт минуты. Открывается в новой вкладке: страница за ней должна
-        остаться.
+        и живёт минуты.
 
         Отметки Владения — в тех же формах, что вердикт: в форме приёма
         и в блоке «Вердикт и владение» принятой Работы, под вердиктом
         и примечанием, и сохраняются тем же действием, одной транзакцией
         (`work-mastery-at-receipt`): ставятся «точечно, в момент проверки»
-        (ADR-0011). Ячейка — пара «Тема × Метод» из разметки Задачи;
-        предзаполнения нет (ADR-0011): текущее значение стоит в подписи,
-        а в списке выбран пункт «без изменения» — сохранение с ним
-        ничего не меняет. Выбранное «неизвестно» — снятие отметки
-        (ADR-0039). Справка «Работы: N из M · разминки: K из L» —
-        подсказка, а не основание для автоматической отметки (ADR-0014).
+        (ADR-0011). Значения — ряд кнопок (.choices, Р4), предзаполнения
+        нет: выбрано «без изменения», текущее значение — в подписи ячейки.
+        Вердикт — тоже ряд кнопок; у принятой Работы выбран сохранённый.
 
-        Отклонённая форма показывается снова с введённым (entered,
-        EnteredReview) — только в блоке своей Задачи; прочие формы обычные.
+        Одна Задача на экране — главное действие не прячется: форма приёма
+        и «Вердикт и владение» открыты сразу; «Файлы» и «Удаление» — по
+        кнопке (ADR-0042). Формы карточки меняют обе панели (.panes): после
+        действия меняется и состояние в списке; удавшееся действие ведёт
+        на ту же Задачу. Отклонённая форма показывается снова с введённым
+        (entered, EnteredReview). Ссылки списка и «Следующая Задача» меняют
+        только карточку. «Показать ученику» — обычная ссылка: показ идёт
+        на весь экран, не в панель.
+
+        Задание и Задача — в адресе формы приёма, а не только в теле: при
+        превышении предела загрузки тело не разбирается, и экран приёма
+        надо найти по адресу.
 
         «Не сдано» приходит из сервиса вычисленным (инвариант 12).
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/assignments/' + listed.assignment.id.value)}}">← К Заданию</a></p>
-<div class="page-head">
-    <div>
-        <h1 th:text="'Работы: ' + ${listed.studentName}">Работы: Иванов Пётр</h1>
-        <p class="lead">Задание: <a th:href="@{/assignments/{id}(id=${listed.assignment.id.value})}"
-                                  th:text="'срок ' + ${#temporals.format(listed.assignment.dueDate, 'dd.MM.yyyy')}">срок 08.09.2026</a>
-            <!--/* «Не сдано» — одним словом в одном th:text, как на странице Задания. */-->
-            <span class="badge badge--bad" th:if="${listed.notSubmitted}" th:text="'не сдано'">не сдано</span></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes"
+     th:with="base='/works?assignment=' + ${listed.assignment.id.value}">
+<section class="pane pane--list">
+    <p class="back"><a th:href="@{${shell.backOr('/assignments/' + listed.assignment.id.value)}}">← К Заданию</a></p>
+    <div class="page-head">
+        <div>
+            <h1 th:text="'Работы: ' + ${listed.studentName}">Работы: Иванов Пётр</h1>
+            <p class="lead">Задание: <a th:href="@{/assignments/{id}(id=${listed.assignment.id.value})}"
+                                      th:text="'срок ' + ${#temporals.format(listed.assignment.dueDate, 'dd.MM.yyyy')}">срок 08.09.2026</a>
+                <!--/* «Не сдано» — одним словом в одном th:text, как на странице Задания. */-->
+                <span class="badge badge--bad" th:if="${listed.notSubmitted}" th:text="'не сдано'">не сдано</span></p>
+        </div>
+        <span class="scope scope--personal">Мой кабинет</span>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
-</div>
 
-<p class="alert" role="alert" th:if="${error}" th:text="${error}">Нужен хотя бы один файл</p>
+    <p class="alert" role="alert" th:if="${error != null and selected == null}" th:text="${error}">Файлы слишком велики</p>
 
-<div class="problem" th:each="problem : ${problems}"
-     th:with="work=${works.get(problem.problem.id)},
-              mine=${entered != null and entered.isFor(problem.problem.id)},
-              problemCells=${cells.get(problem.problem.id)},
+    <ul class="picklist problems" up-nav>
+        <li th:each="problem : ${problems}" th:id="'problem-' + ${problem.problem.id.value}"
+            th:with="work=${works.get(problem.problem.id)}">
+            <a th:href="@{${shell.carried(base + '&problem=' + problem.problem.id.value)}}"
+               th:attr="aria-current=${selected != null and selected.problem.id == problem.problem.id} ? 'page'"
+               up-target="#card" up-history="true">
+                <span class="picklist-title" th:text="'№ ' + ${problem.number}">№ 12</span>
+                <span class="picklist-meta">
+                    <span class="state" th:if="${work == null}" th:text="'нет Работы'">нет Работы</span>
+                    <span class="badge badge--warn" th:if="${work != null and !work.checked}" th:text="'не проверена'">не проверена</span>
+                    <span class="badge" th:if="${work != null and work.checked}"
+                          th:classappend="${work.verdict.name() == 'CORRECT'} ? 'badge--ok' : 'badge--bad'"
+                          th:text="${work.verdict.title}">верно</span>
+                    <span class="badge badge--warn" th:if="${work != null and !work.hasFiles()}" th:text="'без файла'">без файла</span>
+                </span>
+            </a>
+        </li>
+    </ul>
+
+    <p><a th:href="@{/works(student=${listed.assignment.student.value})}">Работы Ученика</a></p>
+</section>
+
+<section class="pane pane--card" id="card">
+<p class="pane-empty" th:if="${selected == null}">Выберите Задачу слева — она откроется здесь.</p>
+<div class="card-body" th:if="${selected != null}"
+     th:with="problem=${selected},
+              work=${works.get(selected.problem.id)},
+              mine=${entered != null and entered.isFor(selected.problem.id)},
+              problemCells=${cells.get(selected.problem.id)},
               chosen=${mine ? entered : null}">
-    <h2>
-        <a th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
-           th:text="'№ ' + ${problem.number}">№ 12</a>
-    </h2>
-    <!--/* Темы и Методы одной фразой: на телефоне каждая строка дорога. */-->
-    <p class="marks"
-       th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')} + '. Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Темы: Алгебра / Уравнения. Методы: Замена переменной</p>
+    <p class="to-list"><a th:href="@{${shell.carried(base)}}"
+                          up-target="#card" up-history="true">← К списку</a></p>
+    <div class="page-head">
+        <div>
+            <h2>
+                <a th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+                   th:text="'№ ' + ${problem.number}">№ 12</a>
+            </h2>
+            <!--/* Темы и Методы одной фразой: на узком экране каждая строка дорога. */-->
+            <p class="marks"
+               th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')} + '. Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Темы: Алгебра / Уравнения. Методы: Замена переменной</p>
+        </div>
+        <a class="btn" th:href="@{/problems/{id}/show(id=${problem.problem.id.value},from=${shell.here})}">Показать ученику</a>
+    </div>
 
-    <!--/* Работа принята: на виду дата, вердикт или «не проверена», примечание
-           и файлы; всё остальное — блоками, по одному на Задачу. */-->
+    <p class="alert" role="alert" th:if="${error}" th:text="${error}">Нужен хотя бы один файл</p>
+
+    <!--/* Работа принята: на виду дата, вердикт или «не проверена», примечание,
+           файлы и «Вердикт и владение»; файлы и удаление — по кнопке. */-->
     <div th:if="${work != null}" th:id="'work-' + ${work.id.value}">
         <div class="row" style="margin-bottom:.5rem">
             <span th:text="'получена ' + ${#temporals.format(work.receivedOn, 'dd.MM.yyyy')}">получена 03.09.2026</span>
@@ -95,41 +142,29 @@
             </li>
         </ul>
 
-        <div class="folds">
-            <!--/* Вердикт, примечание и отметки Владения — одной формой и одной
-                   кнопкой: на экране они рядом, примечание без вердикта
-                   («посмотрю позже») законно, и отдельного действия только
-                   для отметок нет. */-->
-            <details class="more" th:name="'work-' + ${problem.problem.id.value}"
-                     th:attr="open=${shell.opened('/works/' + work.id.value + '/verdict')} ? 'open'">
-                <summary>Вердикт и владение</summary>
-                <div class="more-body">
-                    <form method="post" th:action="@{/works/{id}/verdict(id=${work.id.value})}">
-                        <div class="verdicts">
-                        <label th:each="one : ${verdicts}">
-                            <input type="radio" name="verdict" th:value="${one.name()}"
-                                   th:checked="${mine} ? ${entered.verdict == one} : ${work.verdict == one}">
-                            <span th:text="${one.title}">верно</span>
-                        </label>
-                        <label>
-                            <input type="radio" name="verdict" value=""
-                                   th:checked="${mine} ? ${entered.verdict == null} : ${work.verdict == null}">
-                            не проверять сейчас
-                        </label>
-                        </div>
-                        <label>Примечание
-                            <textarea name="note" th:text="${mine} ? ${entered.note} : ${work.note}"></textarea>
-                        </label>
-                        <fieldset th:replace="~{fragments/mastery-cells :: cells(${problemCells}, ${chosen})}"></fieldset>
-                        <div class="form-actions">
-                            <button type="submit" class="btn-primary">Сохранить</button>
-                            <button type="button" data-close>Отмена</button>
-                        </div>
-                    </form>
-                </div>
-            </details>
+        <!--/* Вердикт, примечание и отметки Владения — одной формой и одной
+               кнопкой: примечание без вердикта («посмотрю позже») законно,
+               и отдельного действия только для отметок нет. */-->
+        <h3>Вердикт и владение</h3>
+        <form method="post" th:action="@{${shell.carried('/works/' + work.id.value + '/verdict')}}"
+              up-submit up-target=".panes" up-history="true">
+            <div class="choices" role="radiogroup" aria-label="Вердикт">
+                <label th:each="one : ${verdicts}"><input type="radio" name="verdict" th:value="${one.name()}"
+                       th:checked="${mine} ? ${entered.verdict == one} : ${work.verdict == one}"><span th:text="${one.title}">верно</span></label>
+                <label><input type="radio" name="verdict" value=""
+                       th:checked="${mine} ? ${entered.verdict == null} : ${work.verdict == null}"><span>не проверять сейчас</span></label>
+            </div>
+            <label>Примечание
+                <textarea name="note" th:text="${mine} ? ${entered.note} : ${work.note}"></textarea>
+            </label>
+            <fieldset th:replace="~{fragments/mastery-cells :: cells(${problemCells}, ${chosen})}"></fieldset>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Сохранить</button>
+            </div>
+        </form>
 
-            <details class="more" th:name="'work-' + ${problem.problem.id.value}"
+        <div class="folds">
+            <details class="more" name="work-actions"
                      th:with="attached=${#strings.equals(param.attach, '' + work.id.value)}"
                      th:attr="open=${shell.openedUnder('/works/' + work.id.value + '/files') or attached} ? 'open'">
                 <summary th:text="${work.hasFiles()} ? 'Файлы' : 'Приложить файлы'">Файлы</summary>
@@ -138,13 +173,15 @@
                         <li th:each="linked, stat : ${files.get(problem.problem.id)}">
                             <span th:text="'файл ' + ${stat.count}">файл 1</span>
                             <form class="inline" method="post" data-confirm="Это действие необратимо."
-                                  th:action="@{/works/{id}/files/{fileId}/deletion(id=${work.id.value},fileId=${linked.file.id.value})}">
+                                  th:action="@{${shell.carried('/works/' + work.id.value + '/files/' + linked.file.id.value + '/deletion')}}"
+                                  up-submit up-target=".panes" up-history="true">
                                 <button type="submit" class="btn-sm btn-danger">Удалить файл</button>
                             </form>
                         </li>
                     </ul>
                     <form method="post" enctype="multipart/form-data"
-                          th:action="@{/works/{id}/files(id=${work.id.value})}">
+                          th:action="@{${shell.carried('/works/' + work.id.value + '/files')}}"
+                          up-submit up-target=".panes" up-history="true">
                         <label>Добавить файлы
                             <input type="file" name="files" multiple accept="image/*,application/pdf">
                         </label>
@@ -156,12 +193,13 @@
                 </div>
             </details>
 
-            <details class="more" th:name="'work-' + ${problem.problem.id.value}"
+            <details class="more" name="work-actions"
                      th:attr="open=${shell.opened('/works/' + work.id.value + '/deletion')} ? 'open'">
                 <summary>Удаление</summary>
                 <div class="more-body">
                     <form method="post" data-confirm="Это действие необратимо."
-                          th:action="@{/works/{id}/deletion(id=${work.id.value})}">
+                          th:action="@{${shell.carried('/works/' + work.id.value + '/deletion')}}"
+                          up-submit up-target=".panes" up-history="true">
                         <button type="submit" class="btn-sm btn-danger">Удалить Работу</button>
                         <button type="button" data-close>Отмена</button>
                     </form>
@@ -170,50 +208,42 @@
         </div>
     </div>
 
-    <!--/* Работы нет — приём одним блоком. Задание и Задача — в адресе формы,
-           а не только в теле: при превышении предела загрузки тело
-           не разбирается, и экран приёма надо найти по адресу. */-->
-    <details class="more more--primary" th:if="${work == null}"
-             th:attr="open=${shell.openedFor(problem.problem.id.value, '/works')} ? 'open'">
-        <summary>Принять решение</summary>
-        <div class="more-body">
-            <form method="post" enctype="multipart/form-data"
-                  th:action="@{/works(assignment=${listed.assignment.id.value},problem=${problem.problem.id.value})}">
-                <label>Файлы решения
-                    <input type="file" name="files" multiple accept="image/*,application/pdf">
-                </label>
-                <p class="hint">Решение видели вживую — поле можно оставить пустым и приложить файлы позже.</p>
-                <label>Дата получения
-                    <input type="date" name="receivedOn"
-                           th:value="${mine and entered.receivedOn != null} ? ${entered.receivedOn} : ${today}">
-                </label>
-                <div class="verdicts">
-                <label th:each="one : ${verdicts}">
-                    <input type="radio" name="verdict" th:value="${one.name()}"
-                           th:checked="${mine and entered.verdict == one}">
-                    <span th:text="${one.title}">верно</span>
-                </label>
-                <label>
-                    <input type="radio" name="verdict" value="" th:checked="${!mine or entered.verdict == null}">
-                    не проверять сейчас
-                </label>
-                </div>
-                <label>Примечание
-                    <textarea name="note" th:text="${mine} ? ${entered.note}"></textarea>
-                </label>
-                <fieldset th:replace="~{fragments/mastery-cells :: cells(${problemCells}, ${chosen})}"></fieldset>
-                <div class="form-actions">
-                    <button type="submit" class="btn-primary">Принять Работу</button>
-                    <button type="button" data-close>Отмена</button>
-                </div>
-            </form>
+    <!--/* Работы нет — форма приёма открыта: одна Задача на экране. */-->
+    <form th:if="${work == null}" method="post" enctype="multipart/form-data"
+          th:action="@{${shell.carried(base + '&problem=' + problem.problem.id.value)}}"
+          up-submit up-target=".panes" up-history="true">
+        <h3>Принять решение</h3>
+        <label>Файлы решения
+            <input type="file" name="files" multiple accept="image/*,application/pdf">
+        </label>
+        <p class="hint">Решение видели вживую — поле можно оставить пустым и приложить файлы позже.</p>
+        <label>Дата получения
+            <input type="date" name="receivedOn"
+                   th:value="${mine and entered.receivedOn != null} ? ${entered.receivedOn} : ${today}">
+        </label>
+        <div class="choices" role="radiogroup" aria-label="Вердикт">
+            <label th:each="one : ${verdicts}"><input type="radio" name="verdict" th:value="${one.name()}"
+                   th:checked="${mine and entered.verdict == one}"><span th:text="${one.title}">верно</span></label>
+            <label><input type="radio" name="verdict" value=""
+                   th:checked="${!mine or entered.verdict == null}"><span>не проверять сейчас</span></label>
         </div>
-    </details>
+        <label>Примечание
+            <textarea name="note" th:text="${mine} ? ${entered.note}"></textarea>
+        </label>
+        <fieldset th:replace="~{fragments/mastery-cells :: cells(${problemCells}, ${chosen})}"></fieldset>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Принять Работу</button>
+        </div>
+    </form>
+
+    <p class="next" th:if="${next != null}">
+        <a class="btn" th:href="@{${shell.carried(base + '&problem=' + next.problem.id.value)}}"
+           up-target="#card" up-history="true">Следующая Задача →</a>
+    </p>
 </div>
-
-<p><a th:href="@{/works(student=${listed.assignment.student.value})}">Работы Ученика</a></p>
+</section>
+</div>
 </main>
-
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>
 </html>

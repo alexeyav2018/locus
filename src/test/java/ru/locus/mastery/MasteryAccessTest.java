@@ -111,7 +111,7 @@ class MasteryAccessTest extends IntegrationTest {
 
         Browser.Page posted = teacher.postForm(verdict(), form("MASTERED"));
 
-        assertThat(posted.redirectsTo("/works?assignment=" + assignment.value())).isTrue();
+        assertThat(posted.redirectsTo("/works?assignment=" + assignment.value() + "&problem=" + problem.value())).isTrue();
         assertThat(marks.countByStudent(owner.id(), student)).isEqualTo(1);
     }
 
@@ -173,7 +173,7 @@ class MasteryAccessTest extends IntegrationTest {
                 Map.entry("note", ""),
                 Map.entry("topic", String.valueOf(topic.value())),
                 Map.entry("method", String.valueOf(method.value())),
-                Map.entry("status", status));
+                Map.entry("status-0", status));
     }
 
     private Browser loggedIn(Role... roles) {

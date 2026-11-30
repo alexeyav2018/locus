@@ -32,7 +32,7 @@ public class ShellAdvice {
      * перенос: экран переехал на {@code shell :: rail} — раздел дописывается
      * сюда (ADR-0066).
      */
-    static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of("assignments");
+    static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of("assignments", "warmups");
 
     private final CurrentUser currentUser;
     private final Build build;

@@ -600,12 +600,16 @@ form#issue {
     border-top: 1px solid var(--border);
 }
 
-/* Работы: экран приёма — одна Задача, один блок; Разминка — один участник, один блок */
-.problem, .participant {
+/* Работы: экран приёма — одна Задача, один блок; Разминка — один участник,
+   один раскрываемый блок (details.more): в заголовке имя и итоги словами */
+.problem {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 1rem 1.1rem; margin: 0 0 1rem; box-shadow: var(--shadow);
 }
-.problem > h2, .participant > h2 { margin-top: 0; }
+.problem > h2 { margin-top: 0; }
+details.participant > summary { flex-wrap: wrap; row-gap: 0.15rem; padding-block: 0.4rem; }
+.participant-name { font-weight: 600; }
+details.participant > summary .marks { margin: 0; }
 .problem form, .participant form { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; margin: 0 0 1rem; }
 .problem form.inline { flex-direction: row; align-items: center; margin: 0; }
 .problem form input[type=date], .problem form textarea, .problem form select,
@@ -616,6 +620,21 @@ form#issue {
 .files li { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
 .verdicts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .verdicts label { margin: 0; }
+
+/* Выбор одним касанием (design.md tablet-works-warmup, Р4): вердикт, итог
+   Разминки, значение ячейки Владения — ряд радиокнопок, оформленных
+   кнопками не ниже --tap. Без скрипта это обычные радиокнопки; сама
+   кнопка прозрачна поверх подписи, чтобы касание по любой точке выбирало. */
+.choices { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0 0.5rem; padding: 0; border: 0; }
+.choices label {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    min-height: var(--tap); min-width: var(--tap); margin: 0; padding: 0 0.9rem;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); cursor: pointer; text-align: center;
+}
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices label:has(:checked) { background: var(--personal-soft); border-color: var(--personal); color: var(--personal); font-weight: 600; }
+.choices label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Вход */
 .auth { min-height: calc(100vh - 3.5rem); display: grid; place-items: center; padding: 1.5rem 1rem; }

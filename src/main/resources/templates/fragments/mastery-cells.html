@@ -6,11 +6,14 @@
     сохраняются тем же действием, что приём, вердикт или итоги
     (`work-mastery-at-receipt`, ADR-0061).
 
-    cells(cells, entered) — по ячейке скрытые Тема и Метод и список
-        значений; три параллельных списка topic/method/status собираются
-        в отметки по индексу (Mark.fromForm). Текущее значение и справка
-        по двум основаниям порознь — «Работы: N из M · разминки: K из L» —
-        в подписи, а не выбраны в списке: выбранное
+    cells(cells, entered) — по ячейке скрытые Тема и Метод и ряд кнопок
+        значений: «без изменения» и четыре значения шкалы — радиогруппа
+        status-<номер ячейки>, одно касание пальцем (design.md
+        tablet-works-warmup, Р4; у радиогруппы имя одно на группу, поэтому
+        не повторяющееся status). Списки topic/method и значения по номеру
+        собираются в отметки по индексу (Mark.fromForm). Текущее значение
+        и справка по двум основаниям порознь — «Работы: N из M · разминки:
+        K из L» — в подписи, а не выбраны в ряду: выбранное
         текущее ничего бы не меняло, но читалось бы как предзаполнение
         (ADR-0011). Выбранным бывает только введённое в отклонённую форму
         этой же формы — entered (EnteredReview, EnteredOutcomes), у прочих
@@ -24,16 +27,19 @@
 <body>
 <fieldset th:fragment="cells(cells, entered)" th:unless="${#lists.isEmpty(cells)}">
     <legend>Владение</legend>
-    <div class="cell" th:each="cell : ${cells}">
+    <div class="cell" th:each="cell, row : ${cells}">
         <p th:text="${cell.topicPath} + ' × ' + ${cell.methodName}">Алгебра / Уравнения × Замена переменной</p>
         <p class="marks" th:text="'сейчас: ' + ${cell.status.title} + ' · ' + ${cell.hint}">сейчас: неизвестно · Работы: 2 из 3 · разминки: 0 из 0</p>
         <input type="hidden" name="topic" th:value="${cell.topic.value}">
         <input type="hidden" name="method" th:value="${cell.method.value}">
-        <select name="status">
-            <option value="" th:selected="${entered == null or entered.statusOf(cell) == null}">без изменения</option>
-            <option th:each="one : ${statuses}" th:value="${one.name()}" th:text="${one.title}"
-                    th:selected="${entered != null and entered.statusOf(cell) == one}">владеет</option>
-        </select>
+        <div class="choices" role="radiogroup"
+             th:attr="aria-label=${cell.topicPath} + ' × ' + ${cell.methodName}">
+            <label><input type="radio" th:name="'status-' + ${row.index}" value=""
+                          th:checked="${entered == null or entered.statusOf(cell) == null}"><span>без изменения</span></label>
+            <label th:each="one : ${statuses}"><input type="radio" th:name="'status-' + ${row.index}"
+                          th:value="${one.name()}"
+                          th:checked="${entered != null and entered.statusOf(cell) == one}"><span th:text="${one.title}">владеет</span></label>
+        </div>
     </div>
 </fieldset>
 </body>

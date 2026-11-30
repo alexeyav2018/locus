@@ -219,7 +219,7 @@ class PdfPagesOnTheViewerTest extends IntegrationTest {
                 TheoryScope.NONE, List.of(problem));
         teacher.postMultipart("/works?assignment=" + assignment.value() + "&problem=" + problem.value(), Map.of(),
                 List.of(new Browser.FilePart("files", "answer.pdf", FileType.PDF, TestLibrary.renderablePdf(1))));
-        Matcher link = WORK_VIEWER.matcher(teacher.get("/works?assignment=" + assignment.value()).body());
+        Matcher link = WORK_VIEWER.matcher(teacher.get("/works?assignment=" + assignment.value() + "&problem=" + problem.value()).body());
         assertThat(link.find()).as("на экране приёма есть ссылка на просмотр файла").isTrue();
         return link.group(1);
     }

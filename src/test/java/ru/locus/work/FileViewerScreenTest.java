@@ -82,7 +82,7 @@ class FileViewerScreenTest extends IntegrationTest {
     void aWorkFileOpensAsAPictureWithABackButToTheWorkScreen() {
         teacher.postMultipart("/works?assignment=" + assignment.value() + "&problem=" + problem.value(), Map.of(),
                 List.of(new Browser.FilePart("files", "photo.jpg", FileType.JPEG, WorkFilesTest.resource("rotated.jpg"))));
-        String screen = teacher.get("/works?assignment=" + assignment.value()).body();
+        String screen = teacher.get("/works?assignment=" + assignment.value() + "&problem=" + problem.value()).body();
         Matcher link = VIEWER_LINK.matcher(screen);
         assertThat(link.find()).as("на экране приёма есть ссылка на просмотр файла").isTrue();
 
@@ -93,7 +93,7 @@ class FileViewerScreenTest extends IntegrationTest {
                 .contains("<img")
                 .contains("signature=")
                 .doesNotContain("<object")
-                .contains("href=\"/works?assignment=" + assignment.value() + "\">← Назад</a>");
+                .contains("href=\"/works?assignment=" + assignment.value() + "&amp;problem=" + problem.value() + "\">← Назад</a>");
     }
 
     /** Сценарий «PDF решения Задачи». */
@@ -116,7 +116,7 @@ class FileViewerScreenTest extends IntegrationTest {
     void anotherTeachersWorkFileIsAsMissingAsANonexistentOne() {
         teacher.postMultipart("/works?assignment=" + assignment.value() + "&problem=" + problem.value(), Map.of(),
                 List.of(new Browser.FilePart("files", "photo.jpg", FileType.JPEG, WorkFilesTest.resource("rotated.jpg"))));
-        Matcher link = VIEWER_LINK.matcher(teacher.get("/works?assignment=" + assignment.value()).body());
+        Matcher link = VIEWER_LINK.matcher(teacher.get("/works?assignment=" + assignment.value() + "&problem=" + problem.value()).body());
         assertThat(link.find()).isTrue();
 
         TestAccounts.Account other = accounts.settled(Role.TEACHER);

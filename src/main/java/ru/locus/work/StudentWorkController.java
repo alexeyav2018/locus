@@ -86,10 +86,12 @@ public class StudentWorkController {
      */
     @GetMapping(Addresses.WORKS)
     public String screen(@RequestParam(required = false) Long assignment,
+                         @RequestParam(required = false) Long problem,
                          @RequestParam(required = false) Long student,
                          Model model) {
         if (assignment != null) {
-            return renderAssignment(new AssignmentId(assignment), model);
+            return screen.render(new AssignmentId(assignment),
+                    problem == null ? null : new ProblemId(problem), model);
         }
         if (student != null) {
             return renderStudent(new StudentId(student), model);
@@ -104,6 +106,7 @@ public class StudentWorkController {
                           @RequestParam(required = false) Verdict verdict,
                           @RequestParam(required = false) String note,
                           @RequestParam(name = "files", required = false) List<MultipartFile> files,
+                          @RequestParam(required = false) String from,
                           HttpServletRequest request,
                           Model model) {
         AssignmentId assignmentId = new AssignmentId(assignment);
@@ -116,9 +119,9 @@ public class StudentWorkController {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("entered", new EnteredReview(problemId, verdict, note,
                     receivedOn == null ? null : receivedOn.toString(), chosen(marks)));
-            return renderAssignment(assignmentId, model);
+            return screen.render(assignmentId, problemId, model);
         }
-        return atAssignment(assignmentId);
+        return AssignmentScreen.redirectTo(assignmentId, problemId, from);
     }
 
     /**
@@ -136,7 +139,8 @@ public class StudentWorkController {
                 model.addAttribute("view", filePages.view("Работа: файл " + (i + 1),
                         linked.get(i).link().toString(), linked.get(i).file().key(),
                         Addresses.WORKS + "/" + id + "/files/" + fileId,
-                        Addresses.WORKS + "?assignment=" + work.assignment().value()));
+                        Addresses.WORKS + "?assignment=" + work.assignment().value()
+                                + "&problem=" + work.problem().value()));
                 return "file/viewer";
             }
         }
@@ -163,29 +167,31 @@ public class StudentWorkController {
     @PostMapping(Addresses.WORKS + "/{id}/files")
     public String addFiles(@PathVariable long id,
                            @RequestParam(name = "files", required = false) List<MultipartFile> files,
+                           @RequestParam(required = false) String from,
                            Model model) {
         StudentWorkId workId = new StudentWorkId(id);
-        AssignmentId assignmentId = works.work(workId).assignment();
+        StudentWork work = works.work(workId);
         try {
             works.addFiles(workId, uploaded(files));
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderAssignment(assignmentId, model);
+            return screen.render(work.assignment(), work.problem(), model);
         }
-        return atAssignment(assignmentId);
+        return AssignmentScreen.redirectTo(work.assignment(), work.problem(), from);
     }
 
     @PostMapping(Addresses.WORKS + "/{id}/files/{fileId}/deletion")
-    public String deleteFile(@PathVariable long id, @PathVariable long fileId, Model model) {
+    public String deleteFile(@PathVariable long id, @PathVariable long fileId,
+                             @RequestParam(required = false) String from, Model model) {
         StudentWorkId workId = new StudentWorkId(id);
-        AssignmentId assignmentId = works.work(workId).assignment();
+        StudentWork work = works.work(workId);
         try {
             works.deleteFile(workId, new StudentWorkFileId(fileId));
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderAssignment(assignmentId, model);
+            return screen.render(work.assignment(), work.problem(), model);
         }
-        return atAssignment(assignmentId);
+        return AssignmentScreen.redirectTo(work.assignment(), work.problem(), from);
     }
 
     /**
@@ -197,6 +203,7 @@ public class StudentWorkController {
     public String setVerdict(@PathVariable long id,
                              @RequestParam(required = false) Verdict verdict,
                              @RequestParam(required = false) String note,
+                             @RequestParam(required = false) String from,
                              HttpServletRequest request,
                              Model model) {
         StudentWorkId workId = new StudentWorkId(id);
@@ -208,17 +215,17 @@ public class StudentWorkController {
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("entered", new EnteredReview(work.problem(), verdict, note, null, chosen(marks)));
-            return renderAssignment(work.assignment(), model);
+            return screen.render(work.assignment(), work.problem(), model);
         }
-        return atAssignment(work.assignment());
+        return AssignmentScreen.redirectTo(work.assignment(), work.problem(), from);
     }
 
     @PostMapping(Addresses.WORKS + "/{id}/deletion")
-    public String delete(@PathVariable long id) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String from) {
         StudentWorkId workId = new StudentWorkId(id);
-        AssignmentId assignmentId = works.work(workId).assignment();
+        StudentWork work = works.work(workId);
         works.delete(workId);
-        return atAssignment(assignmentId);
+        return AssignmentScreen.redirectTo(work.assignment(), work.problem(), from);
     }
 
     /**
@@ -236,32 +243,35 @@ public class StudentWorkController {
         model.addAttribute("shell", shell.shell(request));
         model.addAttribute("build", shell.build());
         model.addAttribute("error", "Файлы слишком велики: до 20 МБ на файл и до 100 МБ за один раз");
-        AssignmentId assignmentId = assignmentFrom(request);
-        if (assignmentId == null) {
-            return "redirect:" + Addresses.ASSIGNMENTS;
-        }
-        return renderAssignment(assignmentId, model);
-    }
-
-    private AssignmentId assignmentFrom(HttpServletRequest request) {
         String assignment = request.getParameter("assignment");
         if (assignment != null && !assignment.isBlank()) {
-            return new AssignmentId(Long.parseLong(assignment));
+            String problem = request.getParameter("problem");
+            return screen.render(new AssignmentId(Long.parseLong(assignment)),
+                    problem == null || problem.isBlank() ? null : new ProblemId(Long.parseLong(problem)), model);
         }
+        StudentWork work = workFrom(request);
+        if (work == null) {
+            return "redirect:" + Addresses.ASSIGNMENTS;
+        }
+        return screen.render(work.assignment(), work.problem(), model);
+    }
+
+    /** Работа из пути действия над ней — у формы файлов Работы. */
+    private StudentWork workFrom(HttpServletRequest request) {
         String path = request.getRequestURI();
         String prefix = request.getContextPath() + Addresses.WORKS + "/";
         if (path.startsWith(prefix)) {
             String rest = path.substring(prefix.length());
             int slash = rest.indexOf('/');
             String id = slash < 0 ? rest : rest.substring(0, slash);
-            return works.work(new StudentWorkId(Long.parseLong(id))).assignment();
+            return works.work(new StudentWorkId(Long.parseLong(id)));
         }
         return null;
     }
 
     /**
-     * Отметки из формы ячеек — три параллельных списка {@code topic},
-     * {@code method}, {@code status}. Читаются сырыми из запроса, а не через
+     * Отметки из формы ячеек — параллельные списки {@code topic}
+     * и {@code method} и значение ячейки радиогруппой {@code status-<i>}. Читаются сырыми из запроса, а не через
      * {@code @RequestParam List<String>}: почему — в {@link Mark#fromForm}.
      * В запросе с файлами обычные поля доступны так же: к этому моменту
      * тело уже разобрано привязкой {@code files}.
@@ -269,7 +279,7 @@ public class StudentWorkController {
     private static List<Mark> marksFrom(HttpServletRequest request) {
         return Mark.fromForm(request.getParameterValues("topic"),
                              request.getParameterValues("method"),
-                             request.getParameterValues("status"));
+                             i -> request.getParameter("status-" + i));
     }
 
     /**
@@ -285,11 +295,6 @@ public class StudentWorkController {
             }
         }
         return chosen;
-    }
-
-    /** Экран приёма собирает {@link AssignmentScreen}: модель отказа та же, что у показа. */
-    private String renderAssignment(AssignmentId id, Model model) {
-        return screen.render(id, model);
     }
 
     private String renderStudent(StudentId id, Model model) {
@@ -316,9 +321,5 @@ public class StudentWorkController {
             }
         }
         return uploaded;
-    }
-
-    private static String atAssignment(AssignmentId id) {
-        return AssignmentScreen.redirectTo(id);
     }
 }
