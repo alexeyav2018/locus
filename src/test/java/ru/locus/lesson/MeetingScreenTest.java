@@ -109,6 +109,57 @@ class MeetingScreenTest extends IntegrationTest {
         assertThat(browser.get(meeting).body()).contains("как по расписанию");
     }
 
+    /**
+     * Каркас рабочего места (tablet-schedule): слева неделя, справа Встреча,
+     * отмеченная в неделе; без week — неделя фактической даты Встречи.
+     */
+    @Test
+    void meetingIsShownNextToItsWeek() {
+        String page = loggedIn().get(meeting).body();
+
+        assertThat(page).contains("class=\"panes\"").contains("id=\"card\"")
+                .contains("26.10.2026 — 01.11.2026")
+                .contains("id=\"day-" + TODAY + "\"");
+        int row = page.indexOf("href=\"" + meeting + "?week=2026-10-26\"");
+        assertThat(row).as("строка Встречи в неделе").isPositive();
+        assertThat(page.substring(row, page.indexOf(">", row))).contains("aria-current=\"page\"");
+    }
+
+    /** Неделя из адреса держится: открыли из чужой недели — слева она же. */
+    @Test
+    void weekFromTheAddressIsKept() {
+        String page = loggedIn().get(meeting + "?week=" + NEXT_MONDAY).body();
+
+        assertThat(page).contains("02.11.2026 — 08.11.2026")
+                .as("Встречи в этой неделе нет — переход к её неделе")
+                .contains("К неделе Встречи");
+    }
+
+    /** Перенос в другую неделю: без week слева неделя, куда перенесена. */
+    @Test
+    void movedMeetingWithoutAWeekShowsTheWeekItWasMovedTo() {
+        Browser browser = loggedIn();
+        browser.postForm(meeting + "/move",
+                Map.of("movedDate", NEXT_MONDAY.toString(), "start", "18:00", "durationMinutes", "60"));
+
+        assertThat(browser.get(meeting).body()).contains("02.11.2026 — 08.11.2026");
+    }
+
+    /** Действие из недели оставляет ту же неделю слева и тот же возврат. */
+    @Test
+    void actionKeepsTheWeekAndTheReturn() {
+        Browser browser = loggedIn();
+        String week = TODAY.minusDays(1).toString();
+
+        Browser.Page moved = browser.postForm(meeting + "/move?week=" + week + "&from=/",
+                Map.of("movedDate", NEXT_MONDAY.toString(), "start", "18:00", "durationMinutes", "60"));
+
+        assertThat(moved.location()).contains(meeting + "?week=" + week).contains("from=");
+        String page = browser.get(meeting + "?week=" + week).body();
+        assertThat(page).contains("26.10.2026 — 01.11.2026").contains("перенесена на 02.11 18:00")
+                .contains("К неделе Встречи");
+    }
+
     /** Сценарий «Дата без Встречи»: среда у Занятия по вторникам — 404. */
     @Test
     void dateWithoutAMeetingIsNotFound() {

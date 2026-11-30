@@ -171,6 +171,89 @@ class LessonScreenTest extends IntegrationTest {
                 .isEqualTo(timing);
     }
 
+    /**
+     * Каркас рабочего места (tablet-schedule, Р3): Занятие справа от недели
+     * из адреса, правка и удаление держат ту же неделю и возврат.
+     */
+    @Test
+    void lessonIsShownNextToTheWeekAndActionsKeepIt() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        String name = TestLibrary.unique("Иванов Пётр");
+        StudentId student = students.create(teacher.id(), name);
+        LessonId lesson = lessons.create(teacher.id(), student,
+                LessonTiming.weekly(TUESDAY, null, LocalTime.of(17, 0), 60));
+        Browser browser = loggedIn(teacher);
+        String card = "/schedule/lessons/" + lesson.value();
+
+        String page = browser.get(card + "?week=2026-10-14").body();
+        assertThat(page).contains("class=\"panes\"").contains("id=\"card\"")
+                .contains("12.10.2026 — 18.10.2026").contains("Занятие: " + name)
+                .contains("17:00–18:00");
+
+        Browser.Page changed = browser.postForm(card + "?week=2026-10-14&from=/", Map.of(
+                "dayOfWeek", "TUESDAY",
+                "start", "18:00",
+                "durationMinutes", "60",
+                "lastDate", "",
+                "effectiveFrom", "2026-10-06"));
+        assertThat(changed.location()).contains("/schedule/lessons/").contains("week=2026-10-14")
+                .contains("from=");
+
+        Browser.Page deleted = browser.postForm(card + "/deletion?week=2026-10-14", Map.of());
+        assertThat(deleted.redirectsTo("/schedule?week=2026-10-14")).isTrue();
+    }
+
+    /** Без week карточка Занятия стоит рядом с сегодняшней неделей. */
+    @Test
+    void lessonWithoutAWeekShowsTheCurrentWeek() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        StudentId student = students.create(teacher.id(), TestLibrary.unique("Иванов Пётр"));
+        LessonId lesson = lessons.create(teacher.id(), student,
+                LessonTiming.weekly(TUESDAY, null, LocalTime.of(17, 0), 60));
+
+        String page = loggedIn(teacher).get("/schedule/lessons/" + lesson.value()).body();
+
+        assertThat(page).contains("class=\"panes\"").contains("aria-current=\"date\"");
+        assertThat(page).as("Текущая неделя — без ссылки «Текущая»").doesNotContain(">Текущая<");
+    }
+
+    /** Форма справа от недели выбранной даты; отказ показывает ту же неделю. */
+    @Test
+    void formIsShownNextToTheWeekOfItsDate() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        students.create(teacher.id(), TestLibrary.unique("Иванов Пётр"));
+        Browser browser = loggedIn(teacher);
+
+        String form = browser.get("/schedule/lessons/new?date=2026-10-08").body();
+        assertThat(form).contains("class=\"panes\"").contains("05.10.2026 — 11.10.2026")
+                .contains("Новое Занятие");
+
+        Browser.Page refused = browser.postForm("/schedule/lessons?week=2026-10-05", Map.of(
+                "student", "",
+                "group", "",
+                "firstDate", "2026-10-08",
+                "start", "17:00",
+                "durationMinutes", "60"));
+        assertThat(refused.status()).isEqualTo(200);
+        assertThat(refused.body()).contains("ровно один").contains("05.10.2026 — 11.10.2026");
+    }
+
+    /** Чужие Встречи не попадают в неделю рядом со своим Занятием. */
+    @Test
+    void foreignMeetingsAreNotInTheWeekNextToOwnLesson() {
+        TestAccounts.Account alice = accounts.settled(Role.TEACHER);
+        String foreign = TestLibrary.unique("Чужой Ученик");
+        lessons.create(alice.id(), students.create(alice.id(), foreign),
+                LessonTiming.weekly(TUESDAY, null, LocalTime.of(17, 0), 60));
+        TestAccounts.Account bob = accounts.settled(Role.TEACHER);
+        LessonId own = lessons.create(bob.id(), students.create(bob.id(), TestLibrary.unique("Свой Ученик")),
+                LessonTiming.weekly(TUESDAY, null, LocalTime.of(9, 0), 60));
+
+        String page = loggedIn(bob).get("/schedule/lessons/" + own.value() + "?week=2026-10-06").body();
+
+        assertThat(page).contains("09:00–10:00").doesNotContain(foreign);
+    }
+
     private Browser loggedIn(TestAccounts.Account account) {
         Browser browser = new Browser(port);
         browser.logIn(account.login(), account.password());

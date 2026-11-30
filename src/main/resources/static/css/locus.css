@@ -522,6 +522,17 @@ td input[type=password] { min-width: 10rem; }
    «перенесена на» — приглушённая, с пунктирной рамкой: Встречи здесь нет. */
 .meeting--cancelled .meeting-time { text-decoration: line-through; color: var(--muted); }
 .meeting--away { border-style: dashed; color: var(--muted); background: transparent; }
+/* Неделя в левой панели рабочего места (tablet-schedule): день — заголовок
+   с «+ Занятие» и строки выбора; сегодняшний — с полосой личного слева.
+   Строка «перенесена на» — пунктиром: Встречи на этом дне нет. */
+.weeknav { margin: 0 0 0.75rem; }
+.pane--list .day { margin: 0 0 0.9rem; padding: 0.15rem 0 0.15rem 0.6rem; border-left: 3px solid transparent; }
+.pane--list .day--today { box-shadow: none; border-left-color: var(--personal); }
+.day-head { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.25rem; }
+.day-head h3 { margin: 0; font-size: 1rem; flex: 1 1 auto; }
+.day-empty { margin: 0 0 0 0.75rem; font-size: 0.9rem; }
+.picklist .meeting .meeting-time { display: inline-block; min-width: 0; margin-right: 0.5rem; }
+.picklist .meeting--away > a { border: 1px dashed var(--border-strong); color: var(--muted); font-weight: normal; }
 
 /* Главная */
 .hero { margin-bottom: 1.25rem; }

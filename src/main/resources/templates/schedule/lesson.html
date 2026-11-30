@@ -16,23 +16,34 @@
         были Встречи, сервис делит Занятие, и после правки открывается
         карточка продолжения. Адресат и вид не правятся — нужен другой,
         Занятие заводится заново.
+
+        На каркасе рабочего места (ADR-0066, design.md tablet-schedule, Р3):
+        слева — неделя week (без неё — сегодняшняя), справа — Занятие.
+        Формы — up-submit с целью .panes: правка может делить Занятие
+        и менять Встречи недели слева. Действия несут неделю и возврат.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium"
-      th:with="lesson=${listed.lesson}, timing=${listed.lesson.timing}">
-<p class="back"><a th:href="@{${shell.backOr('/schedule')}}">← К расписанию</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body"
+     th:with="lesson=${listed.lesson}, timing=${listed.lesson.timing},
+              base='/schedule/lessons/' + ${listed.lesson.id.value}, w='?week=' + ${week.monday}">
+<p class="to-list"><a th:href="@{${shell.carried('/schedule' + w)}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Занятие: ' + ${listed.addresseeName}">Занятие: Иванов Пётр</h1>
         <p class="lead" th:if="${lesson.student != null}">Ученик:
             <a th:href="@{/students/{id}(id=${lesson.student.value},from=${shell.here})}"
-               th:text="${listed.addresseeName}">Иванов Пётр</a>
+               up-target="main" up-history="true" th:text="${listed.addresseeName}">Иванов Пётр</a>
             <span class="badge" th:if="${listed.withdrawn}">выбыл</span></p>
         <p class="lead" th:if="${lesson.group != null}">Группа:
             <a th:href="@{/groups/{id}(id=${lesson.group.value},from=${shell.here})}"
-               th:text="${listed.addresseeName}">9Б</a></p>
+               up-target="main" up-history="true" th:text="${listed.addresseeName}">9Б</a></p>
     </div>
     <span class="scope scope--personal">Мой кабинет</span>
 </div>
@@ -50,7 +61,8 @@
         <span th:if="${timing.lastDate == null}">бессрочно</span>
     </p>
     <div class="row">
-        <a class="btn" th:href="@{/schedule(week=${timing.firstDate})}">К неделе первой встречи</a>
+        <a class="btn" th:href="@{${shell.carried(base + '?week=' + timing.firstDate.toString())}}"
+           up-target=".panes" up-history="true">К неделе первой встречи</a>
     </div>
 </div>
 
@@ -60,8 +72,8 @@
              th:attr="open=${shell.opened('/lessons/' + lesson.id.value)} ? 'open'">
         <summary>Изменить</summary>
         <div class="more-body">
-            <form class="stack" method="post"
-                  th:action="@{/schedule/lessons/{id}(id=${lesson.id.value},from=${shell.back})}">
+            <form class="stack" method="post" th:action="@{${shell.carried(base + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <p class="muted">Отмены, переносы и неявки на датах, которых новое правило
                     не даёт, будут сняты.</p>
                 <th:block th:if="${timing.weekly}">
@@ -98,12 +110,16 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <form method="post" data-confirm="Занятие и все его Встречи, прошлые и будущие, исчезнут вместе с отменами, переносами и отметками неявки."
-                  th:action="@{/schedule/lessons/{id}/deletion(id=${lesson.id.value})}">
+                  th:action="@{${shell.carried(base + '/deletion' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Занятие</button>
                 <button type="button" data-close>Отмена</button>
             </form>
         </div>
     </details>
+</div>
+</div>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>

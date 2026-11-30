@@ -4,27 +4,41 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Встреча — Locus</title>
     <!--/*
-        Страница Встречи: Занятие и плановая дата — её ключ (ADR-0048).
-        Показывает плановое и фактическое место, отмену, перенос и неявку;
-        действия — под раскрывающимися блоками (ADR-0042), при отказе раскрыт
-        блок отклонённого действия, возврат — параметром from.
+        Встреча на каркасе рабочего места (ADR-0066, design.md tablet-schedule,
+        Р2): слева — неделя (schedule/week :: pane), из которой Встречу
+        открыли (параметр week), справа — Встреча. Занятие и плановая дата —
+        её ключ (ADR-0048).
+
+        Карточка показывает плановое и фактическое место, отмену, перенос
+        и неявку; действия — под раскрывающимися блоками (ADR-0042), при
+        отказе раскрыт блок отклонённого действия. Формы — up-submit с целью
+        .panes: перенос и отмена сразу видны в неделе слева. Действия несут
+        неделю и возврат (shell.carried, ADR-0060), так что после действия
+        учитель остаётся на этой Встрече и этой неделе.
 
         Блок «Неявка» есть только у Встречи с Учеником. «Не пришёл» предлагается
         лишь у наступившей и не отменённой Встречи — остальные отказы сервис
         повторит и для прямого POST.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium"
-      th:with="listed=${details.listed}, meeting=${details.meeting}, timing=${details.listed.lesson.timing},
-               base='/schedule/lessons/' + ${details.listed.lesson.id.value} + '/meetings/' + ${details.meeting.plannedDate}">
-<p class="back"><a th:href="@{${shell.backOr('/schedule?week=' + meeting.date)}}">← К расписанию</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body"
+     th:with="listed=${details.listed}, meeting=${details.meeting}, timing=${details.listed.lesson.timing},
+              base='/schedule/lessons/' + ${details.listed.lesson.id.value} + '/meetings/' + ${details.meeting.plannedDate},
+              w='?week=' + ${week.monday}">
+<p class="to-list"><a th:href="@{${shell.carried('/schedule' + w)}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Встреча: ' + ${listed.addresseeName}">Встреча: Иванов Пётр</h1>
         <p class="lead">
-            <a th:href="@{/schedule/lessons/{id}(id=${listed.lesson.id.value},from=${shell.here})}">Занятие</a>
+            <a th:href="@{${shell.carried('/schedule/lessons/' + listed.lesson.id.value + w)}}"
+               up-target="#card" up-history="true">Занятие</a>
             <span th:if="${listed.lesson.group != null}">с Группой</span>
             <span class="badge" th:if="${listed.withdrawn}">выбыл</span>
         </p>
@@ -44,8 +58,11 @@
         <span class="badge badge--warn" th:if="${meeting.absent}">не пришёл</span>
         <span class="badge badge--ok" th:unless="${meeting.cancelled or meeting.moved or meeting.absent}">как по расписанию</span>
     </div>
-    <div class="row">
-        <a class="btn" th:href="@{/schedule(week=${meeting.date})}">К неделе Встречи</a>
+    <!--/* Встреча стоит не в неделе слева (перенесена в другую или открыта
+           с чужой неделей) — переход к её неделе с ней же справа. */-->
+    <div class="row" th:if="${meeting.date.isBefore(week.monday) or meeting.date.isAfter(week.sunday)}">
+        <a class="btn" th:href="@{${shell.carried(base + '?week=' + meeting.date.toString())}}"
+           up-target=".panes" up-history="true">К неделе Встречи</a>
     </div>
 </div>
 
@@ -54,7 +71,8 @@
     <details class="more" name="meeting-actions" th:attr="open=${shell.opened('/move')} ? 'open'">
         <summary>Перенести</summary>
         <div class="more-body">
-            <form class="stack" method="post" th:action="@{${base} + '/move'(from=${shell.back})}">
+            <form class="stack" method="post" th:action="@{${shell.carried(base + '/move' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <p class="muted">Переносится только эта Встреча, остальные идут по расписанию.
                     Пересечения с другими Встречами не проверяются.</p>
                 <label>Дата <input type="date" name="movedDate"
@@ -76,7 +94,8 @@
              th:attr="open=${shell.opened('/cancellation')} ? 'open'">
         <summary>Отменить</summary>
         <div class="more-body">
-            <form method="post" th:action="@{${base} + '/cancellation'(from=${shell.back})}">
+            <form method="post" th:action="@{${shell.carried(base + '/cancellation' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <p class="muted">Встреча останется на неделе с пометкой «отменена».</p>
                 <div class="form-actions">
                     <button type="submit" class="btn-danger">Отменить Встречу</button>
@@ -90,7 +109,8 @@
              th:attr="open=${shell.opened('/restoration')} ? 'open'">
         <summary>Вернуть как было</summary>
         <div class="more-body">
-            <form method="post" th:action="@{${base} + '/restoration'(from=${shell.back})}">
+            <form method="post" th:action="@{${shell.carried(base + '/restoration' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <p class="muted">Встреча вернётся на дату и время по расписанию; отметка неявки останется.</p>
                 <div class="form-actions">
                     <button type="submit" class="btn-primary">Вернуть</button>
@@ -105,7 +125,8 @@
         <summary>Неявка</summary>
         <div class="more-body">
             <form method="post" th:if="${meeting.absent}"
-                  th:action="@{${base} + '/absence'(from=${shell.back})}">
+                  th:action="@{${shell.carried(base + '/absence' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <input type="hidden" name="absent" value="false">
                 <div class="form-actions">
                     <button type="submit" class="btn-primary">Ученик всё-таки пришёл</button>
@@ -113,7 +134,8 @@
                 </div>
             </form>
             <form method="post" th:if="${!meeting.absent and details.started and !meeting.cancelled}"
-                  th:action="@{${base} + '/absence'(from=${shell.back})}">
+                  th:action="@{${shell.carried(base + '/absence' + w)}}"
+                  up-submit up-target=".panes" up-history="true">
                 <input type="hidden" name="absent" value="true">
                 <div class="form-actions">
                     <button type="submit" class="btn-primary">Ученик не пришёл</button>
@@ -126,6 +148,9 @@
                 отменена: неявку у неё не отмечают.</p>
         </div>
     </details>
+</div>
+</div>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
