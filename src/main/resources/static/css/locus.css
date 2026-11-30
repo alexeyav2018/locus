@@ -281,6 +281,10 @@ a:hover { color: var(--primary-hover); }
 .rail .logout { display: block; }
 .rail .logout .raillink { min-height: var(--tap); padding: 0.4rem 0.2rem; font-size: 0.72rem; color: var(--muted); }
 .workspace-main { min-width: 0; padding: 1rem 1.25rem 4rem; }
+/* Страница одного предмета на рабочем месте — одной колонкой без панелей
+   (design.md tablet-rest, Р3): прежняя .page внутри основной области,
+   отступы которой уже даёт сама область. */
+.workspace-main > .page { padding: 0 0 2rem; }
 
 @media (orientation: portrait), (max-width: 599px) {
     .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
@@ -566,6 +570,12 @@ td input[type=password] { min-width: 10rem; }
 .tree a:hover { background: var(--surface-2); }
 a.selected { background: var(--shared-soft); color: var(--shared); font-weight: 700; }
 .tree a.selected:hover { background: var(--shared-soft); }
+/* Рубрикатор на рабочем месте: выбранный узел — aria-current, который ставит
+   сервер, а после подмены карточки переносит Unpoly (up-nav дерева); класс
+   .selected сервера после подмены остался бы на прежнем узле. */
+.workspace nav.tree a.selected { background: none; color: var(--text); font-weight: 400; }
+.workspace nav.tree a[aria-current="page"], .workspace nav.tree a.up-current { background: var(--shared-soft); color: var(--shared); font-weight: 700; }
+@media (pointer: coarse) { .workspace nav.tree a { min-height: var(--tap); line-height: var(--tap); } }
 .tree .dist { margin-left: 1.25rem; }
 .tree .dist-line { margin-left: 1.25rem; }
 

@@ -11,17 +11,17 @@ ADR-0042, ADR-0060, ADR-0027. `glossary.md`, `domain-model.md`,
 
 ## 1. Рубрикатор и чтение библиотеки
 
-- [ ] 1.1 `taxonomy/tree.html` на каркасе (design.md Р2): дерево слева
+- [x] 1.1 `taxonomy/tree.html` на каркасе (design.md Р2): дерево слева
   (корневой узел Администратора под кнопкой), узел справа в `#card`
   с «К списку», ссылки узлов `up-target="#card"` с `up-history`
   и `aria-current`; формы Администратора — обычная отправка;
   `taxonomy` в `ShellAdvice.WORKSPACE_SECTIONS`; `locus.css` — дерево
   в левой панели.
-- [ ] 1.2 `problem/problem.html`, `theory/material.html`,
+- [x] 1.2 `problem/problem.html`, `theory/material.html`,
   `file/viewer.html` — полоса, одна колонка (Р3).
-- [ ] 1.3 `dictionary/dictionaries.html` — полоса, одна колонка;
+- [x] 1.3 `dictionary/dictionaries.html` — полоса, одна колонка;
   `dictionaries` в `WORKSPACE_SECTIONS` (Р7).
-- [ ] 1.4 Тесты разметки рубрикатора, страницы Задачи, теории, просмотра
+- [x] 1.4 Тесты разметки рубрикатора, страницы Задачи, теории, просмотра
   файла и словарей — под новую разметку; новые — узел справа от дерева,
   пустая карточка без узла, у Учителя нет форм правки.
   Проверка: `mvn test -Dtest='Taxonomy*Test,Tree*Test,Theory*Test,Problem*ScreenTest,FileView*Test,Dictionar*Test,ShellAdviceTest,ReturnNavigationTest'`.

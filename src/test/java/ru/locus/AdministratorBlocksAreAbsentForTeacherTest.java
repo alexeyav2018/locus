@@ -60,7 +60,7 @@ class AdministratorBlocksAreAbsentForTeacherTest extends IntegrationTest {
                 "/theory/" + material.value(),
                 "/dictionaries?method=" + method.value()}) {
             String body = teacher.get(address).body();
-            assertThat(body).as("страница %s открыта", address).contains("topbar");
+            assertThat(body).as("страница %s открыта", address).contains("class=\"rail\"");
             for (String blocked : ADMINISTRATOR_ONLY) {
                 assertThat(body).as("на %s у Учителя нет «%s»", address, blocked).doesNotContain(blocked);
             }

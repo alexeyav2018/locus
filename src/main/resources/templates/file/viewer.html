@@ -15,9 +15,13 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title th:text="${view.title} + ' — Locus'">Файл — Locus</title>
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<!--/* Страница одного предмета — полосой и одной колонкой, без панелей:
+       список, из которого пришли, у каждой свой, и «назад» ведёт к нему
+       по from (design.md tablet-rest, Р3). */-->
+<div class="page page--medium">
     <p class="back"><a th:href="@{${shell.backOr(view.fallback)}}">← Назад</a></p>
     <div class="page-head">
         <h1 th:text="${view.title}">Файл</h1>
@@ -39,6 +43,7 @@
         <a class="btn btn-primary" th:href="@{${shell.backOr(view.fallback)}}">Назад</a>
         <a class="btn" th:unless="${view.image}" th:href="${view.link}" target="_blank" rel="noopener">Открыть PDF</a>
     </div>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>
