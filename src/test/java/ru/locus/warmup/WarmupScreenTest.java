@@ -106,6 +106,36 @@ class WarmupScreenTest extends IntegrationTest {
                 .doesNotContain("th:text");
     }
 
+    /**
+     * Спека, «Задачи слева, форма справа», «Отказ оставляет форму на каркасе»:
+     * форма Разминки — страница рабочего места, Задачи слева, дата и адресат
+     * в карточке, отказ — та же страница с введённой датой.
+     */
+    @Test
+    void formIsAWorkspaceAndARefusalStaysOnIt() {
+        String page = teacher.get("/warmups/new?problem=" + first.value() + "&problem=" + second.value()).body();
+        String list = page.substring(page.indexOf("class=\"pane pane--list\""), page.indexOf("id=\"card\""));
+        String card = page.substring(page.indexOf("id=\"card\""));
+
+        assertThat(page).contains("class=\"workspace\"");
+        assertThat(list).contains("№ " + first.value()).contains("№ " + second.value())
+                .doesNotContain("name=\"heldOn\"");
+        assertThat(card).contains("class=\"card-body\"")
+                .contains(hidden(first)).contains(hidden(second))
+                .contains("name=\"heldOn\" value=\"" + today() + "\"")
+                .contains("name=\"student\"").contains("name=\"group\"");
+
+        LocalDate earlier = today().minusDays(3);
+        String refused = teacher.postForm("/warmups", List.of(
+                Map.entry("problem", String.valueOf(first.value())),
+                Map.entry("heldOn", earlier.toString()))).body();
+        String refusedList = refused.substring(refused.indexOf("class=\"pane pane--list\""), refused.indexOf("id=\"card\""));
+        String refusedCard = refused.substring(refused.indexOf("id=\"card\""));
+        assertThat(refusedList).contains("№ " + first.value());
+        assertThat(refusedCard).contains("адресат один: Ученик либо Группа")
+                .contains("value=\"" + earlier + "\"").contains(hidden(first));
+    }
+
     /** Спека, «После заведения»: на страницу Разминки с Задачами и участником. */
     @Test
     void holdingLeadsToTheWarmupPage() {

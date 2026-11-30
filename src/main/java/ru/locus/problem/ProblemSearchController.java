@@ -10,6 +10,8 @@ import ru.locus.dictionary.CharacteristicId;
 import ru.locus.dictionary.CharacteristicService;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.dictionary.SolutionMethodService;
+import ru.locus.file.FilePages;
+import ru.locus.file.FileView;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.taxonomy.TaxonomyService;
 import ru.locus.user.CurrentUser;
@@ -51,6 +53,11 @@ import ru.locus.user.Role;
  * (спека assignments, «Выдача начинается с поиска по библиотеке»).
  * Это признак роли, а не владелец: сам поиск от него не меняется.
  *
+ * Экран — страница рабочего места (design.md tablet-search-issue, Р1):
+ * слева формы и найденное, справа выбранная Задача ({@code problem}
+ * к тому же адресу поиска). Адреса строк и «К списку» собирает
+ * {@link SearchQuery}.
+ *
  * Вторая форма того же экрана — «Номера Задач» (ADR-0064): параметр
  * {@code numbers} — прямой выбор, отменяющий условия разметки. Это
  * не пятое условие фильтра, а другой способ сказать, какие Задачи нужны,
@@ -64,12 +71,15 @@ public class ProblemSearchController {
     private final SolutionMethodService methods;
     private final CharacteristicService characteristics;
     private final CurrentUser currentUser;
+    private final FilePages filePages;
 
     public ProblemSearchController(ProblemService problems,
                                    TaxonomyService taxonomy,
                                    SolutionMethodService methods,
                                    CharacteristicService characteristics,
-                                   CurrentUser currentUser) {
+                                   CurrentUser currentUser,
+                                   FilePages filePages) {
+        this.filePages = filePages;
         this.problems = problems;
         this.taxonomy = taxonomy;
         this.methods = methods;
@@ -95,7 +105,9 @@ public class ProblemSearchController {
                          @RequestParam(required = false) MatchMode characteristicMode,
                          @RequestParam(required = false) ExamPart part,
                          @RequestParam(required = false) String numbers,
+                         @RequestParam(required = false) Long problem,
                          Model model) {
+        showChosen(problem, model);
         if (numbers != null) {
             return byNumbers(numbers, model);
         }
@@ -106,6 +118,7 @@ public class ProblemSearchController {
                 part);
         fillChoices(model);
         model.addAttribute("filter", filter);
+        model.addAttribute("query", SearchQuery.of(filter));
         model.addAttribute("teacher", currentUser.account().hasRole(Role.TEACHER));
         try {
             showFound(problems.search(filter), model);
@@ -129,6 +142,7 @@ public class ProblemSearchController {
         fillChoices(model);
         model.addAttribute("filter", ProblemFilter.empty());
         model.addAttribute("numbers", numbers);
+        model.addAttribute("query", SearchQuery.ofNumbers(numbers));
         model.addAttribute("teacher", currentUser.account().hasRole(Role.TEACHER));
         try {
             NumberedProblems result = problems.byNumbers(ProblemNumbers.parse(numbers));
@@ -138,6 +152,35 @@ public class ProblemSearchController {
             model.addAttribute("error", refusal.getMessage());
         }
         return "problem/search";
+    }
+
+    /**
+     * Задача справа (design.md tablet-search-issue, Р1): та же запись
+     * {@link FoundProblem}, что у строки найденного, и картинки страниц
+     * условия — те же, что у страницы просмотра условия (ADR-0052).
+     * Решения в карточке нет: планшет поворачивают к ученику.
+     *
+     * <p>Задачи, которой нет в библиотеке, — пустая карточка, а не отказ:
+     * адрес собран ссылками экрана, а Задачи общие, защищать здесь нечего.
+     * Найденное слева при этом показывается как обычно.
+     */
+    private void showChosen(Long id, Model model) {
+        if (id == null) {
+            return;
+        }
+        ProblemId chosen = new ProblemId(id);
+        FoundProblem found;
+        try {
+            found = problems.problems(List.of(chosen)).getFirst();
+        } catch (IllegalArgumentException missing) {
+            return;
+        }
+        Problem problem = found.problem();
+        FileView view = filePages.view("Условие — Задача № " + problem.number(),
+                problems.conditionLink(chosen).toString(), problem.conditionFile(),
+                Addresses.PROBLEMS + "/" + id + "/condition", Addresses.PROBLEMS + "/" + id);
+        model.addAttribute("chosen", found);
+        model.addAttribute("view", view);
     }
 
     /** Найденное одинаково показывается при любом способе поиска. */

@@ -53,5 +53,6 @@ class ShellAdviceTest {
         assertThat(shell.alias("students", "/students")).contains("/students/*", "/mastery?*");
         assertThat(shell.workspace("students")).isTrue();
         assertThat(shell.workspace("groups")).isTrue();
+        assertThat(shell.workspace("problems")).as("поиск — на каркасе (tablet-search-issue)").isTrue();
     }
 }

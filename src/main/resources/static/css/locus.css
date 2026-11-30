@@ -579,31 +579,39 @@ a.selected { background: var(--shared-soft); color: var(--shared); font-weight: 
 .legend-key .u::before { background: #d99a1e; }
 .legend-key .n::before { background: var(--bad); }
 
-/* Поиск: панель условий слева, найденное справа */
-.filters fieldset { background: var(--surface); }
-.filters.sticky { position: static; max-height: none; }
-.filters > form + form { margin-top: 1rem; }
-.filters select[multiple] { max-width: none; }
+/* Поиск на каркасе рабочего места (tablet-search-issue): условия и найденное
+   в левой панели, Задача справа. Строка найденного — отметка-квадрат
+   не меньше --tap и ссылка на Задачу рядом: отмечает только квадрат,
+   касание строки открывает условие (design.md, Р2). */
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.5rem; }
 .modes { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0 0; }
 .modes label { margin: 0; }
-.results { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.5rem; }
-.results > li {
-    margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 0.7rem 1rem; display: grid; grid-template-columns: auto 1fr; gap: 0 0.75rem; align-items: start;
+.search-numbers { margin: 0 0 1rem; }
+.search-numbers textarea { min-height: var(--tap); }
+.found > h2 { margin: 0.5rem 0 0.25rem; font-size: 1.1rem; }
+.found > .muted { margin: 0; font-size: 0.9rem; }
+.results { margin: 0.5rem 0 1rem; display: grid; gap: 0.35rem; }
+.pickrow { display: flex; align-items: stretch; gap: 0.5rem; }
+.pickrow > a { flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); background: var(--surface); }
+.pickrow .marks { display: block; font-size: 0.85rem; }
+.picklist .pickrow > a[aria-current="page"], .picklist .pickrow > a.up-current { background: var(--shared-soft); color: var(--shared); border-color: var(--shared); }
+.pick {
+    position: relative; flex: 0 0 var(--tap); width: var(--tap); min-height: var(--tap); margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer;
 }
-.results > li > input[type=checkbox] { margin-top: 0.3rem; width: 1.35rem; height: 1.35rem; }
-.results > li > :not(input) { grid-column: 2; }
-.results > li > a:first-of-type { font-weight: 700; font-size: 1.05rem; }
-.results > li > .badge { justify-self: start; margin: 0.15rem 0; }
-.results > li > .muted { margin: 0; }
-.results > li:not(:has(> input[type=checkbox])) { grid-template-columns: 1fr; }
-.results > li:not(:has(> input[type=checkbox])) > :not(input) { grid-column: 1; }
+.pick input { width: 1.4rem; height: 1.4rem; margin: 0; cursor: pointer; accent-color: var(--personal); }
+.pick:has(:checked) { background: var(--personal-soft); border-color: var(--personal); }
+.pick:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 form#issue {
-    position: sticky; bottom: 0; z-index: 20; margin: 0 -1rem; padding: 0.75rem 1rem;
+    position: sticky; bottom: 0; z-index: 20; margin: 0 -0.25rem; padding: 0.75rem 0.25rem;
     background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(6px);
     border-top: 1px solid var(--border);
 }
+.issue-count { margin: 0 0 0.5rem; font-weight: 600; }
+.issue-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-actions { flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+.condition .viewer-pages img, .condition > img { max-width: 100%; height: auto; }
 
 /* Работы: экран приёма — одна Задача, один блок; Разминка — один участник,
    один раскрываемый блок (details.more): в заголовке имя и итоги словами */

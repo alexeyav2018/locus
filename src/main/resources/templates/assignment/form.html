@@ -24,62 +24,76 @@
         выдавалась, три новейшие и «и ещё N». Это подсказка, а не запрет:
         повтор проходит без отказа и подтверждения. Показывается всем
         адресатам сразу — выбранный на этой же форме до отправки неизвестен.
+
+        Страница рабочего места (ADR-0066, design.md tablet-search-issue, Р4):
+        слева — Задачи с прежними выдачами, справа — форма в .card-body,
+        открытая сразу. Форма уходит обычным POST: удачная выдача Группе
+        ведёт на Раздачу прежнего каркаса.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section class="pane pane--list">
 <p class="back"><a th:href="@{${shell.backOr('/problems')}}">← К поиску Задач</a></p>
 <div class="page-head">
     <div>
         <h1>Выдача Задания</h1>
-        <p class="lead">Три шага: Задачи — срок и теория — кому. Выдача одним действием.</p>
+        <p class="lead">Задачи, отмеченные в поиске. Срок, теория и адресат — справа.</p>
     </div>
     <span class="scope scope--personal">Мой кабинет</span>
 </div>
+<p th:if="${#lists.isEmpty(problems)}">Ни одной Задачи не отмечено — вернитесь
+    к <a th:href="@{/problems}">поиску по библиотеке</a> и отметьте Задачи
+    в найденном.</p>
+<ul class="items problems" th:unless="${#lists.isEmpty(problems)}">
+    <li class="item" th:each="problem : ${problems}">
+        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+           th:text="'№ ' + ${problem.number}">№ 12</a>
+        <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
+        <p class="marks"
+           th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
+        <p class="marks"
+           th:text="'Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Методы: Замена переменной</p>
+        <p class="marks" th:if="${not #lists.isEmpty(problem.characteristicNames)}"
+           th:text="'Характеристики: ' + ${#strings.listJoin(problem.characteristicNames, ', ')}">Характеристики: Двойной угол</p>
+        <th:block th:with="hint=${priorIssues.get(problem.problem.id)}">
+            <p class="marks marks--repeat" th:if="${hint != null}"
+               th:text="'Уже выдана: ' + ${#strings.listJoin(hint.shown.![label()], '; ')}
+                        + (${hint.more > 0} ? ' и ещё ' + ${hint.more} : '')">Уже выдана: «9Б» — 25.10.2026</p>
+        </th:block>
+    </li>
+</ul>
+</section>
+<section class="pane pane--card" id="card">
+<div class="card-body">
+<!--/* В однопанельном режиме видна только карточка: «К поиску» здесь же,
+       а Задачи названы номерами, чтобы форма не выглядела пустой. */-->
+<p class="to-list"><a th:href="@{${shell.backOr('/problems')}}">← К поиску Задач</a></p>
+<h2>Срок, теория и адресат</h2>
+<p class="muted" th:unless="${#lists.isEmpty(problems)}"
+   th:text="'Задач: ' + ${#lists.size(problems)} + ' — ' + ${#strings.listJoin(problems.![('№ ' + number)], ', ')}">Задач: 2 — № 12, № 15</p>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Срок Задания обязателен</p>
 
 <form method="post" th:action="@{/assignments}">
     <input type="hidden" name="from" th:value="${shell.back}">
-    <fieldset>
-        <legend>Задачи</legend>
-        <p th:if="${#lists.isEmpty(problems)}">Ни одной Задачи не отмечено — вернитесь
-            к <a th:href="@{/problems}">поиску по библиотеке</a> и отметьте Задачи
-            в найденном.</p>
-        <ul class="items problems" th:unless="${#lists.isEmpty(problems)}">
-            <li class="item" th:each="problem : ${problems}">
-                <input type="hidden" name="problem" th:value="${problem.problem.id.value}">
-                <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
-                   th:text="'№ ' + ${problem.number}">№ 12</a>
-                <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
-                <p class="marks"
-                   th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
-                <p class="marks"
-                   th:text="'Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Методы: Замена переменной</p>
-                <p class="marks" th:if="${not #lists.isEmpty(problem.characteristicNames)}"
-                   th:text="'Характеристики: ' + ${#strings.listJoin(problem.characteristicNames, ', ')}">Характеристики: Двойной угол</p>
-                <th:block th:with="hint=${priorIssues.get(problem.problem.id)}">
-                    <p class="marks marks--repeat" th:if="${hint != null}"
-                       th:text="'Уже выдана: ' + ${#strings.listJoin(hint.shown.![label()], '; ')}
-                                + (${hint.more > 0} ? ' и ещё ' + ${hint.more} : '')">Уже выдана: «9Б» — 25.10.2026</p>
-                </th:block>
-            </li>
-        </ul>
-    </fieldset>
+    <input type="hidden" name="problem" th:each="problem : ${problems}" th:value="${problem.problem.id.value}">
 
     <fieldset>
         <legend>Срок и теория</legend>
         <label>Срок сдачи <input type="date" name="dueDate" th:value="${dueDate}"></label>
         <!--/* Охват по умолчанию — «без теории» (спека, «Теория прикрепляется
-               охватом»): пока ничего не выбрано, отмечено первое значение. */-->
-        <p class="scopes modes">
+               охватом»): пока ничего не выбрано, отмечено первое значение.
+               Три значения — сегментами, одно касание. */-->
+        <div class="choices" role="radiogroup" aria-label="Охват теории">
             <label th:each="scope : ${scopes}">
                 <input type="radio" name="theoryScope" th:value="${scope}"
                        th:checked="${theoryScope == scope or (theoryScope == null and scope.name() == 'NONE')}">
                 <span th:text="${scope.title}">без теории</span>
             </label>
-        </p>
+        </div>
     </fieldset>
 
     <fieldset>
@@ -111,6 +125,9 @@
         <a class="btn" th:href="@{${shell.backOr('/problems')}}">Отмена</a>
     </div>
 </form>
+</div>
+</section>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

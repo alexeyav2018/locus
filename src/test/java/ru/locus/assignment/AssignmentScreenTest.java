@@ -104,6 +104,46 @@ class AssignmentScreenTest extends IntegrationTest {
                 .doesNotContain("th:text");
     }
 
+    /**
+     * Спека, «Задачи слева, форма справа», «Возврат к найденному»: форма —
+     * страница рабочего места, Задачи в левой панели, срок, охват сегментами
+     * и адресат — в карточке; «К поиску» ведёт на поиск, из которого пришли.
+     */
+    @Test
+    void formIsAWorkspaceWithProblemsOnTheLeftAndTheFormInTheCard() {
+        String from = "/problems?numbers=" + first.value();
+        String page = teacher.get("/assignments/new?problem=" + first.value() + "&problem=" + second.value()
+                + "&from=" + java.net.URLEncoder.encode(from, java.nio.charset.StandardCharsets.UTF_8)).body();
+        String list = page.substring(page.indexOf("class=\"pane pane--list\""), page.indexOf("id=\"card\""));
+        String card = page.substring(page.indexOf("id=\"card\""));
+
+        assertThat(page).contains("class=\"workspace\"");
+        assertThat(list).contains("№ " + first.value()).contains("№ " + second.value())
+                .contains("Темы: ").contains("← К поиску Задач")
+                .doesNotContain("name=\"dueDate\"");
+        assertThat(card).contains("class=\"card-body\"")
+                .contains(hidden(first)).contains(hidden(second))
+                .contains("name=\"dueDate\"")
+                .contains("class=\"choices\" role=\"radiogroup\" aria-label=\"Охват теории\"")
+                .contains("name=\"student\"").contains("name=\"group\"")
+                .contains("Задач: 2");
+        assertThat(page).contains("href=\"/problems?numbers=" + first.value() + "\"");
+    }
+
+    /** Спека, «Отказ оставляет форму на каркасе». */
+    @Test
+    void refusalKeepsTheFormOnTheWorkspace() {
+        String page = teacher.postForm("/assignments", List.of(
+                Map.entry("problem", String.valueOf(first.value())),
+                Map.entry("student", String.valueOf(student.value())))).body();
+        String list = page.substring(page.indexOf("class=\"pane pane--list\""), page.indexOf("id=\"card\""));
+        String card = page.substring(page.indexOf("id=\"card\""));
+
+        assertThat(page).contains("class=\"workspace\"");
+        assertThat(list).contains("№ " + first.value());
+        assertThat(card).contains("Срок Задания обязателен").contains(hidden(first));
+    }
+
     /** Спека, «Выдача Ученику»: после формы — страница Задания с составом, сроком и Учеником. */
     @Test
     void issuingToAStudentLeadsToTheAssignmentPage() {

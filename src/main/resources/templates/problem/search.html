@@ -4,19 +4,15 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Поиск Задач — Locus</title>
     <!--/*
-        Форма идёт методом GET: условия уходят в адрес, и найденное получает
+        Поиск по библиотеке на каркасе рабочего места (ADR-0066, design.md
+        tablet-search-issue): слева формы и найденное, справа выбранная
+        Задача. Выбор — тот же адрес поиска с problem (SearchQuery.with),
+        строка найденного меняет только карточку и адрес: найденное,
+        его прокрутка и отметки остаются (Р1, Р2).
+
+        Формы идут методом GET: условия уходят в адрес, и найденное получает
         собственную ссылку — её можно сохранить, переслать и вернуться к ней
-        кнопкой «назад». Отправка POST дала бы страницу без адреса
-        (design.md, «Экран — GET /problems, условия в адресе»).
-
-        Выбранные значения и отмеченные способы возвращаются в форму
-        не для удобства: один и тот же набор условий даёт при «все сразу»
-        и при «любое из» разные списки, и оба выглядят правдоподобно. Не видя
-        способа, учитель не знает, каким прочтением получил тридцать строк.
-
-        Вычислений здесь нет: имена разметки собраны сервисом
-        (FoundProblem), число найденных передано моделью. В шаблоне
-        вычислений не бывает (standards.md, «Слои и границы»).
+        кнопкой «назад». Отправка POST дала бы страницу без адреса.
 
         Форм две, и каждая отправляет только свои поля (ADR-0064): «Номера
         Задач» — прямой выбор, отменяющий условия разметки, поэтому
@@ -24,171 +20,235 @@
         нельзя было бы сказать, чем отобран результат. Заполнена та форма,
         которой искали: при поиске по номерам фильтр пуст.
 
-        Комментарий в форме Thymeleaf, а не обычный HTML: он объясняет
-        решение разработчику и в выдачу попадать не должен.
+        Условия разметки — раскрываемым блоком: раскрыт, пока не задано
+        ничего, свёрнут после поиска, и тогда заголовок называет число
+        заданных условий (Р3). Выбранные значения и способы возвращаются
+        в форму не для удобства: один и тот же набор условий даёт при «все
+        сразу» и при «любое из» разные списки, и оба выглядят правдоподобно.
+
+        Вычислений здесь нет: имена разметки собраны сервисом
+        (FoundProblem), число найденных передано моделью, адреса собирает
+        SearchQuery (standards.md, «Слои и границы»).
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page">
-<!--/* Поиск — раздел шапки: «назад» есть, только когда сюда пришли ссылкой
-       с возвратом («Подобрать задачи» с Владения), и он переживает отбор
-       скрытым полем — запрос адреса GET-формы браузер отбрасывает (ADR-0060). */-->
-<p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
-<div class="page-head">
-    <div>
-        <h1>Поиск Задач</h1>
-        <p class="lead">Условия сохраняются в адресе страницы: результат можно сохранить в закладки и вернуться к нему.</p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section class="pane pane--list">
+    <!--/* «Назад» есть, только когда сюда пришли ссылкой с возвратом
+           («Подобрать задачи» с Владения), и он переживает поиск скрытым
+           полем — запрос адреса GET-формы браузер отбрасывает (ADR-0060). */-->
+    <p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
+    <div class="page-head">
+        <div>
+            <h1>Поиск Задач</h1>
+            <p class="lead">Условия — в адресе страницы: результат можно сохранить в закладки.</p>
+        </div>
+        <span class="scope scope--shared">Общая библиотека</span>
     </div>
-    <span class="scope scope--shared">Общая библиотека</span>
-</div>
 
-<p class="alert" role="alert" th:if="${error}" th:text="${error}">Узла не существует</p>
+    <p class="alert" role="alert" th:if="${error}" th:text="${error}">Узла не существует</p>
 
-<div class="split">
-<div class="filters sticky">
-<form class="card" method="get" th:action="@{/problems}">
-    <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
-    <!--/* Номера — через запятую, пробел, точку с запятой или с новой строки:
-           список обычно копируют из чужого документа как есть (ADR-0064). */-->
-    <label>Номера Задач
-        <textarea name="numbers" rows="2"
-                  placeholder="12, 3, 7"
-                  th:text="${numbers}"></textarea>
-    </label>
-    <button type="submit" class="btn-primary">Поиск</button>
-</form>
-
-<form class="card" method="get" th:action="@{/problems}">
-    <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
-    <fieldset>
-        <legend>Где искать</legend>
-        <!--/* Узлы все, а не только Темы: Раздел здесь не носитель Задач,
-               а способ назвать их множество — поиск по нему идёт по всему
-               поддереву на любую глубину. */-->
-        <label>Узел рубрикатора — вместе со всем поддеревом
-            <select name="node">
-                <option value="">— любой —</option>
-                <option th:each="path : ${paths}"
-                        th:value="${path.id.value}"
-                        th:text="${path.path}"
-                        th:selected="${filter.node == path.id}">Алгебра / Уравнения</option>
-            </select>
+    <form class="card search-numbers" method="get" th:action="@{/problems}"
+          up-submit up-target=".panes" up-history="true">
+        <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
+        <!--/* Номера — через запятую, пробел, точку с запятой или с новой строки:
+               список обычно копируют из чужого документа как есть (ADR-0064). */-->
+        <label>Номера Задач
+            <textarea name="numbers" rows="2"
+                      placeholder="12, 3, 7"
+                      th:text="${numbers}"></textarea>
         </label>
-    </fieldset>
+        <button type="submit" class="btn-primary">Поиск</button>
+    </form>
 
-    <fieldset>
-        <legend>Методы</legend>
-        <select name="method" multiple size="7">
-            <option th:each="method : ${methods}"
-                    th:value="${method.id.value}"
-                    th:text="${method.name}"
-                    th:selected="${filter.methods.contains(method.id)}">Замена переменной</option>
-        </select>
-        <p class="modes">
-            <label th:each="mode : ${modes}">
-                <input type="radio" name="methodMode" th:value="${mode}"
-                       th:checked="${filter.methodMode == mode}">
-                <span th:text="${mode.title}">любое из</span>
+    <details class="more" th:attr="open=${query.conditions() == 0 and not query.byNumbers()} ? 'open'">
+        <summary th:text="${query.conditions() == 0} ? 'Условия разметки' : 'Условия разметки · ' + ${query.conditions()}">Условия разметки</summary>
+        <div class="more-body">
+        <form method="get" th:action="@{/problems}" up-submit up-target=".panes" up-history="true">
+            <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
+            <!--/* Узлы все, а не только Темы: Раздел здесь не носитель Задач,
+                   а способ назвать их множество — поиск по нему идёт по всему
+                   поддереву на любую глубину. */-->
+            <label>Узел рубрикатора — вместе со всем поддеревом
+                <select name="node">
+                    <option value="">— любой —</option>
+                    <option th:each="path : ${paths}"
+                            th:value="${path.id.value}"
+                            th:text="${path.path}"
+                            th:selected="${filter.node == path.id}">Алгебра / Уравнения</option>
+                </select>
             </label>
-        </p>
-    </fieldset>
 
-    <fieldset>
-        <legend>Характеристики</legend>
-        <select name="characteristic" multiple size="7">
-            <option th:each="characteristic : ${characteristics}"
-                    th:value="${characteristic.id.value}"
-                    th:text="${characteristic.name}"
-                    th:selected="${filter.characteristics.contains(characteristic.id)}">Двойной угол</option>
-        </select>
-        <p class="modes">
-            <label th:each="mode : ${modes}">
-                <input type="radio" name="characteristicMode" th:value="${mode}"
-                       th:checked="${filter.characteristicMode == mode}">
-                <span th:text="${mode.title}">любое из</span>
+            <fieldset>
+                <legend>Методы</legend>
+                <select name="method" multiple size="6">
+                    <option th:each="method : ${methods}"
+                            th:value="${method.id.value}"
+                            th:text="${method.name}"
+                            th:selected="${filter.methods.contains(method.id)}">Замена переменной</option>
+                </select>
+                <div class="choices" role="radiogroup" aria-label="Как соединять Методы">
+                    <label th:each="mode : ${modes}">
+                        <input type="radio" name="methodMode" th:value="${mode}"
+                               th:checked="${filter.methodMode == mode}">
+                        <span th:text="${mode.title}">любое из</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>Характеристики</legend>
+                <select name="characteristic" multiple size="6">
+                    <option th:each="characteristic : ${characteristics}"
+                            th:value="${characteristic.id.value}"
+                            th:text="${characteristic.name}"
+                            th:selected="${filter.characteristics.contains(characteristic.id)}">Двойной угол</option>
+                </select>
+                <div class="choices" role="radiogroup" aria-label="Как соединять Характеристики">
+                    <label th:each="mode : ${modes}">
+                        <input type="radio" name="characteristicMode" th:value="${mode}"
+                               th:checked="${filter.characteristicMode == mode}">
+                        <span th:text="${mode.title}">любое из</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <label>Часть ЕГЭ
+                <select name="part">
+                    <option value="">— любая —</option>
+                    <option th:each="examPart : ${parts}"
+                            th:value="${examPart}"
+                            th:text="${examPart.title}"
+                            th:selected="${filter.part == examPart}">вторая часть</option>
+                </select>
             </label>
-        </p>
-    </fieldset>
 
-    <fieldset>
-        <legend>Часть ЕГЭ</legend>
-        <label>
-            <select name="part">
-                <option value="">— любая —</option>
-                <option th:each="examPart : ${parts}"
-                        th:value="${examPart}"
-                        th:text="${examPart.title}"
-                        th:selected="${filter.part == examPart}">вторая часть</option>
-            </select>
-        </label>
-    </fieldset>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Искать</button>
+                <a class="btn btn-sm" th:href="@{${shell.carried('/problems')}}"
+                   up-target=".panes" up-history="true">Сбросить</a>
+            </div>
+        </form>
+        </div>
+    </details>
 
-    <button type="submit" class="btn-primary">Искать</button>
-    <a class="btn btn-sm" th:href="@{${shell.carried('/problems')}}">Сбросить</a>
-</form>
-</div>
+    <div class="found" th:if="${found != null}">
+        <h2>Найденное</h2>
 
-<div class="found" th:if="${found != null}">
-    <h2 style="margin-top:0">Найденное</h2>
+        <!--/* Ненайденный номер не отменяет найденных, но и не теряется
+               молча: опечатку в одном номере учитель видит здесь (ADR-0064). */-->
+        <p class="alert" role="alert" th:if="${not #lists.isEmpty(missing)}"
+           th:text="'Нет в библиотеке: ' + ${#strings.listJoin(missing, ', ')}">Нет в библиотеке: 999</p>
 
-    <!--/* Ненайденный номер не отменяет найденных, но и не теряется
-           молча: опечатку в одном номере учитель видит здесь (ADR-0064). */-->
-    <p class="alert" role="alert" th:if="${not #lists.isEmpty(missing)}"
-       th:text="'Нет в библиотеке: ' + ${#strings.listJoin(missing, ', ')}">Нет в библиотеке: 999</p>
+        <!--/* Пустой результат называется словами, а не пустотой под заголовком:
+               «все сразу» на двух Методах законно возвращает пусто, и учитель
+               должен видеть, что поиск состоялся, а не сломался. */-->
+        <p class="empty" th:if="${#lists.isEmpty(found)}">По этим условиям Задач нет.</p>
 
-    <!--/* Пустой результат называется словами, а не пустотой под заголовком:
-           «все сразу» на двух Методах законно возвращает пусто, и учитель
-           должен видеть, что поиск состоялся, а не сломался. */-->
-    <p class="empty" th:if="${#lists.isEmpty(found)}">По этим условиям Задач нет.</p>
-
-    <div th:unless="${#lists.isEmpty(found)}">
+        <th:block th:unless="${#lists.isEmpty(found)}">
         <p class="muted" th:text="'Найдено Задач: ' + ${foundCount}">Найдено Задач: 3</p>
         <!--/* Число Задач без текста называется всегда, и нулём тоже —
                словами «ни одной»: от доли Задач с текстом зависит, что
-               учитель может с найденным сделать дальше (ADR-0055).
-               Считает контроллер по найденному. */-->
+               учитель может с найденным сделать дальше (ADR-0055). */-->
         <p class="muted" th:if="${textlessCount == 0}">Из них без текста — ни одной.</p>
         <p class="muted" th:unless="${textlessCount == 0}"
            th:text="'Из них без текста — ' + ${textlessCount}">Из них без текста — 2</p>
-        <ul class="results">
-            <li th:each="problem : ${found}">
-                <!--/* Отметка для выдачи принадлежит форме «issue» ниже
-                       через атрибут form: результаты лежат вне формы поиска,
-                       и обернуть их второй формой только для Учителя
-                       без вложенности не выйдет. */-->
-                <input type="checkbox" name="problem" form="issue" th:if="${teacher}"
-                       th:value="${problem.problem.id.value}"
-                       th:id="'problem-' + ${problem.problem.id.value}">
-                <a th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
-                   th:text="'№ ' + ${problem.number}">№ 12</a>
-                <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
-                <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
-                <!--/* Каждая строка разметки — одним th:text, а не текстом
-                       вперемешку с тегами: разорванный тегами текст видно
-                       человеку слитно, а тесту — по кускам, и проверять его
-                       пришлось бы по разметке (antipatterns.md). */-->
-                <p class="marks"
-                   th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
-                <p class="marks"
-                   th:text="'Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Методы: Замена переменной</p>
-                <p class="marks" th:if="${not #lists.isEmpty(problem.characteristicNames)}"
-                   th:text="'Характеристики: ' + ${#strings.listJoin(problem.characteristicNames, ', ')}">Характеристики: Двойной угол</p>
+        <ul class="results picklist" up-nav>
+            <li class="pickrow" th:each="problem : ${found}" th:id="'found-' + ${problem.problem.id.value}">
+                <!--/* Отметка для выдачи принадлежит форме «issue» внизу
+                       через атрибут form и отделена от ссылки на Задачу:
+                       касание строки открывает условие справа, отмечает
+                       только квадрат (Р2). Отметок нет у того, кому
+                       выдавать некого. */-->
+                <label class="pick" th:if="${teacher}"
+                       th:title="'Отметить № ' + ${problem.number}">
+                    <input type="checkbox" name="problem" form="issue"
+                           th:value="${problem.problem.id.value}"
+                           th:id="'problem-' + ${problem.problem.id.value}"
+                           th:attr="aria-label='Отметить № ' + ${problem.number}">
+                </label>
+                <a th:href="@{${shell.carried(query.with(problem.problem.id))}}"
+                   th:attr="aria-current=${chosen != null and chosen.problem.id == problem.problem.id} ? 'page'"
+                   up-target="#card" up-history="true">
+                    <span class="picklist-title" th:text="'№ ' + ${problem.number}">№ 12</span>
+                    <span class="picklist-meta">
+                        <span th:text="${problem.problem.part.title}">вторая часть</span>
+                        <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
+                    </span>
+                    <!--/* Каждая строка разметки — одним th:text, а не текстом
+                           вперемешку с тегами: разорванный тегами текст видно
+                           человеку слитно, а тесту — по кускам (antipatterns.md). */-->
+                    <span class="marks"
+                          th:text="'Темы: ' + ${#strings.listJoin(problem.topicPaths, '; ')}">Темы: Алгебра / Уравнения</span>
+                    <span class="marks"
+                          th:text="'Методы: ' + ${#strings.listJoin(problem.methodNames, ', ')}">Методы: Замена переменной</span>
+                    <span class="marks" th:if="${not #lists.isEmpty(problem.characteristicNames)}"
+                          th:text="'Характеристики: ' + ${#strings.listJoin(problem.characteristicNames, ', ')}">Характеристики: Двойной угол</span>
+                </a>
             </li>
         </ul>
-        <!--/* Переход к выдаче — GET: это переход к форме, а не действие
-               (design.md, «Экраны»). Показывается только Учителю: у прочих
-               Учеников нет, и выдавать некому. Те же отмеченные Задачи
-               ведут и к Разминке (ADR-0061) — второй кнопкой с formaction:
-               отметки и возврат уходят теми же полями. */-->
-        <form method="get" th:action="@{/assignments/new}" id="issue" th:if="${teacher}">
+        <!--/* Переход к выдаче — GET: это переход к форме, а не действие.
+               Полоса в левой панели, а не под карточкой: в однопанельном
+               режиме карточка заменяет список, и кнопки под ней оказались бы
+               у одной Задачи (Р2). Те же отметки ведут и к Разминке
+               (ADR-0061) — второй кнопкой с formaction. Число отмеченных
+               считает locus.js (data-picked); без скрипта — подсказка. */-->
+        <form class="issue-bar" method="get" th:action="@{/assignments/new}" id="issue" th:if="${teacher}">
             <input type="hidden" name="from" th:value="${shell.here}">
-            <button type="submit" class="btn-primary">Выдать ДЗ</button>
-            <button type="submit" th:formaction="@{/warmups/new}">Провести Разминку</button>
-            <span class="muted small">Отметьте Задачи галочками — выдача или Разминка пойдёт на следующем шаге.</span>
+            <p class="issue-count" data-picked="issue" aria-live="polite">Отметьте Задачи — выдача или Разминка пойдёт на следующем шаге.</p>
+            <div class="issue-actions">
+                <button type="submit" class="btn-primary">Выдать ДЗ</button>
+                <button type="submit" th:formaction="@{/warmups/new}">Провести Разминку</button>
+            </div>
         </form>
+        </th:block>
     </div>
+</section>
+<section class="pane pane--card" id="card">
+<div class="card-body" th:if="${chosen != null}">
+<!--/* «К списку» меняет только карточку — на пустую: левая панель с её
+       галочками остаётся нетронутой, и однопанельный режим снова
+       показывает список с прежними отметками (Р2). */-->
+<p class="to-list"><a th:href="@{${shell.carried(query.link())}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
+<div class="page-head">
+    <div>
+        <h2 th:text="'№ ' + ${chosen.number}">№ 12</h2>
+        <p class="lead">
+            <span th:text="${chosen.problem.part.title}">вторая часть</span>
+            <span class="badge badge--warn" th:unless="${chosen.hasText()}">без текста</span>
+        </p>
+    </div>
+    <span class="scope scope--shared">Общая библиотека</span>
 </div>
+<p class="marks" th:text="'Темы: ' + ${#strings.listJoin(chosen.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
+<p class="marks" th:text="'Методы: ' + ${#strings.listJoin(chosen.methodNames, ', ')}">Методы: Замена переменной</p>
+<p class="marks" th:if="${not #lists.isEmpty(chosen.characteristicNames)}"
+   th:text="'Характеристики: ' + ${#strings.listJoin(chosen.characteristicNames, ', ')}">Характеристики: Двойной угол</p>
+<!--/* Ссылки карточки ведут на страницы прежнего каркаса и показ на весь
+       экран — обычными переходами, с возвратом на этот поиск с этой Задачей.
+       Решение — только ссылкой: планшет поворачивают к ученику (Р1). */-->
+<div class="row card-actions" th:with="here=${query.with(chosen.problem.id)}">
+    <a class="btn btn-primary" th:href="@{/problems/{id}/show(id=${chosen.problem.id.value},from=${shell.carried(here)})}">Показать ученику</a>
+    <a class="btn" th:href="@{/problems/{id}(id=${chosen.problem.id.value},from=${shell.carried(here)})}">Открыть Задачу</a>
+    <a class="btn btn-link" th:href="@{/problems/{id}/solution(id=${chosen.problem.id.value},from=${shell.carried(here)})}">Решение</a>
+</div>
+<div class="condition">
+    <img th:if="${view.image}" th:src="${view.link}" alt="Условие">
+    <div th:unless="${view.image or view.unreadable}" class="viewer-pages">
+        <img th:each="page : ${view.pages}" th:src="@{${page.src}}" loading="lazy"
+             th:width="${page.width}" th:height="${page.height}"
+             th:alt="'Условие, страница ' + ${page.number}">
+    </div>
+    <p class="muted" th:if="${view.unreadable}">Показать это условие на странице не удалось — откройте Задачу.</p>
+    <p class="muted" th:if="${view.truncated()}"
+       th:text="'Показаны первые ' + ${#lists.size(view.pages)} + ' из ' + ${view.total} + ' страниц.'">Показаны первые 20 из 30 страниц.</p>
+</div>
+</div>
+<p class="pane-empty" th:if="${chosen == null}">Выберите Задачу слева — её условие откроется здесь.</p>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
