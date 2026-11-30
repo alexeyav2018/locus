@@ -2,12 +2,22 @@ package ru.locus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import javax.imageio.ImageIO;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import ru.locus.user.Role;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Что каркас подключает (ADR-0066, tablet-shell, design.md Р1): Unpoly с постоянного
@@ -24,6 +34,9 @@ class ShellScriptsTest extends IntegrationTest {
 
     @Autowired
     private TestAccounts accounts;
+
+    @Autowired
+    private JsonMapper jsonMapper;
 
     @Test
     void aPageLoadsUnpolyBeforeItsOwnScript() {
@@ -65,5 +78,35 @@ class ShellScriptsTest extends IntegrationTest {
         Browser.Page icon = visitor.get("/icon.svg");
         assertThat(icon.status()).isEqualTo(200);
         assertThat(icon.contentType()).contains("image/svg+xml");
+    }
+
+    /**
+     * Chrome на Android ставит приложение только с растровыми значками 192 и 512
+     * (manifest-png-icons): каждый значок манифеста отдаётся без входа с объявленным
+     * типом, PNG — объявленного размера и с записями «any» и «maskable».
+     */
+    @Test
+    void everyManifestIconIsServedAndThePngOnesCoverInstallation() throws IOException {
+        Browser visitor = new Browser(port);
+        JsonNode icons = jsonMapper.readTree(visitor.get("/manifest.webmanifest").body()).get("icons");
+        assertThat(icons.get(0).get("src").asString()).as("SVG первым — для настольного Chrome").isEqualTo("/icon.svg");
+
+        Map<String, Set<String>> pngPurposes = new HashMap<>();
+        for (JsonNode icon : icons) {
+            String src = icon.get("src").asString();
+            String type = icon.get("type").asString();
+            Browser.Page served = visitor.get(src);
+            assertThat(served.status()).as(src).isEqualTo(200);
+            assertThat(served.contentType()).as(src).contains(type);
+            if (type.equals("image/png")) {
+                BufferedImage image = ImageIO.read(new ByteArrayInputStream(visitor.getBytes(src)));
+                assertThat(image.getWidth() + "x" + image.getHeight()).as(src).isEqualTo(icon.get("sizes").asString());
+                pngPurposes.computeIfAbsent(icon.get("sizes").asString(), size -> new HashSet<>())
+                        .add(icon.get("purpose").asString());
+            }
+        }
+        assertThat(pngPurposes)
+                .containsEntry("192x192", Set.of("any", "maskable"))
+                .containsEntry("512x512", Set.of("any", "maskable"));
     }
 }
