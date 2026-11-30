@@ -30,11 +30,11 @@ ADR-0052, ADR-0027. `glossary.md`, `domain-model.md`, `scenarios.md`,
 
 ## 2. Формы выдачи и Разминки
 
-- [ ] 2.1 `assignment/form.html` на каркасе: слева Задачи с «Уже выдана»,
+- [x] 2.1 `assignment/form.html` на каркасе: слева Задачи с «Уже выдана»,
   справа форма (срок, охват сегментами, адресат), «← К поиску»; обычный POST.
-- [ ] 2.2 `warmup/form.html` на каркасе: слева Задачи, справа дата
+- [x] 2.2 `warmup/form.html` на каркасе: слева Задачи, справа дата
   и адресат; обычный POST.
-- [ ] 2.3 Тесты разметки: `AssignmentScreenTest`, `WarmupScreenTest`
+- [x] 2.3 Тесты разметки: `AssignmentScreenTest`, `WarmupScreenTest`
   и соседние, что ищут строки форм.
   Проверка: `mvn test -Dtest='Assignment*Test,Warmup*Test,RefusalKeepsInputTest'`.
 
