@@ -568,6 +568,11 @@ a.selected { background: var(--shared-soft); color: var(--shared); font-weight: 
 .mastery-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0; }
 .mastery-row .name { font-weight: 600; flex: 1 1 12rem; }
 .mastery-row .legend { flex: 1 1 100%; color: var(--muted); font-size: 0.85rem; }
+/* Владение на каркасе (tablet-student-mastery, Р2): строка полосы и строка
+   пробела — цель для пальца не ниже --tap; подпись с четырьмя числами
+   всегда своей строкой под полосой, так узкая карточка не прокручивается вбок. */
+.workspace .mastery-row { min-height: var(--tap); }
+.workspace .gaps .item { min-height: var(--tap); }
 .legend-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
 .legend-key span::before { content: ""; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.35rem; vertical-align: -1px; background: var(--border-strong); }
 .legend-key .m::before { background: var(--ok); }
@@ -635,6 +640,19 @@ details.participant > summary .marks { margin: 0; }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choices label:has(:checked) { background: var(--personal-soft); border-color: var(--personal); color: var(--personal); font-weight: 600; }
 .choices label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Вид карточки Ученика — «Карточка | Владение» (tablet-student-mastery, Р2):
+   две ссылки рядом, текущая отмечена сервером (aria-current) или Unpoly
+   после подмены (up-current). Как .choices, но ссылками: вид — адрес. */
+.views { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 1rem; }
+.views a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: var(--tap); padding: 0 1.1rem;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); text-decoration: none;
+}
+.views a[aria-current="page"] { background: var(--personal-soft); border-color: var(--personal); color: var(--personal); font-weight: 600; }
+.views a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Вход */
 .auth { min-height: calc(100vh - 3.5rem); display: grid; place-items: center; padding: 1.5rem 1rem; }

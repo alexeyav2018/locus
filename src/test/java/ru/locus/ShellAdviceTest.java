@@ -43,4 +43,15 @@ class ShellAdviceTest {
     void nothingOpensWithoutARefusal() {
         assertThat(shell(null, "/taxonomy?node=7", null).opened("/name", "/parent")).isFalse();
     }
+
+    @Test
+    void studentsRailItemStaysCurrentOnMastery() {
+        ShellAdvice.Shell shell = shell(null, null, null);
+
+        assertThat(shell.alias("home", "/")).isNull();
+        assertThat(shell.alias("groups", "/groups")).isEqualTo("/groups/* /groups?*");
+        assertThat(shell.alias("students", "/students")).contains("/students/*", "/mastery?*");
+        assertThat(shell.workspace("students")).isTrue();
+        assertThat(shell.workspace("groups")).isTrue();
+    }
 }

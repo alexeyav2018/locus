@@ -122,6 +122,55 @@ class MasteryOverviewScreenTest extends IntegrationTest {
         assertThat(body).contains("/mastery?student=" + student.value());
     }
 
+    /**
+     * Каркас рабочего места (tablet-student-mastery, Р2): слева — список
+     * Учеников, его строки ведут на Владение, а не на карточку; справа —
+     * переключатель «Карточка | Владение» с отмеченным Владением.
+     */
+    @Test
+    void listBesideTheScreenLeadsToMasteryOfEachStudent() {
+        StudentId other = students.create(owner, TestLibrary.unique("Смирнова Анна"));
+
+        String body = teacher.get(screen()).body();
+
+        assertThat(body).contains("class=\"pane pane--list\"")
+                .contains("href=\"/mastery?student=" + other.value() + "\"")
+                .doesNotContain("href=\"/students/" + other.value() + "\"");
+        assertThat(body).contains("href=\"/students/" + student.value() + "\"")
+                .containsPattern("href=\"/mastery\\?student=" + student.value() + "\" aria-current=\"page\"");
+    }
+
+    @Test
+    void cardSwitchesToTheScreenAndBack() {
+        String card = teacher.get("/students/" + student.value()).body();
+        assertThat(card).contains("<nav class=\"views\"").contains("href=\"/mastery?student=" + student.value() + "\"");
+
+        String screen = teacher.get(screen()).body();
+        assertThat(screen).contains("<nav class=\"views\"").contains(">Карточка</a>")
+                .contains("href=\"/students/" + student.value() + "\"");
+    }
+
+    /** «Следующий Ученик» ведёт на его Владение, у последнего в списке его нет. */
+    @Test
+    void nextStudentLeadsToTheirScreen() {
+        StudentId first = students.create(owner, "Аааа " + TestLibrary.unique("Первый"));
+        StudentId last = students.create(owner, "Яяяя " + TestLibrary.unique("Последний"));
+
+        assertThat(teacher.get("/mastery?student=" + first.value()).body()).contains("Следующий Ученик");
+        assertThat(teacher.get("/mastery?student=" + last.value()).body()).doesNotContain("Следующий Ученик");
+    }
+
+    /** Отбор выбывших переживает выбор Ученика: строки и переключатель его несут. */
+    @Test
+    void withdrawnFilterIsCarriedByTheList() {
+        students.setWithdrawn(owner, student, true);
+
+        String body = teacher.get(screen() + "&withdrawn=true").body();
+
+        assertThat(body).contains("Ученики — выбывшие")
+                .contains("/mastery?student=" + student.value() + "&amp;withdrawn=true");
+    }
+
     @Test
     void screenWithoutAStudentParameterRedirectsToStudents() {
         Browser.Page page = teacher.get("/mastery");

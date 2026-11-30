@@ -211,6 +211,76 @@ class StudentScreenTest extends IntegrationTest {
                 .doesNotContain("Иванов Пётр");
     }
 
+    /**
+     * Каркас рабочего места (tablet-student-mastery, Р1): карточка
+     * отдаётся вместе со списком, выбранный в списке отмечен, строки меняют
+     * только карточку.
+     */
+    @Test
+    void cardComesWithTheListBesideIt() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        StudentId ivanov = students.create(account.id(), "Иванов Пётр");
+        students.create(account.id(), "Петров Иван");
+
+        String body = loggedIn(account).get("/students/" + ivanov.value()).body();
+
+        assertThat(body)
+                .contains("class=\"workspace\"")
+                .contains("class=\"pane pane--list\"")
+                .contains("class=\"card-body\"")
+                .contains("Петров Иван")
+                .contains("up-target=\"#card\"")
+                .contains("aria-current=\"page\"");
+        assertThat(body).as("переключатель вида ведёт на Владение этого Ученика")
+                .contains("/mastery?student=" + ivanov.value());
+    }
+
+    /** Сценарий «Отбор переживает выбор Ученика». */
+    @Test
+    void withdrawnFilterSurvivesTheChoiceOfAStudent() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        StudentId gone = students.create(account.id(), "Сидоров Олег");
+        students.setWithdrawn(account.id(), gone, true);
+        students.create(account.id(), "Петров Иван");
+
+        String body = loggedIn(account).get("/students/" + gone.value() + "?withdrawn=true").body();
+
+        assertThat(body)
+                .contains("Ученики — выбывшие")
+                .contains("/students/" + gone.value() + "?withdrawn=true")
+                .as("слева только выбывшие")
+                .doesNotContain("Петров Иван");
+    }
+
+    /** Действие карточки при отборе выбывших возвращает на карточку с тем же отбором. */
+    @Test
+    void actionKeepsTheFilter() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        StudentId gone = students.create(account.id(), "Сидоров Олег");
+        students.setWithdrawn(account.id(), gone, true);
+
+        Browser.Page done = loggedIn(account)
+                .postForm("/students/" + gone.value() + "/name?withdrawn=true", Map.of("name", "Сидоров Олег Петрович"));
+
+        assertThat(done.redirectsTo("/students/" + gone.value() + "?withdrawn=true")).isTrue();
+    }
+
+    /** Сценарий «Следующий Ученик». */
+    @Test
+    void cardLeadsToTheNextStudentOfTheList() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        StudentId first = students.create(account.id(), "Алексеев Борис");
+        StudentId second = students.create(account.id(), "Борисов Глеб");
+        Browser teacher = loggedIn(account);
+
+        assertThat(teacher.get("/students/" + first.value()).body())
+                .contains("Следующий Ученик: Борисов Глеб")
+                .contains("href=\"/students/" + second.value() + "\"");
+        assertThat(teacher.get("/students/" + second.value()).body())
+                .as("у последнего перехода нет")
+                .doesNotContain("Следующий Ученик");
+    }
+
     /** С главной страницы Учитель переходит к Ученикам ссылкой. */
     @Test
     void studentsAreReachableFromTheHomePage() {

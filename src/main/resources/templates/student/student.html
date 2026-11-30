@@ -4,25 +4,42 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Ученик — Locus</title>
     <!--/*
-        Карточка Ученика: имя, Группы, в которых он состоит, переименование,
-        выбытие и удаление. Состав Групп правится на странице Группы, а не
-        здесь: состав — свойство Группы и задаётся целиком одной формой.
+        Карточка Ученика на каркасе рабочего места (ADR-0066, design.md
+        tablet-student-mastery, Р1): слева — список Учеников с отбором
+        из адреса (student/list :: pane), справа — карточка в .card-body.
 
-        Удаление отказывает, пока на Ученика что-нибудь ссылается
-        (ADR-0035) — его Задания, Работы, Занятия и Разминки. Сообщение об отказе
-        показывается здесь же.
+        В карточке: имя, «Выбыл», переключатель «Карточка | Владение»
+        (Р2 — обе ссылки меняют обе панели: строки списка
+        переходят на тот же вид), плитки Работ, Заданий
+        и Разминок Ученика, Группы, действия по кнопке и «Следующий
+        Ученик →» по порядку списка. Плитки и Группы ведут в другие
+        разделы рабочего места — там другой список слева, поэтому их цель
+        main, а полоса остаётся.
 
+        Ссылки на Задания, Работы, Разминки и Владение — только адреса:
+        область Учеников в коде не знает ни одной из этих областей.
+
+        Состав Групп правится на странице Группы, а не здесь: состав —
+        свойство Группы и задаётся целиком одной формой. Удаление
+        отказывает, пока на Ученика что-нибудь ссылается (ADR-0035) — его
+        Задания, Работы, Занятия и Разминки; сообщение показывается здесь же.
         Выбытие — состояние, а не удаление (ADR-0040): кнопка переключается
         в зависимости от текущего состояния и ни на что другое не влияет.
 
-        Ссылки на Задания, Работы, Разминки и Владение — только адреса: область
-        Учеников в коде не знает ни одной из этих областей (mastery-views).
+        Формы карточки — up-submit с целью .panes: имя и выбытие видны
+        в списке слева сразу. Действия несут отбор (query.link) и возврат
+        (shell.carried, ADR-0060).
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/students')}}">← К списку Учеников</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{student/list :: pane(${student.id}, 'card')}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body" th:with="base='/students/' + ${student.id.value}">
+<p class="to-list"><a th:href="@{${shell.carried(query.link('/students'))}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="${student.name}">Иванов Пётр</h1>
@@ -31,16 +48,24 @@
     <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
+<nav class="views" aria-label="Вид">
+    <a th:href="@{${shell.carried(query.link(base))}}" aria-current="page"
+       up-target=".panes" up-history="true">Карточка</a>
+    <a th:href="@{${shell.carried(query.link('/mastery?student=' + student.id.value))}}"
+       up-target=".panes" up-history="true">Владение</a>
+</nav>
+
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Имя Ученика не может быть пустым</p>
 
 <div class="tiles">
-    <a class="tile tile--personal" th:href="@{/mastery(student=${student.id.value},from=${shell.here})}">
-        <span class="tile-title">Владение</span><span class="tile-text">Где силён, где пробелы</span></a>
-    <a class="tile tile--personal" th:href="@{/works(student=${student.id.value},from=${shell.here})}">
+    <a class="tile tile--personal" th:href="@{/works(student=${student.id.value},from=${shell.here})}"
+       up-target="main" up-history="true">
         <span class="tile-title">Работы Ученика</span><span class="tile-text">Что принято и проверено</span></a>
-    <a class="tile tile--personal" th:href="@{/assignments(student=${student.id.value},from=${shell.here})}">
+    <a class="tile tile--personal" th:href="@{/assignments(student=${student.id.value},from=${shell.here})}"
+       up-target="main" up-history="true">
         <span class="tile-title">Задания Ученика</span><span class="tile-text">Что выдано и что не сдано</span></a>
-    <a class="tile tile--personal" th:href="@{/warmups(student=${student.id.value},from=${shell.here})}">
+    <a class="tile tile--personal" th:href="@{/warmups(student=${student.id.value},from=${shell.here})}"
+       up-target="main" up-history="true">
         <span class="tile-title">Разминки Ученика</span><span class="tile-text">Что решал на занятиях</span></a>
 </div>
 
@@ -48,18 +73,18 @@
 <p class="empty" th:if="${#lists.isEmpty(groups)}">Ни в одной Группе не состоит.</p>
 <ul class="items">
     <li class="item" th:each="group : ${groups}">
-        <a th:href="@{/groups/{id}(id=${group.id.value})}" th:text="${group.name}">9Б</a>
+        <a th:href="@{/groups/{id}(id=${group.id.value})}" th:text="${group.name}"
+           up-target="main" up-history="true">9Б</a>
     </li>
 </ul>
 
-<!--/* Только адрес: о Заданиях эта область в коде не знает,
-       сводка сама отберёт по Ученику. */-->
 <h2>Действия</h2>
 <div class="folds">
     <details class="more" name="student-actions" th:attr="open=${shell.opened('/name')} ? 'open'">
         <summary>Изменить имя</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{/students/{id}/name(id=${student.id.value})}">
+            <form class="inline-form" method="post" th:action="@{${shell.carried(query.link(base + '/name'))}}"
+                  up-submit up-target=".panes" up-history="true">
                 <label>Новое имя <input type="text" name="name" th:value="${shell.echo('name', '/name')} ?: ${student.name}"></label>
                 <button type="submit" class="btn-primary">Переименовать</button>
                 <button type="button" data-close>Отмена</button>
@@ -70,10 +95,14 @@
     <details class="more" name="student-actions" th:attr="open=${shell.opened('/withdrawal', '/withdrawal/undo')} ? 'open'">
         <summary>Состояние</summary>
         <div class="more-body">
-            <form class="inline" th:if="${!student.withdrawn}" method="post" th:action="@{/students/{id}/withdrawal(id=${student.id.value})}">
+            <form class="inline" th:if="${!student.withdrawn}" method="post"
+                  th:action="@{${shell.carried(query.link(base + '/withdrawal'))}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit">Пометить выбывшим</button>
             </form>
-            <form class="inline" th:if="${student.withdrawn}" method="post" th:action="@{/students/{id}/withdrawal/undo(id=${student.id.value})}">
+            <form class="inline" th:if="${student.withdrawn}" method="post"
+                  th:action="@{${shell.carried(query.link(base + '/withdrawal/undo'))}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit">Вернуть</button>
             </form>
         </div>
@@ -83,12 +112,24 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <form method="post" data-confirm="Это действие необратимо."
-                  th:action="@{/students/{id}/deletion(id=${student.id.value})}">
+                  th:action="@{${shell.carried(query.link(base + '/deletion'))}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Ученика</button>
                 <button type="button" data-close>Отмена</button>
             </form>
         </div>
     </details>
+</div>
+
+<th:block th:with="next=${pane.nextOrNull(student.id)}">
+<p class="next" th:if="${next != null}">
+    <a class="btn" th:href="@{${shell.carried(query.link('/students/' + next.id.value))}}"
+       up-target="#card" up-history="true"
+       th:text="'Следующий Ученик: ' + ${next.name} + ' →'">Следующий Ученик: Смирнова Анна →</a>
+</p>
+</th:block>
+</div>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>

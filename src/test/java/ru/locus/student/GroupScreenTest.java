@@ -174,6 +174,33 @@ class GroupScreenTest extends IntegrationTest {
                 .contains("Ни в одной Группе не состоит");
     }
 
+    /**
+     * Каркас рабочего места (tablet-student-mastery, Р3): Группа отдаётся
+     * вместе со списком Групп, выбранная отмечена, строки меняют только
+     * карточку, состав ведёт на карточки Учеников в их раздел.
+     */
+    @Test
+    void groupComesWithTheListBesideIt() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        StudentId ivanov = students.create(account.id(), "Иванов Пётр");
+        GroupId group = groups.create(account.id(), "9Б");
+        groups.create(account.id(), "10А");
+        groups.setMembers(account.id(), group, List.of(ivanov));
+
+        String body = loggedIn(account).get("/groups/" + group.value()).body();
+
+        assertThat(body)
+                .contains("class=\"workspace\"")
+                .contains("class=\"pane pane--list\"")
+                .contains("class=\"card-body\"")
+                .contains("10А")
+                .contains("up-target=\"#card\"")
+                .contains("aria-current=\"page\"")
+                .contains("up-target=\".panes\"");
+        assertThat(body).as("Ученик состава — ссылкой в раздел Учеников")
+                .contains("href=\"/students/" + ivanov.value() + "?from=");
+    }
+
     /** С главной страницы Учитель переходит к Группам ссылкой. */
     @Test
     void groupsAreReachableFromTheHomePage() {

@@ -4,26 +4,48 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Владение — Locus</title>
     <!--/*
-        Экран Владения одного Ученика — только чтение (ADR-0011): суждение
-        ставит человек на экране приёма Работы, здесь — ни одной формы.
-        У каждого узла с ячейками — все четыре числа распределения; узел
-        без ячеек в своём поддереве показывает «ячеек нет», а не
-        скрывается. Единого значения владения нет и не будет (ADR-0013):
-        доли, балла или одного статуса на узел, Раздел или Метод здесь
-        не появится, только четыре числа рядом.
+        Экран Владения одного Ученика на каркасе рабочего места (ADR-0066,
+        design.md tablet-student-mastery, Р2): слева — тот же список
+        Учеников, что у карточки (student/list :: pane) с видом 'mastery':
+        его строки и «Следующий Ученик» ведут на Владение, а не на карточку,
+        и учитель перебирает класс, не возвращаясь к карточкам. Отбор
+        «действующие / выбывшие» несут ссылки (query.link).
+
+        Только чтение (ADR-0011): суждение ставит человек на экране приёма
+        Работы или на Разминке, здесь — ни одной формы. У каждого узла
+        с ячейками — все четыре числа распределения; узел без ячеек в своём
+        поддереве показывает «ячеек нет», а не скрывается. Единого значения
+        владения нет и не будет (ADR-0013): доли, балла или одного статуса
+        на узел, Раздел или Метод здесь не появится, только четыре числа рядом.
+
+        «Подобрать задачи» ведёт в поиск библиотеки — другой раздел
+        рабочего места, поэтому цель main.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/students/' + overview.student.id.value)}}">← К карточке Ученика</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{student/list :: pane(${overview.student.id}, 'mastery')}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body" th:with="student=${overview.student}">
+<p class="to-list"><a th:href="@{${shell.carried(query.link('/students'))}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
-        <h1 th:text="'Владение — ' + ${overview.student.name}">Владение — Иванов Пётр</h1>
+        <h1 th:text="'Владение — ' + ${student.name}">Владение — Иванов Пётр</h1>
+        <p><span class="badge badge--warn" th:if="${student.withdrawn}">Выбыл</span></p>
         <p class="lead">Суждения Учителя по парам «Тема × Метод». Единого балла нет — только распределение по четырём статусам.</p>
     </div>
     <span class="scope scope--personal">Мой кабинет</span>
 </div>
+
+<nav class="views" aria-label="Вид">
+    <a th:href="@{${shell.carried(query.link('/students/' + student.id.value))}}"
+       up-target=".panes" up-history="true">Карточка</a>
+    <a th:href="@{${shell.carried(query.link('/mastery?student=' + student.id.value))}}" aria-current="page"
+       up-target=".panes" up-history="true">Владение</a>
+</nav>
 
 <!--/* Полоса — картинка к числам, а не замена им: ширина сегмента — само
        число ячеек (flex-grow), без пересчёта в доли, а подпись с четырьмя
@@ -34,10 +56,11 @@
 
 <h2>Пробелы</h2>
 <p class="empty" th:if="${#lists.isEmpty(overview.gaps)}">Пробелов нет.</p>
-<ul class="items" th:unless="${#lists.isEmpty(overview.gaps)}">
+<ul class="items gaps" th:unless="${#lists.isEmpty(overview.gaps)}">
     <li class="item" th:each="gap : ${overview.gaps}">
         <span class="grow" th:text="${gap.topicPath} + ' — ' + ${gap.methodName}">Алгебра / Уравнения — Замена переменной</span>
-        <a class="btn btn-sm btn-primary" th:href="@{/problems(node=${gap.topic.value}, method=${gap.method.value}, from=${shell.here})}">Подобрать задачи</a>
+        <a class="btn btn-primary" th:href="@{/problems(node=${gap.topic.value}, method=${gap.method.value}, from=${shell.here})}"
+           up-target="main" up-history="true">Подобрать задачи</a>
     </li>
 </ul>
 
@@ -58,8 +81,18 @@
                        ' · неизвестно ', row.distribution.unknown)}">владеет 1 · владеет неуверенно 0 · не владеет 1 · неизвестно 2</span>
     </div>
 </div>
-</main>
 
+<th:block th:with="next=${pane.nextOrNull(student.id)}">
+<p class="next" th:if="${next != null}">
+    <a class="btn" th:href="@{${shell.carried(query.link('/mastery?student=' + next.id.value))}}"
+       up-target="#card" up-history="true"
+       th:text="'Следующий Ученик: ' + ${next.name} + ' →'">Следующий Ученик: Смирнова Анна →</a>
+</p>
+</th:block>
+</div>
+</section>
+</div>
+</main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>
 </html>
