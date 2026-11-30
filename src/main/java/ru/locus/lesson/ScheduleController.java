@@ -75,9 +75,10 @@ public class ScheduleController {
      */
     @GetMapping(LESSONS + "/new")
     public String form(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
                        Model model) {
         model.addAttribute("firstDate", date);
-        return renderForm(model);
+        return renderForm(week == null ? date : week, model);
     }
 
     @PostMapping(LESSONS)
@@ -88,12 +89,14 @@ public class ScheduleController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastDate,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime start,
                          @RequestParam(required = false) Integer durationMinutes,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
+                         @RequestParam(required = false) String from,
                          Model model) {
         try {
             LessonTiming timing = LessonTiming.of(firstDate, lastDate, weekly, start, durationMinutes);
             lessons.create(student == null ? null : new StudentId(student),
                     group == null ? null : new GroupId(group), timing);
-            return "redirect:" + Addresses.SCHEDULE + "?week=" + timing.firstDate();
+            return redirect(UriComponentsBuilder.fromPath(Addresses.SCHEDULE), timing.firstDate(), from);
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("chosenStudent", student);
@@ -103,13 +106,13 @@ public class ScheduleController {
             model.addAttribute("lastDate", lastDate);
             model.addAttribute("start", start);
             model.addAttribute("durationMinutes", durationMinutes);
-            return renderForm(model);
+            return renderForm(week == null ? firstDate : week, model);
         }
     }
 
     @GetMapping(LESSONS + "/{id}")
-    public String lesson(@PathVariable long id, Model model) {
-        return renderLesson(new LessonId(id), model);
+    public String lesson(@PathVariable long id, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week, Model model) {
+        return renderLesson(new LessonId(id), week, model);
     }
 
     /**
@@ -124,25 +127,29 @@ public class ScheduleController {
                          @RequestParam(required = false) Integer durationMinutes,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastDate,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate effectiveFrom,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
+                         @RequestParam(required = false) String from,
                          Model model) {
         LessonId lessonId = new LessonId(id);
         try {
             LessonId current = lessons.change(lessonId,
                     new LessonChange(date, dayOfWeek, start, durationMinutes, lastDate), effectiveFrom);
-            return "redirect:" + LESSONS + "/" + current.value();
+            return redirect(UriComponentsBuilder.fromPath(LESSONS + "/{id}"), week, from, current.value());
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderLesson(lessonId, model);
+            return renderLesson(lessonId, week, model);
         }
     }
 
-    /** Удаляет Занятие и возвращает к неделе его первой встречи. */
+    /** Удаляет Занятие и возвращает к неделе слева, без неё — к неделе его первой встречи. */
     @PostMapping(LESSONS + "/{id}/deletion")
-    public String delete(@PathVariable long id) {
+    public String delete(@PathVariable long id,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week,
+                         @RequestParam(required = false) String from) {
         LessonId lessonId = new LessonId(id);
         LocalDate firstDate = lessons.lesson(lessonId).lesson().timing().firstDate();
         lessons.delete(lessonId);
-        return "redirect:" + Addresses.SCHEDULE + "?week=" + firstDate;
+        return redirect(UriComponentsBuilder.fromPath(Addresses.SCHEDULE), week == null ? firstDate : week, from);
     }
 
     /** Страница Встречи по Занятию и плановой дате; даты без Встречи — 404 (ADR-0048). */
@@ -207,12 +214,16 @@ public class ScheduleController {
             model.addAttribute("error", refusal.getMessage());
             return renderMeeting(id, date, week, model);
         }
-        UriComponentsBuilder page = UriComponentsBuilder.fromPath(LESSONS + "/{id}/meetings/{date}");
+        return redirect(UriComponentsBuilder.fromPath(MEETING), week, from, id.value(), date);
+    }
+
+    /** Переадресация, несущая неделю слева и возврат, если они заданы. */
+    private static String redirect(UriComponentsBuilder page, LocalDate week, String from, Object... variables) {
         if (week != null) {
             page.queryParam("week", week);
         }
         ReturnTo.safe(from).ifPresent(back -> page.queryParam("from", back));
-        return "redirect:" + page.buildAndExpand(id.value(), date).encode().toUriString();
+        return "redirect:" + page.buildAndExpand(variables).encode().toUriString();
     }
 
     /**
@@ -227,14 +238,20 @@ public class ScheduleController {
         return "schedule/meeting";
     }
 
-    private String renderForm(Model model) {
+    /** Форма справа, неделя слева — выбранной даты, без неё — сегодняшняя (Р3). */
+    private String renderForm(LocalDate week, Model model) {
+        model.addAttribute("week", lessons.week(week));
+        model.addAttribute("selected", null);
         model.addAttribute("students", students.active());
         model.addAttribute("groups", groups.all());
         return "schedule/form";
     }
 
-    private String renderLesson(LessonId id, Model model) {
+    /** Занятие справа, неделя слева — переданная, без неё — сегодняшняя (Р3). */
+    private String renderLesson(LessonId id, LocalDate week, Model model) {
         ListedLesson listed = lessons.lesson(id);
+        model.addAttribute("week", lessons.week(week));
+        model.addAttribute("selected", null);
         model.addAttribute("listed", listed);
         model.addAttribute("dayName", Week.dayName(listed.lesson().timing().dayOfWeek()));
         model.addAttribute("dayNames", dayNames());

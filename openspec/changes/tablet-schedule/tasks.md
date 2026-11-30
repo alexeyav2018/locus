@@ -31,12 +31,12 @@
 
 ## 2. Занятие и форма
 
-- [ ] 2.1 `ScheduleController`: `week` у карточки Занятия, правки, удаления
+- [x] 2.1 `ScheduleController`: `week` у карточки Занятия, правки, удаления
   и формы; неделя слева в модели (Занятию — сегодняшняя, форме — неделя
   `date`).
-- [ ] 2.2 `schedule/lesson.html` и `schedule/form.html` на каркасе:
+- [x] 2.2 `schedule/lesson.html` и `schedule/form.html` на каркасе:
   карточки справа от недели, формы `up-submit` с целью `.panes`.
-- [ ] 2.3 Тесты разметки: `LessonScreenTest`, `LessonsAndStudentsScreenTest`,
+- [x] 2.3 Тесты разметки: `LessonScreenTest`, `LessonsAndStudentsScreenTest`,
   `LessonsAreFilteredByOwnerTest`, `RefusalKeepsInputTest` и соседние.
   Проверка: `mvn test -Dtest='Schedule*Test,Meeting*Test,Lesson*Test,Refusal*Test'`.
 

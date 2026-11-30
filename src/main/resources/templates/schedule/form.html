@@ -12,12 +12,22 @@
 
         Последняя дата читается только у еженедельного: у разового сервис
         её отклонит. Отказ любого рода возвращает эту форму с введённым.
+
+        На каркасе рабочего места (ADR-0066, design.md tablet-schedule, Р3):
+        слева — неделя week (без неё — неделя выбранной даты), справа —
+        форма. Отправка — up-submit с целью .panes: после заведения слева
+        неделя первой встречи с новой Встречей.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/schedule')}}">← К расписанию</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body" th:with="w='?week=' + ${week.monday}">
+<p class="to-list"><a th:href="@{${shell.carried('/schedule' + w)}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1>Новое Занятие</h1>
@@ -28,12 +38,12 @@
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Адресат Занятия — ровно один</p>
 
-<form method="post" th:action="@{/schedule/lessons}">
-    <input type="hidden" name="from" th:value="${shell.back}">
+<form method="post" th:action="@{${shell.carried('/schedule/lessons' + w)}}"
+      up-submit up-target=".panes" up-history="true">
     <fieldset>
         <legend>С кем</legend>
         <p th:if="${#lists.isEmpty(students) and #lists.isEmpty(groups)}">Учеников и Групп пока нет — заведите их
-            в <a th:href="@{/students}">списке Учеников</a>.</p>
+            в <a th:href="@{/students}" up-target="main" up-history="true">списке Учеников</a>.</p>
         <label>Ученик
             <select name="student">
                 <option value="">— не выбран —</option>
@@ -68,9 +78,13 @@
 
     <div class="form-actions">
         <button type="submit" class="btn-primary">Завести</button>
-        <a class="btn" th:href="@{${shell.backOr('/schedule')}}">Отмена</a>
+        <a class="btn" th:href="@{${shell.carried('/schedule' + w)}}"
+           up-target="#card" up-history="true">Отмена</a>
     </div>
 </form>
+</div>
+</section>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>
