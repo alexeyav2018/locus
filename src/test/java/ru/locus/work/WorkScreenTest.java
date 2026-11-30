@@ -85,9 +85,13 @@ class WorkScreenTest extends IntegrationTest {
                 List.of(first, second));
     }
 
-    /** Сценарий «Экран приёма по Заданию» до приёма: форма у каждой Задачи, под телефон. */
+    /**
+     * Сценарий «Экран приёма по Заданию» до приёма: Задачи списком слева
+     * с «нет Работы», карточка пуста до выбора; у выбранной — форма приёма
+     * с выбором нескольких файлов, под телефон.
+     */
     @Test
-    void screenShowsAFormForEveryProblemAndFitsAPhone() {
+    void screenListsTheProblemsAndOpensAFormForTheChosenOne() {
         Browser.Page page = teacher.get(screen());
 
         assertThat(page.status()).isEqualTo(200);
@@ -95,10 +99,49 @@ class WorkScreenTest extends IntegrationTest {
                 .contains("Работы: " + studentName)
                 .contains("№ " + first.value())
                 .contains("№ " + second.value())
+                .contains("Выберите Задачу слева")
+                .doesNotContain("Принять Работу")
                 .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, interactive-widget=resizes-content\">")
-                .contains("accept=\"image/*,application/pdf\"");
-        assertThat(count(page.body(), "Принять Работу")).as("форма приёма у каждой из двух Задач").isEqualTo(2);
-        assertThat(count(page.body(), "multiple")).isGreaterThanOrEqualTo(2);
+                .contains("href=\"/works?assignment=" + assignment.value() + "&amp;problem=" + second.value() + "\"");
+        assertThat(count(page.body(), "нет Работы")).as("обе Задачи без Работы").isEqualTo(2);
+
+        String chosen = teacher.get(screen(second)).body();
+        assertThat(chosen)
+                .doesNotContain("Выберите Задачу слева")
+                .contains("accept=\"image/*,application/pdf\"")
+                .contains("multiple")
+                .contains("Показать ученику")
+                .contains("/problems/" + second.value() + "/show");
+        assertThat(count(chosen, "Принять Работу")).as("форма только у выбранной Задачи").isEqualTo(1);
+    }
+
+    /** Сценарий «Следующая Задача»: первая ведёт ко второй, у второй ссылки нет. */
+    @Test
+    void cardLeadsToTheNextProblemExceptTheLast() {
+        assertThat(teacher.get(screen(first)).body())
+                .contains("Следующая Задача")
+                .contains("href=\"/works?assignment=" + assignment.value() + "&amp;problem=" + second.value() + "\"");
+        assertThat(teacher.get(screen(second)).body()).doesNotContain("Следующая Задача");
+    }
+
+    /** После приёма экран остаётся на той же Задаче и с тем же возвратом (ADR-0060). */
+    @Test
+    void receiptKeepsTheReturnAddress() {
+        Browser.Page posted = teacher.postMultipart(screen(first) + "&from=/assignments/" + assignment.value(),
+                Map.of(), List.of(emptyField()));
+
+        assertThat(posted.redirectsTo(screen(first) + "&from=%2Fassignments%2F" + assignment.value())).isTrue();
+    }
+
+    /** Задача не из состава — пустая карточка, а не отказ: Задание уже проверено. */
+    @Test
+    void problemOutsideTheAssignmentGivesAnEmptyCard() {
+        ProblemId stranger = library.problem(library.topic());
+
+        Browser.Page page = teacher.get(screen(stranger));
+
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.body()).contains("Выберите Задачу слева").doesNotContain("Принять Работу");
     }
 
     /** Сценарии «Приём Работы с двумя снимками» и «Экран приёма по Заданию» после приёма. */
@@ -106,17 +149,20 @@ class WorkScreenTest extends IntegrationTest {
     void twoPhotosInOneFieldMakeAWorkWhileTheOtherProblemKeepsItsForm() {
         Browser.Page posted = receive(first, twoPhotos());
 
-        assertThat(posted.redirectsTo(screen())).as("после приёма — назад на экран приёма").isTrue();
-        String body = teacher.get(screen()).body();
+        assertThat(posted.redirectsTo(screen(first))).as("после приёма — на ту же Задачу").isTrue();
+        String body = teacher.get(screen(first)).body();
         assertThat(body)
                 .contains("получена " + LocalDate.now().format(SHOWN))
                 .contains("не проверена")
                 .contains("файл 1")
                 .contains("файл 2")
-                .doesNotContain("файл 3");
+                .doesNotContain("файл 3")
+                .doesNotContain("Принять Работу");
         assertThat(fileLinks(body)).as("две ссылки на просмотр файлов Работы").isEqualTo(2);
-        assertThat(count(body, "Принять Работу")).as("у второй Задачи по-прежнему форма").isEqualTo(1);
-        assertThat(body).contains("Добавить файлы").contains("Удалить Работу");
+        assertThat(count(body, "нет Работы")).as("у второй Задачи в списке по-прежнему нет Работы").isEqualTo(1);
+        assertThat(body).contains("Вердикт и владение").contains("Добавить файлы").contains("Удалить Работу");
+        assertThat(count(teacher.get(screen(second)).body(), "Принять Работу"))
+                .as("у второй Задачи по-прежнему форма").isEqualTo(1);
     }
 
     /** Сценарий «Вердикт позже приёма». */
@@ -128,8 +174,8 @@ class WorkScreenTest extends IntegrationTest {
         Browser.Page posted = teacher.postForm("/works/" + id.value() + "/verdict",
                 Map.of("verdict", "INCORRECT", "note", "потерян корень"));
 
-        assertThat(posted.redirectsTo(screen())).isTrue();
-        String body = teacher.get(screen()).body();
+        assertThat(posted.redirectsTo(screen(first))).isTrue();
+        String body = teacher.get(screen(first)).body();
         assertThat(body).contains("Вердикт: неверно").contains("Примечание: потерян корень").doesNotContain("не проверена");
     }
 
@@ -139,15 +185,16 @@ class WorkScreenTest extends IntegrationTest {
         receive(first, List.of(photo()));
         StudentWorkId id = onlyWork();
 
-        teacher.postMultipart("/works/" + id.value() + "/files", Map.of(), twoPhotos());
-        String body = teacher.get(screen()).body();
+        Browser.Page added = teacher.postMultipart("/works/" + id.value() + "/files", Map.of(), twoPhotos());
+        assertThat(added.redirectsTo(screen(first))).as("после дополнения — на ту же Задачу").isTrue();
+        String body = teacher.get(screen(first)).body();
         assertThat(body).contains("файл 3");
         assertThat(fileLinks(body)).isEqualTo(3);
 
         List<StudentWorkFile> files = works.findById(account.id(), id).orElseThrow().files();
         teacher.postForm("/works/" + id.value() + "/files/" + files.get(0).id().value() + "/deletion", Map.of());
         teacher.postForm("/works/" + id.value() + "/files/" + files.get(1).id().value() + "/deletion", Map.of());
-        body = teacher.get(screen()).body();
+        body = teacher.get(screen(first)).body();
         assertThat(fileLinks(body)).isEqualTo(1);
 
         Browser.Page refused = teacher.postForm(
@@ -163,9 +210,11 @@ class WorkScreenTest extends IntegrationTest {
         receive(first, twoPhotos());
         StudentWorkId id = onlyWork();
 
-        teacher.postForm("/works/" + id.value() + "/deletion", Map.of());
-        String body = teacher.get(screen()).body();
-        assertThat(count(body, "Принять Работу")).as("снова две формы приёма").isEqualTo(2);
+        Browser.Page deleted = teacher.postForm("/works/" + id.value() + "/deletion", Map.of());
+        assertThat(deleted.redirectsTo(screen(first))).as("после удаления — на ту же Задачу").isTrue();
+        String body = teacher.get(screen(first)).body();
+        assertThat(count(body, "Принять Работу")).as("снова форма приёма").isEqualTo(1);
+        assertThat(count(body, "нет Работы")).as("в списке обе без Работы").isEqualTo(2);
         assertThat(fileLinks(body)).isZero();
     }
 
@@ -180,10 +229,10 @@ class WorkScreenTest extends IntegrationTest {
                 "/works?assignment=" + assignment.value() + "&problem=" + first.value(),
                 Map.of("verdict", "CORRECT"), List.of(emptyField()));
 
-        assertThat(posted.redirectsTo(screen())).as("приём без файла принят").isTrue();
+        assertThat(posted.redirectsTo(screen(first))).as("приём без файла принят").isTrue();
         StudentWork work = works.findById(account.id(), onlyWork()).orElseThrow();
         assertThat(work.files()).isEmpty();
-        String body = teacher.get(screen()).body();
+        String body = teacher.get(screen(first)).body();
         assertThat(body)
                 .contains("Вердикт: верно")
                 .contains("без файла")
@@ -205,17 +254,18 @@ class WorkScreenTest extends IntegrationTest {
         StudentWorkId id = onlyWork();
 
         String list = teacher.get("/works?student=" + student.value()).body();
-        assertThat(list).contains("без файла").contains("Приложить файлы");
-        String link = "/works?assignment=" + assignment.value() + "&amp;attach=" + id.value();
+        assertThat(list).contains("без файла");
+        String link = "/works?assignment=" + assignment.value() + "&amp;problem=" + first.value()
+                + "&amp;attach=" + id.value();
         assertThat(list).contains(link).contains("#work-" + id.value());
 
-        String opened = teacher.get(screen() + "&attach=" + id.value()).body();
+        String opened = teacher.get(screen(first) + "&attach=" + id.value()).body();
         assertThat(opened).contains("id=\"work-" + id.value() + "\"");
         assertThat(count(opened, "open=\"open\"")).as("раскрыт ровно блок дополнения").isEqualTo(1);
         assertThat(opened.indexOf("open=\"open\"")).isLessThan(opened.indexOf("<summary>Приложить файлы</summary>"));
 
         teacher.postMultipart("/works/" + id.value() + "/files", Map.of(), List.of(photo()));
-        String body = teacher.get(screen()).body();
+        String body = teacher.get(screen(first)).body();
         assertThat(body).doesNotContain("без файла").doesNotContain("Приложить файлы").contains("файл 1");
         assertThat(teacher.get("/works?student=" + student.value()).body())
                 .doesNotContain("без файла")
@@ -241,8 +291,8 @@ class WorkScreenTest extends IntegrationTest {
                 .contains("Работы: " + studentName)
                 .contains("Задача № " + first.value())
                 .contains("Задача № " + second.value())
-                .contains("/works?assignment=" + assignment.value())
-                .contains("/works?assignment=" + older.value());
+                .contains("/works?assignment=" + assignment.value() + "&amp;problem=" + first.value())
+                .contains("/works?assignment=" + older.value() + "&amp;problem=" + second.value());
         assertThat(body.indexOf("Задача № " + first.value()))
                 .as("новая Работа — первой")
                 .isLessThan(body.indexOf("Задача № " + second.value()));
@@ -268,6 +318,10 @@ class WorkScreenTest extends IntegrationTest {
 
     private String screen() {
         return "/works?assignment=" + assignment.value();
+    }
+
+    private String screen(ProblemId problem) {
+        return screen() + "&problem=" + problem.value();
     }
 
     private StudentWorkId onlyWork() {

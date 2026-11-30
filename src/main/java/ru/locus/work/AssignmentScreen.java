@@ -6,11 +6,13 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import ru.locus.Addresses;
+import ru.locus.ReturnTo;
 import ru.locus.assignment.AssignmentId;
 import ru.locus.assignment.AssignmentService;
 import ru.locus.assignment.ListedAssignment;
 import ru.locus.mastery.MasteryService;
 import ru.locus.mastery.MasteryStatus;
+import ru.locus.problem.FoundProblem;
 import ru.locus.problem.ProblemId;
 
 /**
@@ -49,23 +51,42 @@ public class AssignmentScreen {
      * если он нужен, вызывающий кладёт сам — до или после, порядок
      * не важен.
      *
+     * Экран на каркасе рабочего места (design.md tablet-works-warmup, Р1):
+     * слева — Задачи состава с состоянием, справа — карточка выбранной
+     * ({@code selected}) и ссылка на следующую по составу ({@code next}).
+     * Без выбора и с Задачей не из состава карточка пуста: адрес собирается
+     * из ссылок экрана, а Задание уже проверил сервис — отдельный отказ
+     * ничего не защищает.
+     *
      * Ячейки Владения ({@code cells}) — у каждой Задачи Задания: и в форме
-     * приёма, и у принятой Работы; шкала ({@code statuses}) — для списка
-     * выбора в форме. Введённое в отклонённую форму ({@code entered},
+     * приёма, и у принятой Работы; шкала ({@code statuses}) — для выбора
+     * в форме. Введённое в отклонённую форму ({@code entered},
      * {@link EnteredReview}) кладёт вызывающий.
      *
+     * @param selected выбранная Задача или {@code null}
      * @throws ru.locus.assignment.AssignmentNotFoundException чужое или
      *         несуществующее Задание — 404, как везде в личном контуре
      */
-    public String render(AssignmentId id, Model model) {
+    public String render(AssignmentId id, ProblemId selected, Model model) {
         ListedAssignment listed = assignments.assignment(id);
         Map<ProblemId, StudentWork> byProblem = works.ofAssignment(id);
         Map<ProblemId, List<LinkedFile>> files = new LinkedHashMap<>();
         for (StudentWork work : byProblem.values()) {
             files.put(work.problem(), works.filesOf(work));
         }
+        List<FoundProblem> problems = assignments.problemsOf(listed.assignment());
+        FoundProblem chosen = null;
+        FoundProblem next = null;
+        for (int i = 0; i < problems.size(); i++) {
+            if (problems.get(i).problem().id().equals(selected)) {
+                chosen = problems.get(i);
+                next = i + 1 < problems.size() ? problems.get(i + 1) : null;
+            }
+        }
         model.addAttribute("listed", listed);
-        model.addAttribute("problems", assignments.problemsOf(listed.assignment()));
+        model.addAttribute("problems", problems);
+        model.addAttribute("selected", chosen);
+        model.addAttribute("next", next);
         model.addAttribute("works", byProblem);
         model.addAttribute("files", files);
         model.addAttribute("verdicts", Verdict.values());
@@ -75,8 +96,15 @@ public class AssignmentScreen {
         return "work/assignment";
     }
 
-    /** Редирект на экран приёма — после удавшегося действия любой из форм. */
-    public static String redirectTo(AssignmentId id) {
-        return "redirect:" + Addresses.WORKS + "?assignment=" + id.value();
+    /**
+     * Адрес карточки Задачи на экране приёма — после удавшегося действия
+     * любой из форм экран остаётся на той же Задаче, с тем же возвратом
+     * (ADR-0060).
+     *
+     * @param from присланный возврат, может быть {@code null}
+     */
+    public static String redirectTo(AssignmentId id, ProblemId problem, String from) {
+        return "redirect:" + ReturnTo.carried(Addresses.WORKS + "?assignment=" + id.value()
+                + "&problem=" + problem.value(), from);
     }
 }

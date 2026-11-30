@@ -139,11 +139,11 @@ class WorksAreFilteredByOwnerTest extends IntegrationTest {
                 "/works?assignment=" + bobsAssignment.value() + "&problem=" + problem.value(),
                 Map.of("verdict", "CORRECT", "note", "чисто"),
                 List.of(new Browser.FilePart("files", "photo.jpg", FileType.JPEG, WorkFilesTest.resource("rotated.jpg"))));
-        assertThat(posted.redirectsTo("/works?assignment=" + bobsAssignment.value())).isTrue();
+        assertThat(posted.redirectsTo("/works?assignment=" + bobsAssignment.value() + "&problem=" + problem.value())).isTrue();
 
-        String bobsScreen = bobsBrowser.get("/works?assignment=" + bobsAssignment.value()).body();
+        String bobsScreen = bobsBrowser.get("/works?assignment=" + bobsAssignment.value() + "&problem=" + problem.value()).body();
         assertThat(bobsScreen).contains("№ " + problem.value()).contains("Вердикт: верно").doesNotContain("не проверена");
-        String alicesScreen = loggedIn(alice).get("/works?assignment=" + alicesAssignment.value()).body();
+        String alicesScreen = loggedIn(alice).get("/works?assignment=" + alicesAssignment.value() + "&problem=" + problem.value()).body();
         assertThat(alicesScreen).contains("№ " + problem.value()).contains("не проверена").doesNotContain("Вердикт: верно");
 
         assertThat(works.findByStudent(alice.id(), alicesStudent)).hasSize(1);

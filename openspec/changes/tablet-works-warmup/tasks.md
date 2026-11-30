@@ -22,18 +22,18 @@
 
 ## 2. Экран приёма и Работы Ученика
 
-- [ ] 2.1 `AssignmentScreen.render(id, selected, model)` — выбранная Задача
+- [x] 2.1 `AssignmentScreen.render(id, selected, model)` — выбранная Задача
   (её нет в составе — пустая карточка), следующая; `redirectTo(id, problem)`;
   `StudentWorkController` — `problem` на GET, переадресация после действий
   на Задачу с `from`, отказы и предел загрузки — с выбранной Задачей.
-- [ ] 2.2 `work/assignment.html` на каркасе: левая панель (шапка Задания,
+- [x] 2.2 `work/assignment.html` на каркасе: левая панель (шапка Задания,
   Задачи с состоянием, `up-target="#card"`), карточка (Задача,
   «Показать ученику», форма приёма открыта либо Работа с открытым
   «Вердикт и владение», «Файлы» и «Удаление» по кнопке, вердикт
   сегментами, «Следующая Задача»), формы `up-submit` с целью `.panes`.
-- [ ] 2.3 `work/list.html` на каркасе: Работы слева, пустая карточка,
+- [x] 2.3 `work/list.html` на каркасе: Работы слева, пустая карточка,
   ссылки на Задачу с `attach` у Работы без файла, `up-target="main"`.
-- [ ] 2.4 Тесты разметки: `WorkScreenTest` и соседние (`WorksAreFilteredByOwnerTest`,
+- [x] 2.4 Тесты разметки: `WorkScreenTest` и соседние (`WorksAreFilteredByOwnerTest`,
   `StudentWorkAccessTest`, `UploadLimitTest`, `FileViewerScreenTest`,
   `Mastery*Test`, `RefusalKeepsInputTest`, `ReturnNavigationTest`) — адреса
   с `problem`, имена `status-<i>`, состояние в списке, «Следующая Задача».

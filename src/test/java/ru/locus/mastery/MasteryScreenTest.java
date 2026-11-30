@@ -116,18 +116,28 @@ class MasteryScreenTest extends IntegrationTest {
         assignment = issue(problem, other);
     }
 
-    /** Ячейки в форме приёма: у каждой Задачи, все «без изменения»; экран по-прежнему под телефон. */
+    /**
+     * Ячейки в форме приёма выбранной Задачи — её пары, все «без изменения»;
+     * у каждой ячейки на виду ряд из пяти вариантов (design.md
+     * tablet-works-warmup, Р4), выпадающего списка нет; экран под телефон.
+     */
     @Test
     void receiptFormsCarryTheCellsOfTheirProblems() {
         String body = teacher.get(screen()).body();
 
         assertThat(body)
                 .contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, interactive-widget=resizes-content\">")
-                .contains("Владение");
-        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("четыре ячейки и одна у второй Задачи").isEqualTo(5);
-        assertThat(count(body, ">без изменения<")).isEqualTo(5);
-        assertThat(count(body, "Принять Работу")).isEqualTo(2);
+                .contains("Владение")
+                .doesNotContain("<select");
+        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("четыре ячейки Задачи").isEqualTo(4);
+        assertThat(count(body, ">без изменения<")).isEqualTo(4);
+        assertThat(count(body, "name=\"status-0\"")).as("«без изменения» и четыре значения шкалы").isEqualTo(5);
+        assertThat(count(body, Pattern.compile("name=\"status-\\d\"\\s+value=\"\"\\s+checked"))).as("выбрано «без изменения»").isEqualTo(4);
+        assertThat(count(body, "Принять Работу")).isEqualTo(1);
         assertThat(body).doesNotContain("Вердикт и владение");
+
+        String second = teacher.get(receiptOf(other)).body();
+        assertThat(count(second, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("одна ячейка второй Задачи").isEqualTo(1);
     }
 
     /** Сценарий «Приём с отметкой»: Работа и отметка одним действием, нетронутые ячейки прежние. */
@@ -144,7 +154,7 @@ class MasteryScreenTest extends IntegrationTest {
         assertThat(works.findByAssignment(owner, assignment)).hasSize(1);
         String body = teacher.get(screen()).body();
         assertThat(count(body, "сейчас: владеет ·")).isEqualTo(1);
-        assertThat(count(body, UNKNOWN_SHOWN)).as("три нетронутые и одна у второй Задачи").isEqualTo(4);
+        assertThat(count(body, UNKNOWN_SHOWN)).as("три нетронутые").isEqualTo(3);
         assertThat(marks.countByStudent(owner, student)).isEqualTo(1);
     }
 
@@ -202,8 +212,8 @@ class MasteryScreenTest extends IntegrationTest {
 
         assertThat(count(body, ">Вердикт и владение<")).isEqualTo(1);
         assertThat(body).doesNotContain(">Владение</summary>").doesNotContain("Сохранить отметки");
-        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("четыре в блоке и одна в приёме второй").isEqualTo(5);
-        assertThat(count(body, "Принять Работу")).as("у второй Задачи — форма приёма").isEqualTo(1);
+        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("четыре в блоке").isEqualTo(4);
+        assertThat(body).as("Работа принята — формы приёма нет").doesNotContain("Принять Работу");
     }
 
     /** Сценарии «Выборочная простановка» и «Снятие отметки» формой вердикта: две меняются, две прежние; «неизвестно» снимает. */
@@ -221,14 +231,14 @@ class MasteryScreenTest extends IntegrationTest {
         String body = teacher.get(screen()).body();
         assertThat(count(body, "сейчас: владеет ·")).isEqualTo(1);
         assertThat(count(body, "сейчас: не владеет ·")).isEqualTo(1);
-        assertThat(count(body, UNKNOWN_SHOWN)).as("две нетронутые и одна у второй Задачи").isEqualTo(3);
+        assertThat(count(body, UNKNOWN_SHOWN)).as("две нетронутые").isEqualTo(2);
         assertThat(marks.countByStudent(owner, student)).isEqualTo(2);
 
         teacher.postForm(verdictOf(work), review("", cell(topicA, methodX, "UNKNOWN")));
 
         body = teacher.get(screen()).body();
         assertThat(count(body, "сейчас: владеет ·")).isZero();
-        assertThat(count(body, UNKNOWN_SHOWN)).isEqualTo(4);
+        assertThat(count(body, UNKNOWN_SHOWN)).isEqualTo(3);
         assertThat(marks.countByStudent(owner, student)).as("строка снята, а не записана как UNKNOWN").isEqualTo(1);
     }
 
@@ -249,7 +259,7 @@ class MasteryScreenTest extends IntegrationTest {
         String body = teacher.get(screen()).body();
 
         assertThat(count(body, UNKNOWN_SHOWN + " Работы: 2 из 3 · разминки: 0 из 0")).as("«A × X»").isEqualTo(1);
-        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("остальные три и одна у второй Задачи").isEqualTo(4);
+        assertThat(count(body, UNKNOWN_SHOWN + " Работы: 0 из 0 · разминки: 0 из 0")).as("остальные три").isEqualTo(3);
     }
 
     /**
@@ -317,8 +327,9 @@ class MasteryScreenTest extends IntegrationTest {
                 List.of(new FileKey(UUID.randomUUID() + ".jpg")));
     }
 
+    /** Экран приёма с открытой Задачей о двух Темах и двух Методах. */
     private String screen() {
-        return "/works?assignment=" + assignment.value();
+        return receiptOf(problem);
     }
 
     private String receiptOf(ProblemId problem) {

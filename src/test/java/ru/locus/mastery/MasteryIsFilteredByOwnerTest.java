@@ -140,13 +140,13 @@ class MasteryIsFilteredByOwnerTest extends IntegrationTest {
         Browser alicesBrowser = loggedIn(alice);
 
         assertThat(alicesBrowser.postForm(verdict(alicesWork), form("MASTERED"))
-                .redirectsTo("/works?assignment=" + alicesAssignment.value())).isTrue();
+                .redirectsTo("/works?assignment=" + alicesAssignment.value() + "&problem=" + problem.value())).isTrue();
         assertThat(bobsBrowser.postForm(verdict(bobsWork), form("NOT_MASTERED"))
-                .redirectsTo("/works?assignment=" + bobsAssignment.value())).isTrue();
+                .redirectsTo("/works?assignment=" + bobsAssignment.value() + "&problem=" + problem.value())).isTrue();
 
-        String alicesScreen = alicesBrowser.get("/works?assignment=" + alicesAssignment.value()).body();
+        String alicesScreen = alicesBrowser.get("/works?assignment=" + alicesAssignment.value() + "&problem=" + problem.value()).body();
         assertThat(alicesScreen).contains("сейчас: владеет ·").doesNotContain("сейчас: не владеет ·");
-        String bobsScreen = bobsBrowser.get("/works?assignment=" + bobsAssignment.value()).body();
+        String bobsScreen = bobsBrowser.get("/works?assignment=" + bobsAssignment.value() + "&problem=" + problem.value()).body();
         assertThat(bobsScreen).contains("сейчас: не владеет ·").doesNotContain("сейчас: владеет ·");
 
         assertThat(marks.findByStudent(alice.id(), alicesStudent))
