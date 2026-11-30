@@ -46,6 +46,12 @@ import ru.locus.student.StudentService;
  * ведёт на страницу Разминки, сохранение итогов — на неё же, удаление —
  * на список, все с тем же возвратом.
  *
+ * Страница Разминки — рабочее место (design.md tablet-works-warmup, Р3):
+ * слева список с отбором {@code student} ({@link WarmupQuery}), справа
+ * Разминка. Отбор несут ссылки и переадресации после действий; у формы
+ * итогов он приходит параметром {@code student} рядом с путевым
+ * {@code studentId} участника.
+ *
  * Итоги и отметки участника приходят параллельными списками
  * {@code problem} и {@code topic}/{@code method}, значения — радиогруппами
  * {@code outcome-<i>} и {@code status-<i>} по номеру строки; читаются они
@@ -79,9 +85,7 @@ public class WarmupController {
      */
     @GetMapping(Addresses.WARMUPS)
     public String list(@RequestParam(required = false) Long student, Model model) {
-        StudentId studentId = student == null ? null : new StudentId(student);
-        model.addAttribute("warmups", warmups.list(studentId));
-        model.addAttribute("student", studentId == null ? null : students.student(studentId));
+        putList(new WarmupQuery(student), model);
         return "warmup/list";
     }
 
@@ -122,9 +126,10 @@ public class WarmupController {
         }
     }
 
+    /** Разминка в карточке, слева — список с отбором {@code student} из адреса. */
     @GetMapping(Addresses.WARMUPS + "/{id}")
-    public String warmup(@PathVariable long id, Model model) {
-        return renderWarmup(new WarmupId(id), model);
+    public String warmup(@PathVariable long id, @RequestParam(required = false) Long student, Model model) {
+        return renderWarmup(new WarmupId(id), new WarmupQuery(student), model);
     }
 
     /**
@@ -135,10 +140,12 @@ public class WarmupController {
     @PostMapping(Addresses.WARMUPS + "/{id}/students/{studentId}")
     public String record(@PathVariable long id,
                          @PathVariable long studentId,
+                         @RequestParam(name = "student", required = false) Long filter,
                          @RequestParam(required = false) String from,
                          HttpServletRequest request,
                          Model model) {
         WarmupId warmupId = new WarmupId(id);
+        WarmupQuery query = new WarmupQuery(filter);
         StudentId student = new StudentId(studentId);
         List<Outcome> outcomes = List.of();
         List<Mark> marks = List.of();
@@ -152,17 +159,19 @@ public class WarmupController {
         } catch (IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("entered", EnteredOutcomes.of(student, outcomes, marks));
-            return renderWarmup(warmupId, model);
+            return renderWarmup(warmupId, query, model);
         }
         return "redirect:" + ReturnTo.carried(
-                Addresses.WARMUPS + "/" + id + "#student-" + studentId, from);
+                query.link(Addresses.WARMUPS + "/" + id + "#student-" + studentId), from);
     }
 
-    /** Удаляет Разминку и ведёт к списку: страницы больше нет. */
+    /** Удаляет Разминку и ведёт к списку с тем же отбором: страницы больше нет. */
     @PostMapping(Addresses.WARMUPS + "/{id}/deletion")
-    public String delete(@PathVariable long id, @RequestParam(required = false) String from) {
+    public String delete(@PathVariable long id,
+                         @RequestParam(required = false) Long student,
+                         @RequestParam(required = false) String from) {
         warmups.delete(new WarmupId(id));
-        return "redirect:" + ReturnTo.carried(Addresses.WARMUPS, from);
+        return "redirect:" + ReturnTo.carried(new WarmupQuery(student).link(Addresses.WARMUPS), from);
     }
 
     private String renderForm(List<Long> problemIds, Model model) {
@@ -173,8 +182,20 @@ public class WarmupController {
         return "warmup/form";
     }
 
-    private String renderWarmup(WarmupId id, Model model) {
+    /**
+     * Левая панель — список Разминок с отбором; чужой Ученик отбора — 404
+     * из сервиса, как и у самого списка.
+     */
+    private void putList(WarmupQuery query, Model model) {
+        StudentId studentId = query.studentId();
+        model.addAttribute("query", query);
+        model.addAttribute("warmups", warmups.list(studentId));
+        model.addAttribute("student", studentId == null ? null : students.student(studentId));
+    }
+
+    private String renderWarmup(WarmupId id, WarmupQuery query, Model model) {
         ListedWarmup listed = warmups.warmup(id);
+        putList(query, model);
         model.addAttribute("listed", listed);
         model.addAttribute("problems", warmups.problemsOf(listed.warmup()));
         model.addAttribute("outcomes", warmups.outcomesOf(listed.warmup()));

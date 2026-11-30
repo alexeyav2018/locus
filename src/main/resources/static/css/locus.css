@@ -600,12 +600,16 @@ form#issue {
     border-top: 1px solid var(--border);
 }
 
-/* Работы: экран приёма — одна Задача, один блок; Разминка — один участник, один блок */
-.problem, .participant {
+/* Работы: экран приёма — одна Задача, один блок; Разминка — один участник,
+   один раскрываемый блок (details.more): в заголовке имя и итоги словами */
+.problem {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 1rem 1.1rem; margin: 0 0 1rem; box-shadow: var(--shadow);
 }
-.problem > h2, .participant > h2 { margin-top: 0; }
+.problem > h2 { margin-top: 0; }
+details.participant > summary { flex-wrap: wrap; row-gap: 0.15rem; padding-block: 0.4rem; }
+.participant-name { font-weight: 600; }
+details.participant > summary .marks { margin: 0; }
 .problem form, .participant form { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; margin: 0 0 1rem; }
 .problem form.inline { flex-direction: row; align-items: center; margin: 0; }
 .problem form input[type=date], .problem form textarea, .problem form select,

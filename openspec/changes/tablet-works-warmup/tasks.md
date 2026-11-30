@@ -41,14 +41,14 @@
 
 ## 3. Разминки
 
-- [ ] 3.1 `WarmupController`: страница Разминки кладёт список с отбором
+- [x] 3.1 `WarmupController`: страница Разминки кладёт список с отбором
   `student`; ссылки и переадресации несут отбор; `warmups`
   в `ShellAdvice.WORKSPACE_SECTIONS`.
-- [ ] 3.2 `warmup/list.html` — фрагмент `pane(selected)` и страница
+- [x] 3.2 `warmup/list.html` — фрагмент `pane(selected)` и страница
   со списком и пустой карточкой; `warmup/warmup.html` — карточка: Задачи
   с «Показать ученику», участники блоками (единственный раскрыт), итоги
   сегментами `outcome-<i>`, формы `up-submit`.
-- [ ] 3.3 Тесты разметки: `WarmupScreenTest` и соседние — имена
+- [x] 3.3 Тесты разметки: `WarmupScreenTest` и соседние — имена
   `outcome-<i>`, список слева с отбором, чужая Разминка — 404 и не в списке.
   Проверка: `mvn test -Dtest='Warmup*Test,Mastery*Test,ShellAdviceTest'`.
 

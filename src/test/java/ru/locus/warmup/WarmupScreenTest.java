@@ -193,7 +193,7 @@ class WarmupScreenTest extends IntegrationTest {
         assertThat(refused.body())
                 .contains("role=\"alert\"")
                 .contains("open=\"open\"")
-                .contains("value=\"SUCCEEDED\" selected=\"selected\"");
+                .contains("value=\"SUCCEEDED\" checked=\"checked\"");
         assertThat(warmups.findOutcomes(account.id(), warmup)).isEmpty();
         assertThat(mastery.findByStudent(account.id(), student)).isEmpty();
     }
@@ -222,6 +222,57 @@ class WarmupScreenTest extends IntegrationTest {
                 .contains("Разминки: " + studentName)
                 .contains(SHOWN.format(today()) + " — " + studentName)
                 .contains("Задач: 2 · участников: 1");
+    }
+
+    /**
+     * Страница Разминки — рабочее место: слева список с отбором из адреса,
+     * выбранная отмечена; справа Разминка с «Показать ученику», единственный
+     * участник раскрыт, итоги — радиогруппами outcome-номер.
+     */
+    @Test
+    void warmupPageShowsTheFilteredListBesideTheCard() {
+        WarmupId warmup = held();
+
+        Browser.Page page = teacher.get("/warmups/" + warmup.value() + "?student=" + student.value());
+
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.body())
+                .contains("class=\"rail\"")
+                .contains("Разминки: " + studentName)
+                .containsPattern("href=\"/warmups/" + warmup.value() + "\\?student=" + student.value()
+                        + "\"[^>]*aria-current=\"page\"")
+                .containsPattern("class=\"to-list\"><a href=\"/warmups\\?student=" + student.value() + "\"")
+                .contains("/problems/" + first.value() + "/show")
+                .contains("name=\"outcome-0\"")
+                .contains("name=\"outcome-1\"")
+                .contains("action=\"/warmups/" + warmup.value() + "/students/" + student.value()
+                        + "?student=" + student.value() + "\"")
+                .containsPattern("<details class=\"more participant\" name=\"participants\"[^>]*open=\"open\"");
+    }
+
+    /** Сохранение итогов и удаление несут отбор списка: слева остаётся тот же список. */
+    @Test
+    void actionsKeepTheFilterOfTheList() {
+        WarmupId warmup = held();
+
+        Browser.Page saved = teacher.postForm("/warmups/" + warmup.value() + "/students/" + student.value()
+                        + "?student=" + student.value(),
+                outcomes(WarmupOutcome.SUCCEEDED, null, topic, method, null));
+        assertThat(saved.location()).endsWith("/warmups/" + warmup.value() + "?student=" + student.value()
+                + "#student-" + student.value());
+
+        Browser.Page deleted = teacher.postForm("/warmups/" + warmup.value() + "/deletion?student=" + student.value(), Map.of());
+        assertThat(deleted.redirectsTo("/warmups?student=" + student.value())).isTrue();
+    }
+
+    /** Чужая Разминка не попадает в список слева ни на списке, ни на своей странице. */
+    @Test
+    void anotherTeachersWarmupIsNotInTheList() {
+        WarmupId mine = held();
+        TestAccounts.Account stranger = accounts.settled(Role.TEACHER);
+        Browser other = loggedIn(stranger);
+
+        assertThat(other.get("/warmups").body()).doesNotContain("/warmups/" + mine.value());
     }
 
     /** Спека, «Чужая Разминка»: страница, итоги и удаление — 404; без входа — на вход. */
