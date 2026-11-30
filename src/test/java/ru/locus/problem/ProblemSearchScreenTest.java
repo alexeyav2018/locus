@@ -201,8 +201,8 @@ class ProblemSearchScreenTest extends IntegrationTest {
                 .contains("Темы: " + taxonomy.node(section).name() + " / " + taxonomy.node(topic).name())
                 .contains("Методы: " + methods.method(method).name())
                 .contains("Характеристики: " + characteristics.characteristic(characteristic).name())
-                .as("из строки открывается сама Задача")
-                .contains("/problems/" + problem.value() + "?from=");
+                .as("строка открывает Задачу справа тем же поиском (tablet-search-issue, Р1)")
+                .contains("href=\"/problems?node=" + topic.value() + "&amp;problem=" + problem.value() + "\"");
     }
 
     /**
@@ -354,9 +354,99 @@ class ProblemSearchScreenTest extends IntegrationTest {
                 .contains("href=\"/problems\"");
     }
 
+    /**
+     * Сценарий «Задача справа, найденное слева» (tablet-search-issue, Р1):
+     * выбранная Задача — тот же адрес поиска с {@code problem}; справа её
+     * условие картинками страниц, «Показать ученику», а решение только
+     * ссылкой; слева то же найденное.
+     */
+    @Test
+    void chosenProblemOpensOnTheRightAndTheFoundStayOnTheLeft() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId chosen = problems.create(ExamPart.SECOND,
+                List.of(topic), List.of(library.method()), List.of(),
+                new UploadedFile(TestLibrary.renderablePdf(2), FileType.PDF),
+                new UploadedFile(TestLibrary.renderablePdf(1), FileType.PDF));
+        ProblemId other = library.problem(topic);
+
+        String page = teacher().get("/problems?node=" + topic.value() + "&problem=" + chosen.value()).body();
+        String card = page.substring(page.indexOf("id=\"card\""));
+        String list = page.substring(0, page.indexOf("id=\"card\""));
+
+        assertThat(card).contains("class=\"card-body\"")
+                .contains("№ " + chosen.value())
+                .contains("src=\"/problems/" + chosen.value() + "/condition/pages/1\"")
+                .contains("src=\"/problems/" + chosen.value() + "/condition/pages/2\"")
+                .contains("href=\"/problems/" + chosen.value() + "/show?from=")
+                .contains("Показать ученику")
+                .as("решение рядом с условием не рисуется — только ссылкой")
+                .doesNotContain("/solution/pages/")
+                .contains("href=\"/problems/" + chosen.value() + "/solution?from=")
+                .as("«К списку» — тот же поиск без выбранной Задачи")
+                .contains("href=\"/problems?node=" + topic.value() + "\"");
+        assertThat(list).contains("№ " + other.value()).contains("№ " + chosen.value())
+                .contains("Найдено Задач: 2");
+    }
+
+    /** Сценарий «Задача справа при поиске по номерам». */
+    @Test
+    void chosenProblemKeepsTheNumbersSearch() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId one = library.problem(topic);
+        ProblemId two = library.problem(topic);
+
+        String page = teacher().get("/problems?numbers=" + one.value() + "%2C" + two.value()
+                + "&problem=" + two.value()).body();
+
+        assertThat(page).contains("Найдено Задач: 2")
+                .contains("href=\"/problems?numbers=" + one.value() + "," + two.value()
+                        + "&amp;problem=" + one.value() + "\"")
+                .contains("<h2>№ " + two.value() + "</h2>");
+    }
+
+    /** Сценарии «Без выбора карточка пуста» и «Выбранной Задачи нет в библиотеке». */
+    @Test
+    void withoutAChoiceOrWithAnUnknownOneTheCardIsEmpty() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId problem = library.problem(topic);
+
+        for (String address : new String[] {"/problems?node=" + topic.value(),
+                "/problems?node=" + topic.value() + "&problem=999999"}) {
+            String page = teacher().get(address).body();
+
+            assertThat(page).as(address)
+                    .contains("Выберите Задачу слева")
+                    .doesNotContain("class=\"card-body\"")
+                    .contains("№ " + problem.value());
+        }
+    }
+
+    /**
+     * Сценарий «Отметки и выбор Задачи различны» (Р2): отметка — галочка
+     * формы выдачи в своей метке, рядом — ссылка на просмотр; внизу полоса
+     * выдачи с подсказкой, которую скрипт заменяет числом отмеченного.
+     */
+    @Test
+    void pickIsSeparateFromTheLinkToTheProblem() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId problem = library.problem(topic);
+
+        String page = teacher().get("/problems?node=" + topic.value()).body();
+        String row = page.substring(page.indexOf("id=\"found-" + problem.value() + "\""));
+        row = row.substring(0, row.indexOf("</li>"));
+
+        assertThat(row).contains("<label class=\"pick\"")
+                .contains("name=\"problem\" form=\"issue\"")
+                .contains("up-target=\"#card\"");
+        assertThat(row.indexOf("</label>")).as("галочка не внутри ссылки")
+                .isLessThan(row.indexOf("<a "));
+        assertThat(page).contains("data-picked=\"issue\"")
+                .contains("Выдать ДЗ").contains("Провести Разминку");
+    }
+
     /** Обе формы левой колонки — номеров и разметки: возврат несут обе. */
     private static String filterForm(String page) {
-        int start = page.indexOf("class=\"filters");
+        int start = page.indexOf("class=\"card search-numbers");
         int numbersEnd = page.indexOf("</form>", start);
         return page.substring(start, page.indexOf("</form>", numbersEnd + 1));
     }

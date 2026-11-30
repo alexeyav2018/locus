@@ -80,6 +80,24 @@ class SearchIsNotFilteredByOwnerTest extends IntegrationTest {
         assertThat(second).containsExactlyElementsOf(first);
     }
 
+    /**
+     * Карточка Задачи справа (tablet-search-issue, Р1) — тоже общее:
+     * Задача, заведённая Администратором, открывается у любого Учителя.
+     */
+    @Test
+    void anyTeacherOpensTheChosenProblemOnTheRight() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId problem = library.problem(topic);
+        String address = "/problems?node=" + topic.value() + "&problem=" + problem.value();
+
+        for (int teacher = 0; teacher < 2; teacher++) {
+            String page = loggedIn(Role.TEACHER).get(address).body();
+
+            assertThat(page).contains("class=\"card-body\"")
+                    .contains("<h2>№ " + problem.value() + "</h2>");
+        }
+    }
+
     /** Библиотека общая для вошедших, а не открытая наружу. */
     @Test
     void visitorWhoIsNotLoggedInGetsTheLoginFormAndNotTheResults() {

@@ -738,6 +738,31 @@
         tellPaste(name + ' — в поле «Файл ' + number + '».');
     });
 
+    // 10. Счётчик отмеченного (tablet-search-issue, Р2): <p data-picked="issue">
+    //     называет, сколько галочек формы issue отмечено. Галочки лежат вне
+    //     формы (атрибут form), поэтому считаются по form.elements. Без
+    //     скрипта в абзаце остаётся подсказка «Отметьте Задачи».
+    function countPicked(note) {
+        var form = document.getElementById(note.getAttribute('data-picked'));
+        if (!form) {
+            return;
+        }
+        var picked = Array.from(form.elements).filter(function (field) {
+            return field.type === 'checkbox' && field.checked;
+        }).length;
+        note.textContent = picked === 0
+            ? 'Отметьте Задачи — выдача или Разминка пойдёт на следующем шаге.'
+            : 'Отмечено: ' + picked;
+    }
+    onEach('[data-picked]', countPicked);
+    document.addEventListener('change', function (event) {
+        var field = event.target;
+        if (field.type !== 'checkbox' || !field.form) {
+            return;
+        }
+        document.querySelectorAll('[data-picked="' + field.form.id + '"]').forEach(countPicked);
+    });
+
     // Всё объявленное — к документу при загрузке и к каждому куску,
     // который Unpoly вставил вместо панели (ADR-0066).
     enhance(document);

@@ -50,7 +50,12 @@ class ReturnNavigationTest extends IntegrationTest {
     @Test
     void searchResultsCarryTheirOwnAddressAndTheCardGoesBackToIt() {
         String results = teacher.get("/problems?node=" + topic.value()).body();
-        assertThat(results).contains("/problems/" + problem.value() + "?from=/problems?node%3D" + topic.value());
+        assertThat(results).contains("href=\"/problems?node=" + topic.value() + "&amp;problem=" + problem.value() + "\"");
+
+        String chosen = teacher.get("/problems?node=" + topic.value() + "&problem=" + problem.value()).body();
+        assertThat(chosen).as("карточка Задачи справа ведёт на страницу Задачи с возвратом на этот поиск")
+                .contains("/problems/" + problem.value() + "?from=/problems?node%3D" + topic.value()
+                        + "%26problem%3D" + problem.value());
 
         String card = teacher.get("/problems/" + problem.value() + "?from=%2Fproblems%3Fpart%3DFIRST").body();
         assertThat(card).contains("<a href=\"/problems?part=FIRST\">← К поиску Задач</a>");

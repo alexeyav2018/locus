@@ -9,20 +9,20 @@ ADR-0052, ADR-0027. `glossary.md`, `domain-model.md`, `scenarios.md`,
 
 ## 1. Поиск
 
-- [ ] 1.1 `SearchQuery` в `ru.locus.problem` — параметры поиска (узел,
+- [x] 1.1 `SearchQuery` в `ru.locus.problem` — параметры поиска (узел,
   Методы и способ, Характеристики и способ, Часть, номера) с `link()`
   и `with(problem)`; модульный тест.
-- [ ] 1.2 `ProblemSearchController`: параметр `problem`, модель —
+- [x] 1.2 `ProblemSearchController`: параметр `problem`, модель —
   `query`, выбранная Задача (`FoundProblem`) и `view` её условия
   (`FilePages.view`), нет такой — пустая карточка; число заданных
   условий для заголовка блока; `problems` в `ShellAdvice.WORKSPACE_SECTIONS`.
-- [ ] 1.3 `problem/search.html` на каркасе: левая панель — номера,
+- [x] 1.3 `problem/search.html` на каркасе: левая панель — номера,
   «Условия разметки» блоком (раскрыт без условий, способы — сегменты),
   найденное строками `.pickrow` с отметкой и ссылкой `up-target="#card"`,
   полоса выдачи `issue` со счётчиком; карточка — Задача, «Показать
   ученику», «Открыть Задачу», «Решение», картинки условия, «К списку»;
   `locus.css` — `.pickrow`, полоса выдачи; `locus.js` — счётчик `data-picked`.
-- [ ] 1.4 Тесты разметки: `ProblemSearchScreenTest` (карточка, пустая
+- [x] 1.4 Тесты разметки: `ProblemSearchScreenTest` (карточка, пустая
   карточка, неизвестная Задача, решения нет рядом), `SearchIsNotFilteredByOwnerTest`,
   `TextlessIsShownTest`, `ReturnNavigationTest`, `ShellAdviceTest`
   и соседние, что ищут строки поиска.
