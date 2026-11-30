@@ -32,7 +32,8 @@ public class ShellAdvice {
      * перенос: экран переехал на {@code shell :: rail} — раздел дописывается
      * сюда (ADR-0066).
      */
-    static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of("assignments", "warmups");
+    static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of(
+            "assignments", "warmups", "students");
 
     private final CurrentUser currentUser;
     private final Build build;
@@ -105,6 +106,23 @@ public class ShellAdvice {
          */
         public boolean workspace(String section) {
             return WORKSPACE_SECTIONS.contains(section);
+        }
+
+        /**
+         * Адреса, при которых пункт полосы остаётся отмеченным после подмены
+         * Unpoly ({@code up-alias}): сам раздел и всё под ним. Владение
+         * Ученика ({@code /mastery}) — часть «Учеников» (design.md
+         * tablet-student-mastery, Р4), как и в разборе раздела по адресу.
+         * У главной — {@code null}: под {@code /} лежит всё.
+         */
+        public String alias(String section, String href) {
+            if ("home".equals(section)) {
+                return null;
+            }
+            String own = href + "/* " + href + "?*";
+            return "students".equals(section)
+                    ? own + " " + Addresses.MASTERY + " " + Addresses.MASTERY + "?*"
+                    : own;
         }
 
         /** Куда ведёт «назад»: на пришедший адрес, а без него — на раздел по умолчанию. */

@@ -10,18 +10,18 @@
 
 ## 1. Ученики
 
-- [ ] 1.1 `StudentQuery(withdrawn)` с `link(path)` и `StudentPane(students,
+- [x] 1.1 `StudentQuery(withdrawn)` с `link(path)` и `StudentPane(students,
   query)` с `next(id)` в `ru.locus.student`; модульные тесты обоих.
-- [ ] 1.2 `StudentController`: список и карточка кладут `pane` (отбор
+- [x] 1.2 `StudentController`: список и карточка кладут `pane` (отбор
   `withdrawn`), переадресации действий несут отбор и возврат
   (`ReturnTo.carried`); удаление — к списку с отбором.
-- [ ] 1.3 `student/list.html` — фрагмент `pane(selected, view)` (заголовок,
+- [x] 1.3 `student/list.html` — фрагмент `pane(selected, view)` (заголовок,
   переключатель отбора, строки `up-target="#card"`, «Завести Ученика»
   `up-submit` с целью `.panes`) и страница с пустой карточкой;
   `student/student.html` — карточка (переключатель вида, плитки, Группы,
-  действия `up-submit`, «Следующий Ученик →»); `students`, `groups`
+  действия `up-submit`, «Следующий Ученик →»); `students`
   в `ShellAdvice.WORKSPACE_SECTIONS`, `Shell.alias` для полосы.
-- [ ] 1.4 Тесты разметки: `StudentScreenTest`, `FoldsOnStudentScreenTest`,
+- [x] 1.4 Тесты разметки: `StudentScreenTest`, `FoldsOnStudentScreenTest`,
   `StudentsAreFilteredByOwnerTest` (чужого нет в левой панели карточки)
   и соседние, что ищут строки этих страниц.
   Проверка: `mvn test -Dtest='Student*Test,*Students*Test,Folds*Test,LessonsAndStudentsScreenTest,AssignmentsOfStudentTest,ShellAdviceTest'`.
@@ -41,7 +41,9 @@
 
 ## 3. Группы
 
-- [ ] 3.1 `GroupController` — список слева на странице Группы.
+- [ ] 3.1 `GroupController` — список слева на странице Группы; `groups`
+  в `ShellAdvice.WORKSPACE_SECTIONS` (вместе с переездом шаблонов,
+  чтобы полоса не подменяла основную область страницей прежнего каркаса).
 - [ ] 3.2 `group/list.html` — фрагмент `pane(selected)` и страница с пустой
   карточкой; `group/group.html` — карточка (состав ссылками на Учеников
   с целью `main`, «Изменить состав», имя, удаление — `up-submit`).

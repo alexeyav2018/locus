@@ -4,59 +4,82 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Ученики — Locus</title>
     <!--/*
-        Список Учеников вошедшего Учителя и форма заведения на той же
-        странице: Учитель без единого Ученика иначе увидел бы пустой экран
-        и не знал бы, что делать (design.md, «Риски»).
+        Ученики вошедшего Учителя на каркасе рабочего места (ADR-0066,
+        design.md tablet-student-mastery, Р1): слева — список, справа —
+        пустая карточка. Список — фрагмент pane(selected, view), здесь он
+        нарисован сам собой (selected не задан — null, вид — карточка),
+        а карточка Ученика (student/student.html) и Владение
+        (mastery/student.html) подставляют его с выбранным Учеником.
 
-        Форм правки и признака роли здесь нет: экран целиком доступен
-        только Учителю, а Пользователь без роли до шаблона не доходит.
-        Вычислений в шаблоне нет: список собран сервисом уже отфильтрованным
+        view — куда ведут строки: 'card' — на карточку, 'mastery' — на
+        Владение того же Ученика (Р2): в режиме Владения учитель перебирает
+        класс, не возвращаясь к карточкам.
+
+        Отбор «действующие / выбывшие» — параметр адреса (ADR-0040,
+        StudentQuery): список либо действующих, либо выбывших, а не двух
+        вместе. Его несут ссылки списка (query.link) вместе с возвратом
+        (shell.carried); строки меняют только карточку (up-target="#card")
+        и адрес (up-history), переключатель отбора — обе панели.
+
+        «Завести Ученика» — внизу списка, по кнопке: Учитель без единого
+        Ученика иначе увидел бы пустой экран и не знал бы, что делать.
+        Форм правки здесь нет; список собран сервисом уже отфильтрованным
         по владельцу — шаблон о владельце не знает и знать не должен.
-
-        Переключатель «показать выбывших» — GET-форма с условием в адресе
-        (`/students?withdrawn=true`), как у отбора Заданий: список
-        либо действующих, либо выбывших, а не двух вместе (ADR-0040).
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<div class="page-head">
-    <div>
-        <h1 th:text="${showingWithdrawn} ? 'Ученики — выбывшие' : 'Ученики'">Ученики</h1>
-        <p class="lead">Ваши Ученики. Другие Учителя их не видят.</p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section class="pane pane--list" th:fragment="pane(selected, view)">
+    <p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
+    <div class="page-head">
+        <div>
+            <h1 th:if="${selected == null}" th:text="${query.withdrawn} ? 'Ученики — выбывшие' : 'Ученики'">Ученики</h1>
+            <h2 th:unless="${selected == null}" th:text="${query.withdrawn} ? 'Ученики — выбывшие' : 'Ученики'">Ученики</h2>
+            <p class="lead">Ваши Ученики. Другие Учителя их не видят.</p>
+        </div>
+        <span class="scope scope--personal">Мой кабинет</span>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
+
+    <p class="alert" role="alert" th:if="${error} and ${selected == null}" th:text="${error}">Имя Ученика не может быть пустым</p>
+
+    <p>
+        <a class="btn btn-sm" th:unless="${query.withdrawn}" th:href="@{${shell.carried('/students?withdrawn=true')}}"
+           up-target=".panes" up-history="true">Показать выбывших</a>
+        <a class="btn btn-sm" th:if="${query.withdrawn}" th:href="@{${shell.carried('/students')}}"
+           up-target=".panes" up-history="true">К действующим</a>
+    </p>
+
+    <p class="empty" th:if="${#lists.isEmpty(pane.students)}"
+       th:text="${query.withdrawn} ? 'Выбывших Учеников нет.' : 'Учеников пока нет.'">Учеников пока нет.</p>
+    <ul class="picklist" up-nav th:unless="${#lists.isEmpty(pane.students)}">
+        <li th:each="one : ${pane.students}" th:id="'student-' + ${one.id.value}">
+            <a th:href="@{${shell.carried(query.link(view == 'mastery' ? '/mastery?student=' + one.id.value : '/students/' + one.id.value))}}"
+               th:attr="aria-current=${selected == one.id} ? 'page'"
+               up-target="#card" up-history="true">
+                <span class="picklist-title" th:text="${one.name}">Иванов Пётр</span>
+                <span class="picklist-meta" th:if="${one.withdrawn}">выбыл</span>
+            </a>
+        </li>
+    </ul>
+
+    <details class="more more--primary" th:unless="${query.withdrawn}" th:attr="open=${shell.opened('/students')} ? 'open'">
+        <summary>Завести Ученика</summary>
+        <div class="more-body">
+            <form class="inline-form" method="post" th:action="@{${shell.carried('/students')}}"
+                  up-submit up-target=".panes" up-history="true">
+                <label>Имя <input type="text" name="name" autocomplete="off" th:value="${shell.echo('name', '/students')}"></label>
+                <button type="submit" class="btn-primary">Завести</button>
+                <button type="button" data-close>Отмена</button>
+            </form>
+        </div>
+    </details>
+</section>
+<section class="pane pane--card" id="card">
+    <p class="pane-empty">Выберите Ученика слева — его карточка откроется здесь.</p>
+</section>
 </div>
-
-<p class="alert" role="alert" th:if="${error}" th:text="${error}">Имя Ученика не может быть пустым</p>
-
-<p>
-    <a class="btn btn-sm" th:unless="${showingWithdrawn}" th:href="@{/students(withdrawn=true)}">Показать выбывших</a>
-    <a class="btn btn-sm" th:if="${showingWithdrawn}" th:href="@{/students}">К действующим</a>
-</p>
-
-<p class="empty" th:if="${#lists.isEmpty(students)}"
-   th:text="${showingWithdrawn} ? 'Выбывших Учеников нет.' : 'Учеников пока нет.'">Учеников пока нет.</p>
-<ul class="items">
-    <li class="item" th:each="student : ${students}" th:id="'student-' + ${student.id.value}">
-        <a class="grow" th:href="@{/students/{id}(id=${student.id.value},from=${shell.here})}" th:text="${student.name}">Иванов Пётр</a>
-        <span class="badge" th:if="${student.withdrawn}">(выбыл)</span>
-        <a class="btn btn-sm" th:href="@{/mastery(student=${student.id.value},from=${shell.here})}">Владение</a>
-        <a class="btn btn-sm" th:href="@{/works(student=${student.id.value},from=${shell.here})}">Работы</a>
-    </li>
-</ul>
-
-<details class="more more--primary" th:unless="${showingWithdrawn}" th:attr="open=${shell.opened('/students')} ? 'open'">
-    <summary>Завести Ученика</summary>
-    <div class="more-body">
-        <form class="inline-form" method="post" th:action="@{/students}">
-            <label>Имя <input type="text" name="name" autocomplete="off" th:value="${shell.echo('name', '/students')}"></label>
-            <button type="submit" class="btn-primary">Завести</button>
-            <button type="button" data-close>Отмена</button>
-        </form>
-    </div>
-</details>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

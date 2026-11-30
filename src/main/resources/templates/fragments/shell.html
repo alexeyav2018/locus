@@ -172,7 +172,7 @@
    th:attr="aria-current=${shell.section == section} ? 'page'"
    th:up-follow="${shell.workspace(section)} ? 'true'"
    th:up-target="${shell.workspace(section)} ? 'main'"
-   th:up-alias="${section != 'home'} ? ${href + '/* ' + href + '?*'}">
+   th:up-alias="${shell.alias(section, href)}">
     <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
     <span class="raillabel" th:text="${label}">Задания</span>
 </a>

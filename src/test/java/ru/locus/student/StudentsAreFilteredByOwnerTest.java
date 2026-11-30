@@ -71,6 +71,30 @@ class StudentsAreFilteredByOwnerTest extends IntegrationTest {
                 .contains("Иванов Пётр");
     }
 
+    /**
+     * Левая панель рабочего места (tablet-student-mastery): на карточке
+     * своего Ученика слева только свои — и среди действующих, и среди выбывших.
+     */
+    @Test
+    void anotherTeachersStudentsAreNotInTheListBesideTheCard() {
+        TestAccounts.Account first = accounts.settled(Role.TEACHER);
+        TestAccounts.Account second = accounts.settled(Role.TEACHER);
+        StudentId foreign = students.create(first.id(), "Иванов Пётр");
+        StudentId foreignWithdrawn = students.create(first.id(), "Сидоров Олег");
+        students.setWithdrawn(first.id(), foreignWithdrawn, true);
+        StudentId own = students.create(second.id(), "Смирнова Анна");
+
+        Browser other = loggedIn(second);
+
+        assertThat(other.get("/students/" + own.value()).body())
+                .contains("Смирнова Анна")
+                .doesNotContain("Иванов Пётр")
+                .doesNotContain("/students/" + foreign.value());
+        assertThat(other.get("/students/" + own.value() + "?withdrawn=true").body())
+                .doesNotContain("Сидоров Олег")
+                .doesNotContain("/students/" + foreignWithdrawn.value());
+    }
+
     /** Прямой адрес чужой карточки или Группы отвечает так же, как несуществующий. */
     @Test
     void anotherTeachersStudentAndGroupAreIndistinguishableFromMissing() {

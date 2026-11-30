@@ -636,6 +636,19 @@ details.participant > summary .marks { margin: 0; }
 .choices label:has(:checked) { background: var(--personal-soft); border-color: var(--personal); color: var(--personal); font-weight: 600; }
 .choices label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* Вид карточки Ученика — «Карточка | Владение» (tablet-student-mastery, Р2):
+   две ссылки рядом, текущая отмечена сервером (aria-current) или Unpoly
+   после подмены (up-current). Как .choices, но ссылками: вид — адрес. */
+.views { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 1rem; }
+.views a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: var(--tap); padding: 0 1.1rem;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); text-decoration: none;
+}
+.views a[aria-current="page"] { background: var(--personal-soft); border-color: var(--personal); color: var(--personal); font-weight: 600; }
+.views a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* Вход */
 .auth { min-height: calc(100vh - 3.5rem); display: grid; place-items: center; padding: 1.5rem 1rem; }
 .auth-card { width: 100%; max-width: 24rem; }
