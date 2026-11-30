@@ -208,8 +208,11 @@
 </section>
 <section class="pane pane--card" id="card">
 <div class="card-body" th:if="${chosen != null}">
+<!--/* «К списку» меняет только карточку — на пустую: левая панель с её
+       галочками остаётся нетронутой, и однопанельный режим снова
+       показывает список с прежними отметками (Р2). */-->
 <p class="to-list"><a th:href="@{${shell.carried(query.link())}}"
-                      up-target=".panes" up-history="true">← К списку</a></p>
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h2 th:text="'№ ' + ${chosen.number}">№ 12</h2>

@@ -1,0 +1,258 @@
+package ru.locus;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.WaitForSelectorState;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import ru.locus.TabletBrowser.Orientation;
+import ru.locus.assignment.Assignment;
+import ru.locus.assignment.AssignmentRepository;
+import ru.locus.problem.ProblemId;
+import ru.locus.problem.ProblemRepository;
+import ru.locus.student.StudentId;
+import ru.locus.student.StudentRepository;
+import ru.locus.taxonomy.TaxonomyNodeId;
+import ru.locus.user.Role;
+
+/**
+ * Поиск Задач и выдача на каркасе рабочего места в эмуляции планшета
+ * (design.md tablet-search-issue, Р6): поиск по номерам, касание
+ * найденного меняет карточку без перезагрузки и не трогает отметок,
+ * «Отмечено: N», «Выдать ДЗ» ведёт к форме с отмеченными и выдаёт
+ * Ученику, «Провести Разминку» — к форме Разминки; отметки — цель
+ * пальцу не меньше 44 px; вбок ничего не прокручивается.
+ *
+ * Обстановка — своя на каждый сеанс: Учитель, Ученик и две Задачи
+ * на одной Теме. Снимки — в {@code target/tablet/}, для глаза.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class TabletSearchIssueBrowserTest extends IntegrationTest {
+
+    /** Наименьшая цель касания (ux-concept.md, §7; {@code --tap} в locus.css). */
+    private static final double TAP = 44;
+
+    private static final List<Orientation> BOTH = List.of(TabletBrowser.LANDSCAPE, TabletBrowser.PORTRAIT);
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private TestAccounts accounts;
+
+    @Autowired
+    private TestLibrary library;
+
+    @Autowired
+    private ProblemRepository problems;
+
+    @Autowired
+    private StudentRepository students;
+
+    @Autowired
+    private AssignmentRepository assignments;
+
+    private TabletBrowser tablet;
+
+    @BeforeAll
+    void startTheTablet() {
+        tablet = TabletBrowser.start(port);
+    }
+
+    @AfterAll
+    void stopTheTablet() {
+        tablet.close();
+    }
+
+    /**
+     * Поиск по номерам, отметки, просмотр Задачи без перезагрузки
+     * и с сохранёнными отметками, выдача отмеченного Ученику.
+     */
+    @Test
+    void pickingAndViewingKeepTheMarksAndIssueThem() {
+        for (Orientation orientation : BOTH) {
+            Scene scene = scene();
+            try (BrowserContext context = tablet.tablet(orientation)) {
+                Page page = searched(TabletBrowser.loggedIn(context, scene.teacher()), scene);
+                page.evaluate("() => { window.locusMark = 'не перезагружалась'; }");
+
+                pick(page, scene.first());
+                pick(page, scene.second());
+                assertThat(page.locator("[data-picked=issue]").textContent()).as(orientation.name())
+                        .isEqualTo("Отмечено: 2");
+                TabletBrowser.shot(page, orientation.name() + "-search-picked");
+
+                page.locator("#found-" + scene.first().value() + " a").tap();
+                page.waitForURL(url -> url.contains("problem=" + scene.first().value()));
+                page.locator("#card h2").filter(new Locator.FilterOptions()
+                        .setHasText("№ " + scene.firstNumber())).waitFor();
+                TabletBrowser.shot(page, orientation.name() + "-search-card");
+                assertThat(page.evaluate("() => window.locusMark")).as(orientation.name())
+                        .isEqualTo("не перезагружалась");
+
+                if (orientation == TabletBrowser.PORTRAIT) {
+                    // Одна панель: карточка заменила список, возврат — «К списку».
+                    page.locator("#card .to-list a").tap();
+                    page.locator("#found-" + scene.first().value()).waitFor();
+                }
+                assertThat(page.locator("#problem-" + scene.first().value()).isChecked()).isTrue();
+                assertThat(page.locator("#problem-" + scene.second().value()).isChecked()).isTrue();
+                assertThat(page.locator("[data-picked=issue]").textContent()).isEqualTo("Отмечено: 2");
+                assertThat(page.evaluate("() => window.locusMark")).as(orientation.name())
+                        .isEqualTo("не перезагружалась");
+
+                page.locator("#issue button").filter(new Locator.FilterOptions().setHasText("Выдать ДЗ")).tap();
+                page.waitForURL(url -> url.contains("/assignments/new"));
+                assertThat(page.locator("input[type=hidden][name=problem]").evaluateAll(
+                        "fields => fields.map(f => f.value)"))
+                        .asList()
+                        .containsExactlyInAnyOrder(String.valueOf(scene.first().value()),
+                                String.valueOf(scene.second().value()));
+                TabletBrowser.shot(page, orientation.name() + "-assignment-form");
+
+                page.fill("input[name=dueDate]", LocalDate.now().plusDays(7).toString());
+                page.selectOption("select[name=student]", String.valueOf(scene.student().value()));
+                page.locator("button[type=submit]").filter(new Locator.FilterOptions().setHasText("Выдать")).tap();
+                page.waitForURL(url -> !url.contains("/assignments/new"));
+
+                List<Assignment> issued = assignments.find(scene.teacher().id(), scene.student(), null, null, null);
+                assertThat(issued).as(orientation.name()).hasSize(1);
+                assertThat(issued.get(0).problems()).containsExactlyInAnyOrder(scene.first(), scene.second());
+            }
+        }
+    }
+
+    /** Те же отметки ведут ко второй кнопке — форме Разминки. */
+    @Test
+    void theSameMarksLeadToAWarmup() {
+        for (Orientation orientation : BOTH) {
+            Scene scene = scene();
+            try (BrowserContext context = tablet.tablet(orientation)) {
+                Page page = searched(TabletBrowser.loggedIn(context, scene.teacher()), scene);
+                pick(page, scene.second());
+
+                page.locator("#issue button")
+                        .filter(new Locator.FilterOptions().setHasText("Провести Разминку")).tap();
+                page.waitForURL(url -> url.contains("/warmups/new"));
+                // В книжной заголовок — в скрытой левой панели: ждём его в разметке.
+                page.locator("h1").filter(new Locator.FilterOptions().setHasText("Новая Разминка"))
+                        .waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+                assertThat(page.locator("input[type=hidden][name=problem]").evaluateAll(
+                        "fields => fields.map(f => f.value)"))
+                        .asList()
+                        .containsExactly(String.valueOf(scene.second().value()));
+                TabletBrowser.shot(page, orientation.name() + "-warmup-form");
+            }
+        }
+    }
+
+    /** Отметки, строки найденного и кнопки выдачи — не меньше 44×44 px. */
+    @Test
+    void marksAreLargeEnough() {
+        for (Orientation orientation : BOTH) {
+            Scene scene = scene();
+            try (BrowserContext context = tablet.tablet(orientation)) {
+                Page page = searched(TabletBrowser.loggedIn(context, scene.teacher()), scene);
+                assertThat(page.locator(".pickrow .pick").count()).isEqualTo(2);
+
+                assertThat(tooSmall(page, ".pickrow .pick, .pickrow a, #issue button"))
+                        .as(orientation.name()).isEmpty();
+            }
+        }
+    }
+
+    /** Поиск, карточка Задачи и обе формы не прокручиваются вбок. */
+    @Test
+    void noPageScrollsSideways() {
+        for (Orientation orientation : BOTH) {
+            Scene scene = scene();
+            try (BrowserContext context = tablet.tablet(orientation)) {
+                Page page = TabletBrowser.loggedIn(context, scene.teacher());
+                String picked = "problem=" + scene.first().value() + "&problem=" + scene.second().value();
+                Map<String, String> addresses = Map.of(
+                        "search", "/problems",
+                        "search-found", "/problems?numbers=" + scene.numbers(),
+                        "search-chosen", "/problems?numbers=" + scene.numbers()
+                                + "&problem=" + scene.first().value(),
+                        "assignment-new", "/assignments/new?" + picked,
+                        "warmup-new", "/warmups/new?" + picked);
+                addresses.forEach((name, address) -> {
+                    page.navigate(address);
+                    page.waitForLoadState();
+                    TabletBrowser.shot(page, orientation.name() + "-" + name);
+
+                    Object wider = page.evaluate(
+                            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth");
+                    assertThat(wider).as(orientation.name() + " " + address).isEqualTo(false);
+                });
+            }
+        }
+    }
+
+    private record Scene(TestAccounts.Account teacher,
+                         StudentId student,
+                         ProblemId first,
+                         long firstNumber,
+                         ProblemId second,
+                         long secondNumber) {
+
+        String numbers() {
+            return firstNumber + "," + secondNumber;
+        }
+    }
+
+    private Scene scene() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TaxonomyNodeId topic = library.topic();
+        ProblemId first = library.renderableProblem(topic);
+        ProblemId second = library.renderableProblem(topic);
+        StudentId student = students.create(teacher.id(), TestLibrary.unique("Иванов Пётр"));
+        return new Scene(teacher, student,
+                first, problems.findById(first).orElseThrow().number(),
+                second, problems.findById(second).orElseThrow().number());
+    }
+
+    /** Поиск по номерам обеих Задач формой «Номера Задач», как человек. */
+    private static Page searched(Page page, Scene scene) {
+        page.navigate("/problems");
+        page.waitForFunction("() => window.up !== undefined");
+        page.fill(".search-numbers textarea[name=numbers]", scene.firstNumber() + ", " + scene.secondNumber());
+        page.locator(".search-numbers button[type=submit]").tap();
+        // Без условий список показывает всю библиотеку, и строки обеих Задач
+        // в нём уже есть: ждём, пока Unpoly заменит его найденным по номерам.
+        page.waitForURL(url -> url.contains("numbers="));
+        page.waitForFunction("() => document.querySelectorAll('.pickrow').length === 2");
+        page.locator("#found-" + scene.first().value()).waitFor();
+        page.locator("#found-" + scene.second().value()).waitFor();
+        return page;
+    }
+
+    /** Касание отметки — по всей метке, а не по самой галочке. */
+    private static void pick(Page page, ProblemId problem) {
+        page.locator("#found-" + problem.value() + " label.pick").tap();
+        assertThat(page.locator("#problem-" + problem.value()).isChecked()).isTrue();
+    }
+
+    /** Видимые элементы по выборке, у которых меньшая сторона меньше {@link #TAP}. */
+    @SuppressWarnings("unchecked")
+    private static List<String> tooSmall(Page page, String selector) {
+        return (List<String>) page.evaluate("""
+                ([selector, tap]) => [...document.querySelectorAll(selector)]
+                    .filter(e => e.getClientRects().length > 0)
+                    .map(e => [e, e.getBoundingClientRect()])
+                    .filter(([e, r]) => r.width > 0 && (r.width < tap || r.height < tap))
+                    .map(([e, r]) => e.textContent.trim().replace(/\\s+/g, ' ')
+                        + ' ' + Math.round(r.width) + '×' + Math.round(r.height))
+                """, List.of(selector, TAP));
+    }
+}
