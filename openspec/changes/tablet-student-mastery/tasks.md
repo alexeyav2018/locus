@@ -41,13 +41,13 @@
 
 ## 3. Группы
 
-- [ ] 3.1 `GroupController` — список слева на странице Группы; `groups`
+- [x] 3.1 `GroupController` — список слева на странице Группы; `groups`
   в `ShellAdvice.WORKSPACE_SECTIONS` (вместе с переездом шаблонов,
   чтобы полоса не подменяла основную область страницей прежнего каркаса).
-- [ ] 3.2 `group/list.html` — фрагмент `pane(selected)` и страница с пустой
+- [x] 3.2 `group/list.html` — фрагмент `pane(selected)` и страница с пустой
   карточкой; `group/group.html` — карточка (состав ссылками на Учеников
   с целью `main`, «Изменить состав», имя, удаление — `up-submit`).
-- [ ] 3.3 Тесты разметки: `GroupScreenTest` и соседние.
+- [x] 3.3 Тесты разметки: `GroupScreenTest` и соседние.
   Проверка: `mvn test -Dtest='Group*Test,*Groups*Test'`.
 
 ## 4. Проверка в эмуляции планшета

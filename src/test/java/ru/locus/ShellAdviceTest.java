@@ -52,6 +52,6 @@ class ShellAdviceTest {
         assertThat(shell.alias("groups", "/groups")).isEqualTo("/groups/* /groups?*");
         assertThat(shell.alias("students", "/students")).contains("/students/*", "/mastery?*");
         assertThat(shell.workspace("students")).isTrue();
-        assertThat(shell.workspace("groups")).as("Группы переезжают разделом 3").isFalse();
+        assertThat(shell.workspace("groups")).isTrue();
     }
 }

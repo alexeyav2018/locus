@@ -23,6 +23,9 @@ import ru.locus.Addresses;
  * снятая галочка исключает. Поштучные «добавить»/«исключить» дали бы два
  * адреса и два обработчика ради того же результата.
  *
+ * Оба экрана — на каркасе рабочего места (design.md tablet-student-mastery,
+ * Р3): каждый адрес отдаёт обе панели, слева — список своих Групп.
+ *
  * Контроллер тонкий и владельца не знает — ровно как {@link StudentController}:
  * владелец подставляется сервисом (ADR-0027), чужая Группа и чужой Ученик
  * в составе отвечают 404 через {@link GroupNotFoundException}
@@ -98,7 +101,7 @@ public class GroupController {
     }
 
     /**
-     * Страница Группы: сама запись, все Ученики владельца для галочек
+     * Страница Группы: список Групп для левой панели, сама запись, все Ученики владельца для галочек
      * и множество идентификаторов состава — чтобы шаблон ставил галочку
      * простой проверкой принадлежности, а не искал по списку.
      */
@@ -107,6 +110,7 @@ public class GroupController {
         Set<Long> memberIds = groups.members(group.id()).stream()
                 .map(member -> member.id().value())
                 .collect(Collectors.toSet());
+        model.addAttribute("groups", groups.all());
         model.addAttribute("group", group);
         model.addAttribute("students", students.all());
         model.addAttribute("memberIds", memberIds);

@@ -4,21 +4,32 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Группа — Locus</title>
     <!--/*
-        Страница Группы: имя, состав, переименование и удаление.
+        Страница Группы на каркасе рабочего места (ADR-0066, design.md
+        tablet-student-mastery, Р3): слева — список Групп (group/list ::
+        pane), справа — Группа: имя, состав, «Изменить состав», «Изменить
+        имя» и «Удаление» по кнопке (ADR-0042).
 
-        Состав задаётся целиком одной формой: галочки по всем Ученикам
+        Состав показан ссылками на карточки Учеников — это другой раздел
+        рабочего места со своим списком слева, поэтому их цель main.
+        Задаётся состав целиком одной формой: галочки по всем Ученикам
         владельца, отмечены состоящие. Снятая галочка исключает, форма
         без единой галочки опустошает Группу. Множество идентификаторов
         состава собрал контроллер — шаблон только проверяет принадлежность.
 
-        Удаление Группы свободно всегда: исчезает список, а не карточки
-        Учеников (ADR-0035).
+        Формы — up-submit с целью .panes: новое имя сразу видно в списке
+        слева, а после удаления остаётся список без удалённой. Удаление
+        Группы свободно всегда: исчезает список, а не карточки Учеников
+        (ADR-0035); Занятия Группы уходят вместе с ней.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/groups')}}">← К списку Групп</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{group/list :: pane(${group.id})}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body" th:with="base='/groups/' + ${group.id.value}">
+<p class="to-list"><a th:href="@{/groups}" up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <h1 th:text="${group.name}">9Б</h1>
     <span class="scope scope--personal">Мой кабинет</span>
@@ -32,16 +43,21 @@
 <th:block th:unless="${#lists.isEmpty(students)}">
     <!--/* Состав показан списком; галочки — в блоке «Изменить состав». */-->
     <p class="empty" th:if="${memberIds.isEmpty()}">В Группе пока никого нет.</p>
-    <ul class="items">
-        <li class="item" th:each="student : ${students}" th:if="${memberIds.contains(student.id.value)}">
-            <a th:href="@{/students/{id}(id=${student.id.value},from=${shell.here})}" th:text="${student.name}">Иванов Пётр</a>
+    <ul class="picklist" th:unless="${memberIds.isEmpty()}">
+        <li th:each="student : ${students}" th:if="${memberIds.contains(student.id.value)}">
+            <a th:href="@{/students/{id}(id=${student.id.value},from=${shell.here})}"
+               up-target="main" up-history="true">
+                <span class="picklist-title" th:text="${student.name}">Иванов Пётр</span>
+                <span class="picklist-meta" th:if="${student.withdrawn}">выбыл</span>
+            </a>
         </li>
     </ul>
     <div class="folds">
         <details class="more more--primary" name="group-actions" th:attr="open=${shell.opened('/members')} ? 'open'">
             <summary>Изменить состав</summary>
             <div class="more-body">
-                <form method="post" th:action="@{/groups/{id}/members(id=${group.id.value})}">
+                <form method="post" th:action="@{${base + '/members'}}"
+                      up-submit up-target=".panes" up-history="true">
                     <label th:each="student : ${students}">
                         <input type="checkbox" name="studentIds" th:value="${student.id.value}" th:checked="${memberIds.contains(student.id.value)}">
                         <span th:text="${student.name}">Иванов Пётр</span>
@@ -61,7 +77,8 @@
     <details class="more" name="group-actions" th:attr="open=${shell.opened('/name')} ? 'open'">
         <summary>Изменить имя</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{/groups/{id}/name(id=${group.id.value})}">
+            <form class="inline-form" method="post" th:action="@{${base + '/name'}}"
+                  up-submit up-target=".panes" up-history="true">
                 <label>Новое имя <input type="text" name="name" th:value="${shell.echo('name', '/name')} ?: ${group.name}"></label>
                 <button type="submit" class="btn-primary">Переименовать</button>
                 <button type="button" data-close>Отмена</button>
@@ -74,12 +91,16 @@
         <div class="more-body">
             <p class="hint">Занятия этой Группы будут удалены вместе с ней.</p>
             <form method="post" data-confirm="Это действие необратимо."
-                  th:action="@{/groups/{id}/deletion(id=${group.id.value})}">
+                  th:action="@{${base + '/deletion'}}"
+                  up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Группу</button>
                 <button type="button" data-close>Отмена</button>
             </form>
         </div>
     </details>
+</div>
+</div>
+</section>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>

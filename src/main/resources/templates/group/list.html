@@ -4,41 +4,65 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Группы — Locus</title>
     <!--/*
-        Список Групп вошедшего Учителя и форма заведения на той же странице —
-        по тем же соображениям, что у списка Учеников. Имя Группы уникально
-        у одного владельца без учёта регистра; отказ показывается здесь же.
+        Группы вошедшего Учителя на каркасе рабочего места (ADR-0066,
+        design.md tablet-student-mastery, Р3): слева — список, справа —
+        пустая карточка. Список — фрагмент pane(selected), здесь он нарисован
+        сам собой (selected не задан — null), а страница Группы
+        (group/group.html) подставляет его с выбранной Группой.
+
+        Строки меняют только карточку (up-target="#card") и адрес. Отбора
+        у списка Групп нет. «Завести Группу» — внизу списка, по кнопке;
+        имя Группы уникально у одного владельца без учёта регистра, отказ
+        показывается здесь же, а форма меняет обе панели: новая Группа
+        появляется в списке и открывается справа.
+
+        Список собран сервисом уже отфильтрованным по владельцу — шаблон
+        о владельце не знает.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<div class="page-head">
-    <div>
-        <h1>Группы</h1>
-        <p class="lead">Списки Учеников для общей выдачи Заданий.</p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section class="pane pane--list" th:fragment="pane(selected)">
+    <div class="page-head">
+        <div>
+            <h1 th:if="${selected == null}">Группы</h1>
+            <h2 th:unless="${selected == null}">Группы</h2>
+            <p class="lead">Списки Учеников для общей выдачи Заданий.</p>
+        </div>
+        <span class="scope scope--personal">Мой кабинет</span>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
+
+    <p class="alert" role="alert" th:if="${error} and ${selected == null}" th:text="${error}">Группа с таким именем у вас уже есть</p>
+
+    <p class="empty" th:if="${#lists.isEmpty(groups)}">Групп пока нет.</p>
+    <ul class="picklist" up-nav th:unless="${#lists.isEmpty(groups)}">
+        <li th:each="one : ${groups}" th:id="'group-' + ${one.id.value}">
+            <a th:href="@{/groups/{id}(id=${one.id.value})}"
+               th:attr="aria-current=${selected == one.id} ? 'page'"
+               up-target="#card" up-history="true">
+                <span class="picklist-title" th:text="${one.name}">9Б</span>
+            </a>
+        </li>
+    </ul>
+
+    <details class="more more--primary" th:attr="open=${shell.opened('/groups')} ? 'open'">
+        <summary>Завести Группу</summary>
+        <div class="more-body">
+            <form class="inline-form" method="post" th:action="@{/groups}"
+                  up-submit up-target=".panes" up-history="true">
+                <label>Имя <input type="text" name="name" autocomplete="off" th:value="${shell.echo('name', '/groups')}"></label>
+                <button type="submit" class="btn-primary">Завести</button>
+                <button type="button" data-close>Отмена</button>
+            </form>
+        </div>
+    </details>
+</section>
+<section class="pane pane--card" id="card">
+    <p class="pane-empty">Выберите Группу слева — её состав откроется здесь.</p>
+</section>
 </div>
-
-<p class="alert" role="alert" th:if="${error}" th:text="${error}">Группа с таким именем у вас уже есть</p>
-
-<p class="empty" th:if="${#lists.isEmpty(groups)}">Групп пока нет.</p>
-<ul class="items">
-    <li class="item" th:each="group : ${groups}" th:id="'group-' + ${group.id.value}">
-        <a th:href="@{/groups/{id}(id=${group.id.value},from=${shell.here})}" th:text="${group.name}">9Б</a>
-    </li>
-</ul>
-
-<details class="more more--primary" th:attr="open=${shell.opened('/groups')} ? 'open'">
-    <summary>Завести Группу</summary>
-    <div class="more-body">
-        <form class="inline-form" method="post" th:action="@{/groups}">
-            <label>Имя <input type="text" name="name" autocomplete="off" th:value="${shell.echo('name', '/groups')}"></label>
-            <button type="submit" class="btn-primary">Завести</button>
-            <button type="button" data-close>Отмена</button>
-        </form>
-    </div>
-</details>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

@@ -33,7 +33,7 @@ public class ShellAdvice {
      * сюда (ADR-0066).
      */
     static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of(
-            "assignments", "warmups", "students");
+            "assignments", "warmups", "students", "groups");
 
     private final CurrentUser currentUser;
     private final Build build;

@@ -72,6 +72,23 @@ class StudentsAreFilteredByOwnerTest extends IntegrationTest {
     }
 
     /**
+     * Левая панель рабочего места (tablet-student-mastery, Р3): на странице
+     * своей Группы слева только свои Группы.
+     */
+    @Test
+    void anotherTeachersGroupsAreNotInTheListBesideTheGroup() {
+        TestAccounts.Account first = accounts.settled(Role.TEACHER);
+        TestAccounts.Account second = accounts.settled(Role.TEACHER);
+        GroupId foreign = groups.create(first.id(), "9Б");
+        GroupId own = groups.create(second.id(), "10А");
+
+        assertThat(loggedIn(second).get("/groups/" + own.value()).body())
+                .contains("10А")
+                .doesNotContain("9Б")
+                .doesNotContain("/groups/" + foreign.value() + "\"");
+    }
+
+    /**
      * Левая панель рабочего места (tablet-student-mastery): на карточке
      * своего Ученика слева только свои — и среди действующих, и среди выбывших.
      */
