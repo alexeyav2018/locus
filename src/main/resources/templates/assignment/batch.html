@@ -15,12 +15,24 @@
         Удаляется Раздача целиком или никак (ADR-0037): если хотя бы одно
         Задание удержано Работой, отклоняется всё, и отказ показывается
         здесь же.
+
+        Страница рабочего места в разделе Заданий (design.md tablet-rest, Р6):
+        слева — сводка с отбором из адреса (assignment/summary :: pane без
+        выбранного Задания), справа — Раздача в .card-body с «К списку».
+        Задания Раздачи — в batchAssignments: имя assignments занято сводкой,
+        и id строк — batch-assignment-…, чтобы не совпасть со строками сводки.
+        Удаление Раздачи — обычная отправка, после него — сводка Заданий.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/assignments')}}">← К Заданиям</a></p>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="panes">
+<section th:replace="~{assignment/summary :: pane(null)}"></section>
+<section class="pane pane--card" id="card">
+<div class="card-body">
+<p class="to-list"><a th:href="@{${shell.carried(query.link('/assignments'))}}"
+                      up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Раздача Группе «' + ${batch.groupName} + '»'">Раздача Группе «9Б»</h1>
@@ -32,8 +44,8 @@
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">По Заданию есть Работа</p>
 
 <h2>Задания</h2>
-<p class="empty" th:if="${#lists.isEmpty(assignments)}">Заданий в Раздаче не осталось.</p>
-<div class="table-wrap" th:unless="${#lists.isEmpty(assignments)}">
+<p class="empty" th:if="${#lists.isEmpty(batchAssignments)}">Заданий в Раздаче не осталось.</p>
+<div class="table-wrap" th:unless="${#lists.isEmpty(batchAssignments)}">
 <table>
     <thead>
     <tr>
@@ -43,7 +55,7 @@
     </tr>
     </thead>
     <tbody>
-    <tr th:each="item : ${assignments}" th:id="'assignment-' + ${item.assignment.id.value}">
+    <tr th:each="item : ${batchAssignments}" th:id="'batch-assignment-' + ${item.assignment.id.value}">
         <td><a th:href="@{/assignments/{id}(id=${item.assignment.id.value},from=${shell.here})}"
                th:text="${item.studentName}">Иванов Пётр</a></td>
         <td th:text="${#temporals.format(item.assignment.dueDate, 'dd.MM.yyyy')}">08.09.2026</td>
@@ -64,6 +76,9 @@
         </form>
     </div>
 </details>
+</div>
+</section>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

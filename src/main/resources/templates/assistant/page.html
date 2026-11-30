@@ -22,9 +22,14 @@
         и отказ по пределу берёт Разговор из адреса (Р4).
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<!--/* Полосой и одной колонкой; раздел не в WORKSPACE_SECTIONS, а при
+       самообновлении все пункты полосы — обычные ссылки: подмена main
+       не принесла бы meta refresh и не сняла бы его таймер
+       (design.md tablet-rest, Р5). */-->
+<div class="page page--medium">
 <div class="page-head">
     <div>
         <h1>Помощник</h1>
@@ -128,6 +133,7 @@
         </ul>
     </div>
 </details>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

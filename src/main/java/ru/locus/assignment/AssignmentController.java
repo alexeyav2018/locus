@@ -151,21 +151,22 @@ public class AssignmentController {
         return "redirect:" + query.link(Addresses.ASSIGNMENTS);
     }
 
+    /** Страница Раздачи: слева — сводка с отбором из адреса, справа — Раздача (design.md tablet-rest, Р6). */
     @GetMapping(Addresses.ASSIGNMENTS + "/batches/{id}")
-    public String batch(@PathVariable long id, Model model) {
-        return renderBatch(new AssignmentBatchId(id), model);
+    public String batch(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query, Model model) {
+        return renderBatch(new AssignmentBatchId(id), query, model);
     }
 
     @PostMapping(Addresses.ASSIGNMENTS + "/batches/{id}/deletion")
-    public String deleteBatch(@PathVariable long id, Model model) {
+    public String deleteBatch(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query, Model model) {
         AssignmentBatchId batchId = new AssignmentBatchId(id);
         try {
             assignments.deleteBatch(batchId);
         } catch (AssignmentInUseException refusal) {
             model.addAttribute("error", refusal.getMessage());
-            return renderBatch(batchId, model);
+            return renderBatch(batchId, query, model);
         }
-        return "redirect:" + Addresses.ASSIGNMENTS;
+        return "redirect:" + query.link(Addresses.ASSIGNMENTS);
     }
 
     private String renderForm(List<Long> problemIds, Model model) {
@@ -207,9 +208,11 @@ public class AssignmentController {
         return "assignment/assignment";
     }
 
-    private String renderBatch(AssignmentBatchId id, Model model) {
-        model.addAttribute("batch", assignments.batch(id));
-        model.addAttribute("assignments", assignments.ofBatch(id));
+    private String renderBatch(AssignmentBatchId id, AssignmentQuery query, Model model) {
+        AssignmentBatch batch = assignments.batch(id);
+        summary(query, model);
+        model.addAttribute("batch", batch);
+        model.addAttribute("batchAssignments", assignments.ofBatch(id));
         return "assignment/batch";
     }
 

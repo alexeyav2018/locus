@@ -179,9 +179,13 @@ class AssistantPageTest extends IntegrationTest {
 
         String page = browser.get(running.page()).body();
         assertThat(page).contains(REFRESH).contains("работаю").contains("Остановить").doesNotContain(FORM);
+        assertThat(page).as("при самообновлении пункты полосы — обычные ссылки (tablet-rest, Р5)")
+                .contains("class=\"rail\"").doesNotContain("up-follow");
 
         String other = browser.get(earlier.page()).body();
         assertThat(other).doesNotContain(REFRESH).doesNotContain(FORM)
+                .contains("up-follow=\"true\"")
+                .doesNotContainPattern("href=\"" + Addresses.ASSISTANT + "\"[^>]*up-follow")
                 .contains("Помощник отвечает в")
                 .contains("href=\"" + running.page() + "#turn-" + running.id() + "\"");
 

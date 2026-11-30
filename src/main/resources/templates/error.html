@@ -3,16 +3,19 @@
     Страница ошибки (ADR-0042). Boot находит её по имени «error»; статус
     приходит в модели. Сообщение исключения и трассировка не выводятся —
     ни здесь, ни настройкой (`server.error.include-*` остаются «never»).
-    Шапка есть у вошедшего; у посетителя без входа shell пуст, шапки нет.
+    Полоса есть у вошедшего; у посетителя без входа shell пуст, полосы нет.
 */-->
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Ошибка — Locus</title>
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--narrow">
+<body th:classappend="${shell != null} ? 'workspace'">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<!--/* Полоса — только у вошедшего: у посетителя без входа её нет, и body
+       без класса workspace (design.md tablet-rest, Р7). */-->
+<main id="main" th:classappend="${shell != null} ? 'workspace-main'">
+<div class="page page--narrow">
     <div class="error-page">
         <p class="code" th:text="${status}" aria-hidden="true">404</p>
         <h1 th:if="${status == 404}">Страница не найдена</h1>
@@ -27,6 +30,7 @@
             <a class="btn btn-primary" th:if="${shell == null}" th:href="@{/login}">Ко входу</a>
         </div>
     </div>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

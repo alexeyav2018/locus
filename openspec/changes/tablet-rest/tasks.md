@@ -28,15 +28,15 @@ ADR-0042, ADR-0060, ADR-0027. `glossary.md`, `domain-model.md`,
 
 ## 2. Главная, Помощник, Раздача, ошибка и пароль
 
-- [ ] 2.1 `home.html` — полоса, одна колонка, без нижних «Сменить пароль»
+- [x] 2.1 `home.html` — полоса, одна колонка, без нижних «Сменить пароль»
   и «Выйти»; `home` в `WORKSPACE_SECTIONS` (Р4).
-- [ ] 2.2 `assistant/page.html` — полоса, одна колонка; `raillink`
+- [x] 2.2 `assistant/page.html` — полоса, одна колонка; `raillink`
   при `refresh` — без подмены (Р5).
-- [ ] 2.3 `assignment/batch.html` — сводка слева, Раздача справа;
+- [x] 2.3 `assignment/batch.html` — сводка слева, Раздача справа;
   `AssignmentController.batch` и отказ удаления кладут сводку (Р6).
-- [ ] 2.4 `error.html`, `user/password.html` — полоса у вошедшего,
+- [x] 2.4 `error.html`, `user/password.html` — полоса у вошедшего,
   без полосы и класса `workspace` у посетителя (Р7).
-- [ ] 2.5 Тесты разметки главной, Помощника, Раздачи, ошибок и пароля.
+- [x] 2.5 Тесты разметки главной, Помощника, Раздачи, ошибок и пароля.
   Проверка: `mvn test -Dtest='Home*Test,Assistant*Test,*Batch*Test,Error*Test,Password*Test,TodaysMeetingsOnHomeTest,EveryPageShowsTheVersionTest'`.
 
 ## 3. Проверка

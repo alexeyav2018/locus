@@ -166,12 +166,15 @@
     Пункт полосы: значок — встроенный <svg> без скрипта, подпись — словом под ним.
     Отметку текущего ставит сервер (aria-current), после подмены <main> —
     Unpoly по up-nav полосы; up-alias считает текущим и адреса под разделом.
+    На странице с самообновлением (refresh в модели) все пункты — обычные
+    ссылки: подмена <main> не сняла бы таймер meta refresh (design.md
+    tablet-rest, Р5).
 */-->
 <a th:fragment="raillink(section, href, label, icon)" class="raillink" th:href="@{${href}}"
    th:classappend="${shell.section == section} ? 'is-active'"
    th:attr="aria-current=${shell.section == section} ? 'page'"
-   th:up-follow="${shell.workspace(section)} ? 'true'"
-   th:up-target="${shell.workspace(section)} ? 'main'"
+   th:up-follow="${shell.workspace(section) and !(refresh ?: false)} ? 'true'"
+   th:up-target="${shell.workspace(section) and !(refresh ?: false)} ? 'main'"
    th:up-alias="${shell.alias(section, href)}">
     <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
     <span class="raillabel" th:text="${label}">Задания</span>

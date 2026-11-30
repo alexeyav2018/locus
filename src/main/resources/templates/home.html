@@ -4,9 +4,12 @@
     <th:block th:replace="~{fragments/shell :: head}"/>
     <title>Locus</title>
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page">
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<!--/* Главная — полосой и одной колонкой; «Сменить пароль» и «Выйти» —
+       на полосе (design.md tablet-rest, Р4). */-->
+<div class="page">
     <div class="hero">
         <h1>Locus</h1>
         <p class="lead">Вошли как <span th:text="${login}">admin</span>.
@@ -101,13 +104,7 @@
                 <span class="tile-text">Роли и пароли</span></a>
         </div>
     </th:block>
-
-    <div class="row">
-        <a class="btn btn-sm" th:href="@{/password}">Сменить пароль</a>
-        <form class="inline" method="post" th:action="@{/logout}">
-            <button type="submit" class="btn-sm">Выйти</button>
-        </form>
-    </div>
+</div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
 </body>

@@ -192,6 +192,32 @@ class AssignmentScreenTest extends IntegrationTest {
                 .hasSize(2);
     }
 
+    /**
+     * Раздача — в разделе Заданий на каркасе: слева сводка с отбором из адреса,
+     * справа Раздача с «К списку» (design.md tablet-rest, Р6).
+     */
+    @Test
+    void batchPageHasTheSummaryOnTheLeftAndTheBatchInTheCard() {
+        String groupName = TestLibrary.unique("9Б");
+        GroupId group = groups.create(account.id(), groupName);
+        groups.setMembers(account.id(), group, List.of(student));
+        String batchPage = relative(teacher.postForm("/assignments",
+                issue(today().plusDays(7), "group", group.value())).location());
+        AssignmentId member = assignments.find(account.id(), null, null, null, null).getFirst().id();
+
+        String body = teacher.get(batchPage + "?student=" + student.value()).body();
+
+        assertThat(body)
+                .contains("<body class=\"workspace\"")
+                .contains("class=\"pane pane--list\"")
+                .contains("id=\"card\"")
+                .contains("Раздача Группе «" + groupName + "»")
+                .contains(row(member))
+                .contains("id=\"batch-assignment-" + member.value() + "\"")
+                .contains("href=\"/assignments?student=" + student.value() + "\"")
+                .doesNotContain("class=\"topbar\"");
+    }
+
     /** Спека, «Группа после выдачи переименована и удалена»: Раздача помнит имя. */
     @Test
     void renamingAndDeletingTheGroupAfterwardsLeaveTheBatchAsItWas() {

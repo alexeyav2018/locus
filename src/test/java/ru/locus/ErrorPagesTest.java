@@ -9,7 +9,7 @@ import ru.locus.user.Role;
 
 /**
  * Требование «Страницы ошибок ведут дальше» (interface-navigation): своя
- * страница на русском с шапкой вошедшего и кнопками, без внутренностей.
+ * страница на русском с полосой вошедшего и кнопками, без внутренностей.
  */
 class ErrorPagesTest extends IntegrationTest {
 
@@ -28,13 +28,15 @@ class ErrorPagesTest extends IntegrationTest {
 
     /** Сценарий «Несуществующий адрес». */
     @Test
-    void missingPageOfALoggedInUserHasTheHeaderAndWaysOut() {
+    void missingPageOfALoggedInUserHasTheRailAndWaysOut() {
         Browser.Page page = loggedIn(Role.TEACHER).get("/нет-такой-страницы");
 
         assertThat(page.status()).isEqualTo(404);
         assertThat(page.body())
                 .contains("Страница не найдена")
-                .contains("class=\"topbar\"")
+                .contains("<body class=\"workspace\"")
+                .contains("class=\"rail\"")
+                .doesNotContain("class=\"topbar\"")
                 .contains("На главную")
                 .contains("Назад")
                 .doesNotContain("Whitelabel")
@@ -56,12 +58,14 @@ class ErrorPagesTest extends IntegrationTest {
 
     /** Сценарий «Посетитель без входа». */
     @Test
-    void errorOfAVisitorWithoutLoginHasNoHeader() {
+    void errorOfAVisitorWithoutLoginHasNoRail() {
         Browser.Page page = new Browser(port).get("/нет-такой-страницы");
 
         assertThat(page.status()).isIn(302, 403, 404);
         if (page.status() == 404) {
-            assertThat(page.body()).doesNotContain("class=\"topbar\"");
+            assertThat(page.body()).doesNotContain("class=\"topbar\"")
+                    .doesNotContain("class=\"rail\"")
+                    .doesNotContain("class=\"workspace\"");
         }
     }
 
