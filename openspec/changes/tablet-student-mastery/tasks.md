@@ -28,13 +28,13 @@
 
 ## 2. Владение
 
-- [ ] 2.1 `MasteryController` — `StudentService`, левая панель
+- [x] 2.1 `MasteryController` — `StudentService`, левая панель
   с отбором `withdrawn`, вид `mastery`.
-- [ ] 2.2 `mastery/student.html` на каркасе: список слева, карточка —
+- [x] 2.2 `mastery/student.html` на каркасе: список слева, карточка —
   переключатель вида, легенда, пробелы, дерево, Методы; «Следующий
   Ученик» на его Владение; `locus.css` — переключатель вида, строки
   Владения и пробелов не ниже `--tap`, числа под полосой на узкой карточке.
-- [ ] 2.3 Тесты разметки: `MasteryScreenTest`, `MasteryOverviewScreenTest`,
+- [x] 2.3 Тесты разметки: `MasteryScreenTest`, `MasteryOverviewScreenTest`,
   `MasteryIsFilteredByOwnerTest` (чужого нет в левой панели),
   `NoSingleMasteryValueTest`, `MasteryControllerIsThinTest`.
   Проверка: `mvn test -Dtest='Mastery*Test,NoSingleMasteryValueTest'`.

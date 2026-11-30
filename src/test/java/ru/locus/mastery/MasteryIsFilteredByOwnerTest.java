@@ -131,6 +131,23 @@ class MasteryIsFilteredByOwnerTest extends IntegrationTest {
         assertThat(page.status()).isEqualTo(404);
     }
 
+    /**
+     * Левая панель экрана Владения (tablet-student-mastery, Р2): список
+     * Учеников — только свои, чужого Ученика в нём нет ни строкой, ни адресом.
+     */
+    @Test
+    void anotherTeachersStudentIsNotInTheListBesideTheScreen() {
+        StudentId bobsStudent = students.create(bob.id(), TestLibrary.unique("Сидорова Анна"));
+        String alicesName = students.findById(alice.id(), alicesStudent).orElseThrow().name();
+
+        String bobsScreen = bobsBrowser.get("/mastery?student=" + bobsStudent.value()).body();
+
+        assertThat(bobsScreen).contains("id=\"student-" + bobsStudent.value() + "\"")
+                .doesNotContain("id=\"student-" + alicesStudent.value() + "\"")
+                .doesNotContain("student=" + alicesStudent.value() + "\"")
+                .doesNotContain(alicesName);
+    }
+
     /** Обратная половина: одна пара библиотеки, две отметки у двух Учителей, каждый видит свою. */
     @Test
     void twoTeachersMarkTheSamePairAndEachSeesOnlyTheirOwn() {

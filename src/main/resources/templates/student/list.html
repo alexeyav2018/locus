@@ -23,7 +23,8 @@
 
         «Завести Ученика» — внизу списка, по кнопке: Учитель без единого
         Ученика иначе увидел бы пустой экран и не знал бы, что делать.
-        Форм правки здесь нет; список собран сервисом уже отфильтрованным
+        В виде Владения формы нет: экран Владения только читает (ADR-0011),
+        ни одной формы на нём быть не должно. Форм правки здесь нет; список собран сервисом уже отфильтрованным
         по владельцу — шаблон о владельце не знает и знать не должен.
     */-->
 </head>
@@ -64,7 +65,7 @@
         </li>
     </ul>
 
-    <details class="more more--primary" th:unless="${query.withdrawn}" th:attr="open=${shell.opened('/students')} ? 'open'">
+    <details class="more more--primary" th:unless="${query.withdrawn or view == 'mastery'}" th:attr="open=${shell.opened('/students')} ? 'open'">
         <summary>Завести Ученика</summary>
         <div class="more-body">
             <form class="inline-form" method="post" th:action="@{${shell.carried('/students')}}"

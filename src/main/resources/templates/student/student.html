@@ -9,7 +9,8 @@
         из адреса (student/list :: pane), справа — карточка в .card-body.
 
         В карточке: имя, «Выбыл», переключатель «Карточка | Владение»
-        (Р2 — обе ссылки меняют только карточку), плитки Работ, Заданий
+        (Р2 — обе ссылки меняют обе панели: строки списка
+        переходят на тот же вид), плитки Работ, Заданий
         и Разминок Ученика, Группы, действия по кнопке и «Следующий
         Ученик →» по порядку списка. Плитки и Группы ведут в другие
         разделы рабочего места — там другой список слева, поэтому их цель
@@ -49,9 +50,9 @@
 
 <nav class="views" aria-label="Вид">
     <a th:href="@{${shell.carried(query.link(base))}}" aria-current="page"
-       up-target="#card" up-history="true">Карточка</a>
+       up-target=".panes" up-history="true">Карточка</a>
     <a th:href="@{${shell.carried(query.link('/mastery?student=' + student.id.value))}}"
-       up-target="#card" up-history="true">Владение</a>
+       up-target=".panes" up-history="true">Владение</a>
 </nav>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Имя Ученика не может быть пустым</p>
