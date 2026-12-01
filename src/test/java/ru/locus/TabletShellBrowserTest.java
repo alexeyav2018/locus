@@ -6,6 +6,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -200,6 +201,36 @@ class TabletShellBrowserTest extends IntegrationTest {
             assertThat(assignments.findById(teacher.id(), second)).as("отказ в подтверждении — Задание на месте")
                     .isPresent();
             assertThat(page.url()).contains("/assignments/" + second.value());
+        }
+    }
+
+    /**
+     * Согласие на удаление в карточке рабочего места — ровно один вопрос
+     * со словами кнопки: атрибут Локуса Unpoly не читает и второго вопроса
+     * не задаёт (interface-navigation, изменение {@code double-confirm}).
+     */
+    @Test
+    void deletionAsksOnlyOnceWhenAccepted() {
+        try (BrowserContext context = tablet.tablet(TabletBrowser.LANDSCAPE)) {
+            Page page = TabletBrowser.loggedIn(context, teacher);
+            page.navigate("/assignments/" + first.value());
+            page.waitForFunction("() => window.up !== undefined");
+            page.locator("#assignment-" + second.value() + " a").tap();
+            page.locator("#card h1").filter(new Locator.FilterOptions().setHasText(secondName)).waitFor();
+
+            List<String> asked = new ArrayList<>();
+            page.onDialog(dialog -> {
+                asked.add(dialog.message());
+                dialog.accept();
+            });
+            page.locator("#card summary").filter(new Locator.FilterOptions().setHasText("Удаление")).tap();
+            page.locator("#card button").filter(new Locator.FilterOptions().setHasText("Удалить Задание")).tap();
+            page.locator("#assignment-" + second.value()).waitFor(
+                    new Locator.WaitForOptions().setState(WaitForSelectorState.DETACHED));
+            page.waitForTimeout(500);
+
+            assertThat(asked).singleElement().asString().contains("«Удалить Задание»").contains("необратимо");
+            assertThat(assignments.findById(teacher.id(), second)).as("согласие — Задание удалено").isEmpty();
         }
     }
 

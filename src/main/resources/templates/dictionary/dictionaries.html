@@ -82,7 +82,7 @@
                 <details class="more" name="entry-actions" th:attr="open=${shell.opened('/deletion')} ? 'open'">
                     <summary>Удаление</summary>
                     <div class="more-body">
-                        <form method="post" data-confirm="Это действие необратимо."
+                        <form method="post" data-locus-confirm="Это действие необратимо."
                               th:action="@{${shell.carried('/dictionaries/methods/' + selectedMethod.id.value + '/deletion')}}">
                             <button type="submit" class="btn-danger">Удалить</button>
                             <button type="button" data-close>Отмена</button>
@@ -111,7 +111,7 @@
                 <details class="more" name="entry-actions" th:attr="open=${shell.opened('/deletion')} ? 'open'">
                     <summary>Удаление</summary>
                     <div class="more-body">
-                        <form method="post" data-confirm="Это действие необратимо."
+                        <form method="post" data-locus-confirm="Это действие необратимо."
                               th:action="@{${shell.carried('/dictionaries/characteristics/' + selectedCharacteristic.id.value + '/deletion')}}">
                             <button type="submit" class="btn-danger">Удалить</button>
                             <button type="button" data-close>Отмена</button>

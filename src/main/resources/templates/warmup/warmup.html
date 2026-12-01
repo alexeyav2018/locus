@@ -129,7 +129,7 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <p>Итоги Разминки уйдут вместе с ней. Отметки Владения, поставленные здесь, останутся.</p>
-            <form method="post" data-confirm="Это действие необратимо."
+            <form method="post" data-locus-confirm="Это действие необратимо."
                   th:action="@{${shell.carried(query.link('/warmups/' + listed.warmup.id.value + '/deletion'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Разминку</button>

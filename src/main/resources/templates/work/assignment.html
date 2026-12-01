@@ -172,7 +172,7 @@
                     <ul class="files" th:if="${work.hasFiles()}">
                         <li th:each="linked, stat : ${files.get(problem.problem.id)}">
                             <span th:text="'файл ' + ${stat.count}">файл 1</span>
-                            <form class="inline" method="post" data-confirm="Это действие необратимо."
+                            <form class="inline" method="post" data-locus-confirm="Это действие необратимо."
                                   th:action="@{${shell.carried('/works/' + work.id.value + '/files/' + linked.file.id.value + '/deletion')}}"
                                   up-submit up-target=".panes" up-history="true">
                                 <button type="submit" class="btn-sm btn-danger">Удалить файл</button>
@@ -197,7 +197,7 @@
                      th:attr="open=${shell.opened('/works/' + work.id.value + '/deletion')} ? 'open'">
                 <summary>Удаление</summary>
                 <div class="more-body">
-                    <form method="post" data-confirm="Это действие необратимо."
+                    <form method="post" data-locus-confirm="Это действие необратимо."
                           th:action="@{${shell.carried('/works/' + work.id.value + '/deletion')}}"
                           up-submit up-target=".panes" up-history="true">
                         <button type="submit" class="btn-sm btn-danger">Удалить Работу</button>

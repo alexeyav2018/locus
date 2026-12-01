@@ -564,6 +564,11 @@ service worker. Проверка — Playwright в контейнере в эм�
 native`: заголовкам `X-Forwarded-*` верят только от прокси из внутренних
 сетей (`ForwardedSchemeTest`).
 
+Затем `double-confirm` — дефект: необратимое действие на рабочем месте
+спрашивало подтверждение дважды — атрибут `data-confirm` читали и `locus.js`,
+и Unpoly как свой `up-confirm`. Атрибут Локуса теперь `data-locus-confirm`;
+`data-confirm` и `up-confirm` в шаблонах запрещает `NoForeignConfirmAttributeTest`.
+
 **Не считай, что что-то из описанного реализовано.** Документы контекста
 описывают замысел; что система действительно умеет — только `openspec/specs/`,
 а там пока двадцать две возможности: `application-startup`, `users-and-roles`,

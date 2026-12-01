@@ -56,15 +56,16 @@
         }
     });
 
-    // 1. Подтверждение необратимых действий: <form data-confirm="Это необратимо.">.
+    // 1. Подтверждение необратимых действий: <form data-locus-confirm="Это необратимо.">.
     //    Вопрос называет действие словами с кнопки, а текст берёт из атрибута.
     //    Слушатель — в фазе перехвата: форму с up-submit Unpoly отправляет
     //    сам из всплытия и гасит событие для прочих слушателей, но отменённую
     //    (defaultPrevented) не трогает. Без перехвата удаление в подменённой
-    //    карточке ушло бы без вопроса.
+    //    карточке ушло бы без вопроса. Имя атрибута своё: data-confirm Unpoly
+    //    читает как up-confirm и после согласия спросил бы второй раз.
     document.addEventListener('submit', function (event) {
         var form = event.target;
-        var note = form.getAttribute && form.getAttribute('data-confirm');
+        var note = form.getAttribute && form.getAttribute('data-locus-confirm');
         if (!note) {
             return;
         }

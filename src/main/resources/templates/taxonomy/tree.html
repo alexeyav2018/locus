@@ -203,13 +203,13 @@
             <summary>Удаление</summary>
             <div class="more-body">
         <form method="post" th:unless="${restructure}"
-              data-confirm="Это действие необратимо."
+              data-locus-confirm="Это действие необратимо."
               th:action="@{${shell.carried('/taxonomy/' + selected.id.value + '/deletion')}}">
             <button type="submit" class="btn-danger">Удалить</button>
             <button type="button" data-close>Отмена</button>
         </form>
         <form method="post" th:if="${restructure}" class="distribution"
-              data-confirm="Это действие необратимо."
+              data-locus-confirm="Это действие необратимо."
               th:action="@{${shell.carried('/taxonomy/' + selected.id.value + '/distribution')}}">
             <h4>Снять Тему с распределением Задач</h4>
             <p>Тема снимается вместе с разметкой: каждой её Задаче укажите
