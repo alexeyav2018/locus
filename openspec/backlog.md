@@ -115,7 +115,7 @@
 | `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | построено |
 | `double-confirm` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | построено |
-| `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | |
+| `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | построено |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
 | `foreign-object-card` | Т | — | — | M | нет | общее и личное | |
@@ -3078,6 +3078,13 @@ Unpoly — отсюда «первые несколько раз»: пока с�
 ---
 
 ### `rail-scroll-chaining` · Т · XS · не ломает
+
+> Построено 02.12.2026, версия 3.33.0: `overscroll-behavior: contain`
+> у `.rail` и, по связи карточки, у `.pane--list` в двух колонках —
+> design.md, Р2; тест
+> `TabletShellBrowserTest#scrollingTheRailOrTheListAtItsEdgeDoesNotScrollThePage`.
+> Change:
+> [2026-12-02-rail-scroll-chaining](changes/archive/2026-12-02-rail-scroll-chaining/).
 
 **Симптом.** Сеанс владельца на планшете 02.12.2026, версия 3.29.0:
 прокрутка полосы разделов (значков) у её края прокручивает основную
