@@ -209,6 +209,71 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
         }
     }
 
+    /**
+     * Признак готовности search-issue-bar-overflow (design.md, Р5): кнопки
+     * выдачи целиком в окне и над полосой разделов сразу после открытия
+     * поиска и после «Отмены» с формы выдачи — в обеих ориентациях
+     * и при крупном системном шрифте (корневой 24px, как крупный шрифт
+     * Android, раскладывает экран в одну колонку); полоса — одной строкой.
+     */
+    @Test
+    void issueButtonsAreInTheWindowAtOnce() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TaxonomyNodeId topic = library.topic();
+        for (int i = 0; i < 12; i++) {
+            library.problem(topic);
+        }
+        List<Orientation> windows = List.of(TabletBrowser.LANDSCAPE, SMALL, TabletBrowser.PORTRAIT,
+                new Orientation("large-font-landscape", 1280, 740),
+                new Orientation("large-font-portrait", 800, 1280));
+        for (Orientation orientation : windows) {
+            try (BrowserContext context = tablet.tablet(orientation)) {
+                if (orientation.name().startsWith("large-font")) {
+                    context.addInitScript("document.addEventListener('DOMContentLoaded', "
+                            + "() => { document.documentElement.style.fontSize = '24px'; })");
+                }
+                Page page = TabletBrowser.loggedIn(context, teacher);
+                page.navigate("/problems?node=" + topic.value());
+                page.waitForFunction("() => window.up !== undefined");
+                TabletBrowser.shot(page, orientation.name() + "-issue-bar");
+                assertIssueButtonsInTheWindow(page, orientation.name() + " после открытия");
+                if (!orientation.name().startsWith("large-font")) {
+                    Object bar = page.evaluate("""
+                            () => { const bar = document.querySelector('#issue').getBoundingClientRect();
+                                    const note = document.querySelector('#issue .issue-count').getBoundingClientRect();
+                                    const button = document.querySelector('#issue button').getBoundingClientRect();
+                                    return [bar.height, Math.abs((note.top + note.bottom) - (button.top + button.bottom)) / 2]; }""");
+                    List<?> sizes = (List<?>) bar;
+                    assertThat(((Number) sizes.get(0)).doubleValue()).as(orientation.name() + " высота полосы")
+                            .isLessThanOrEqualTo(90);
+                    assertThat(((Number) sizes.get(1)).doubleValue()).as(orientation.name() + " подпись и кнопки в ряд")
+                            .isLessThan(4);
+                }
+
+                page.locator("#issue button").filter(new Locator.FilterOptions().setHasText("Выдать ДЗ")).tap();
+                page.waitForURL(url -> url.contains("/assignments/new"));
+                page.locator("a.btn").filter(new Locator.FilterOptions().setHasText("Отмена")).tap();
+                page.waitForURL(url -> url.contains("/problems"));
+                page.locator("#issue button").first().waitFor();
+                page.waitForTimeout(300);
+                assertIssueButtonsInTheWindow(page, orientation.name() + " после «Отмены»");
+            }
+        }
+    }
+
+    /** Обе кнопки выдачи — целиком в окне и выше полосы разделов, если она внизу. */
+    private static void assertIssueButtonsInTheWindow(Page page, String where) {
+        Object outside = page.evaluate("""
+                () => { const rail = document.querySelector('.rail').getBoundingClientRect();
+                        const floor = rail.top > innerHeight / 2 ? rail.top : innerHeight;
+                        return [...document.querySelectorAll('#issue button')]
+                            .map(b => [b.textContent.trim(), b.getBoundingClientRect()])
+                            .filter(([t, r]) => r.top < 0 || r.bottom > floor + 0.5)
+                            .map(([t, r]) => t + ' ' + Math.round(r.top) + '..' + Math.round(r.bottom)
+                                + ' при низе ' + Math.round(floor)); }""");
+        assertThat((List<?>) outside).as(where).isEmpty();
+    }
+
     /** Те же отметки ведут ко второй кнопке — форме Разминки. */
     @Test
     void theSameMarksLeadToAWarmup() {

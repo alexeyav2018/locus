@@ -203,7 +203,7 @@
                считает locus.js (data-picked); без скрипта — подсказка. */-->
         <form class="issue-bar" method="get" th:action="@{/assignments/new}" id="issue" th:if="${teacher}">
             <input type="hidden" name="from" th:value="${shell.here}">
-            <p class="issue-count" data-picked="issue" aria-live="polite">Отметьте Задачи — выдача или Разминка пойдёт на следующем шаге.</p>
+            <p class="issue-count" data-picked="issue" aria-live="polite">Отметьте Задачи</p>
             <div class="issue-actions">
                 <button type="submit" class="btn-primary">Выдать ДЗ</button>
                 <button type="submit" th:formaction="@{/warmups/new}">Провести Разминку</button>
