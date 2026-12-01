@@ -752,7 +752,7 @@
             return field.type === 'checkbox' && field.checked;
         }).length;
         note.textContent = picked === 0
-            ? 'Отметьте Задачи — выдача или Разминка пойдёт на следующем шаге.'
+            ? 'Отметьте Задачи'
             : 'Отмечено: ' + picked;
     }
     onEach('[data-picked]', countPicked);

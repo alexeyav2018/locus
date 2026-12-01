@@ -295,8 +295,10 @@ up-progress-bar {
 .rail .logout .raillink { min-height: var(--tap); padding: 0.4rem 0.2rem; font-size: 0.72rem; color: var(--muted); }
 .workspace-main { min-width: 0; padding: 1rem 1.25rem 4rem; }
 /* Высота панели со своей прокруткой — окно без отступов основной области;
-   нижняя полоса разделов в книжной её уменьшает (search-results-right, Р3). */
-.workspace { --pane-height: calc(100dvh - 2rem); }
+   нижняя полоса разделов в книжной её уменьшает (search-results-right, Р3).
+   --rail-bottom — сколько окна снизу занимает полоса разделов: над ней
+   прилипает и полоса выдачи (search-issue-bar-overflow, Р3). */
+.workspace { --rail-bottom: 0px; --pane-height: calc(100dvh - 2rem - var(--rail-bottom)); }
 /* Страница одного предмета на рабочем месте — одной колонкой без панелей
    (design.md tablet-rest, Р3): прежняя .page внутри основной области,
    отступы которой уже даёт сама область. */
@@ -304,7 +306,7 @@ up-progress-bar {
 
 @media (orientation: portrait), (max-width: 599px) {
     .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-    .workspace { --pane-height: calc(100dvh - 3.5rem - var(--tap) - env(safe-area-inset-bottom)); }
+    .workspace { --rail-bottom: calc(1.5rem + var(--tap) + env(safe-area-inset-bottom)); }
     .rail {
         order: 2; top: auto; bottom: 0; height: auto; width: auto;
         flex-direction: row; align-items: stretch;
@@ -652,12 +654,16 @@ a.selected { background: var(--shared-soft); color: var(--shared); font-weight: 
 .pick input { width: 1.4rem; height: 1.4rem; margin: 0; cursor: pointer; accent-color: var(--personal); }
 .pick:has(:checked) { background: var(--personal-soft); border-color: var(--personal); }
 .pick:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Полоса выдачи — одной строкой: подпись и две кнопки в ряд, перенос —
+   только когда ряд не влезает (search-issue-bar-overflow, Р4). Прилипает
+   к низу окна над полосой разделов (Р3). */
 form#issue {
-    position: sticky; bottom: 0; z-index: 20; margin: 0 -0.25rem; padding: 0.75rem 0.25rem;
+    position: sticky; bottom: var(--rail-bottom, 0px); z-index: 20; margin: 0 -0.25rem; padding: 0.5rem 0.25rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
     background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(6px);
     border-top: 1px solid var(--border);
 }
-.issue-count { margin: 0 0 0.5rem; font-weight: 600; }
+.issue-count { flex: 1 1 auto; margin: 0; font-weight: 600; }
 .issue-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .picklist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.75rem; }
 
@@ -667,12 +673,20 @@ form#issue {
    в двух колонках они скрыты visibility, а не display, — так список
    сохраняет прокрутку (Р2). Секции высотой окна со своей прокруткой,
    полоса выдачи прилипает к низу найденного (Р3). */
-.panes--search { position: relative; flex-wrap: wrap; }
+.panes--search { position: relative; flex-wrap: wrap; row-gap: 0; }
 .panes--search > .pane--solo:not(:has(.card-body)) { display: none; }
 /* Одна колонка — переносом: сам .panes контейнерный запрос не стилизует,
    а секции с основой 100% ложатся друг под другом. */
+/* В одной колонке найденное под формами, и прилипшая полоса выдачи
+   не вышла бы из своего блока, начинающегося ниже окна, — кнопки
+   стояли бы под краем до прокрутки. Блоки найденного растворяются
+   (display: contents), родителем полосы становится весь экран поиска
+   от верха окна (search-issue-bar-overflow, Р1, Р2). */
 @container (max-width: 49.99rem) {
     .panes--search:has(> .pane--solo .card-body) > .pane:not(.pane--solo) { display: none; }
+    .panes--search > .pane--found, .panes--search > .pane--found > .found { display: contents; }
+    .panes--search > .pane--found > .found > * { flex: 1 1 100%; min-width: 0; }
+    .panes--search > .pane--list { margin-bottom: 1.25rem; }
 }
 @container (min-width: 50rem) {
     .panes--search > .pane--found { flex: 1 1 0; }
