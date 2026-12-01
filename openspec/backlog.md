@@ -121,7 +121,7 @@
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | построено |
 | `scope-color-heading` | Т | — | — | S | нет | общее и личное | построено |
 | `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | построено |
-| `show-trim-fit` | Т | — | — | M | нет | общее | |
+| `show-trim-fit` | Т | — | — | M | нет | общее | построено |
 | `foreign-object-card` | Т | — | — | M | нет | общее и личное | |
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
