@@ -114,7 +114,7 @@
 | `problem-search-by-numbers` | Т | `library-search` | — | M | нет | общее | ✅ |
 | `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | построено |
 | `double-confirm` | Т | — | — | XS | нет | не затрагивает | ✅ |
-| `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | |
+| `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | построено |
 | `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
@@ -3021,6 +3021,13 @@ request from POST /assignments/20/deletion: Network error`. Задевает
 ---
 
 ### `panes-slide-on-select` · Т · XS · не ломает
+
+> Построено 02.12.2026, версия 3.32.0: правила `up-progress-bar`
+> (цвет `--primary`) и `.up-focus-hidden` из `unpoly.css` перенесены
+> в `locus.css`, прочие правила не нужны — разбор в design.md, Р2;
+> тест `TabletStudentMasteryBrowserTest#aSlowAnswerDoesNotMoveThePanes`.
+> Change:
+> [2026-12-02-panes-slide-on-select](changes/archive/2026-12-02-panes-slide-on-select/).
 
 **Симптом.** Сеанс владельца на планшетах 01.12.2026, версия 3.29.0
 (запись экрана): при выборе Ученика в списке, Задачи в поиске и при

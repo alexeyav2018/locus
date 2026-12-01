@@ -569,6 +569,12 @@ native`: заголовкам `X-Forwarded-*` верят только от пр�
 и Unpoly как свой `up-confirm`. Атрибут Локуса теперь `data-locus-confirm`;
 `data-confirm` и `up-confirm` в шаблонах запрещает `NoForeignConfirmAttributeTest`.
 
+Затем `panes-slide-on-select` — дефект: на медленном ответе панели рабочего
+места «уезжали» и сжимались — полоса загрузки Unpoly без стилей `unpoly.css`
+ложилась в сетку каркаса и раздвигала колонку полосы разделов. Нужные правила
+`unpoly.css` (`up-progress-bar`, `.up-focus-hidden`) теперь в `locus.css`,
+сам он не подключается (`standards.md`, «Интерфейс»).
+
 **Не считай, что что-то из описанного реализовано.** Документы контекста
 описывают замысел; что система действительно умеет — только `openspec/specs/`,
 а там пока двадцать две возможности: `application-startup`, `users-and-roles`,

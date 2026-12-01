@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -213,6 +215,47 @@ class TabletStudentMasteryBrowserTest extends IntegrationTest {
             }
         }
     }
+
+    /**
+     * Медленный ответ на выбор Ученика (panes-slide-on-select, design.md Р3):
+     * полоса загрузки Unpoly закреплена вверху окна, а панели стоят на месте
+     * и прежней ширины, пока ответ не пришёл. Ответ держится перехватом
+     * маршрута, пока полоса не показана и не выросла, затем отпускается.
+     */
+    @Test
+    void aSlowAnswerDoesNotMoveThePanes() {
+        Scene scene = scene();
+        try (BrowserContext context = tablet.tablet(TabletBrowser.LANDSCAPE)) {
+            Page page = TabletBrowser.loggedIn(context, scene.teacher());
+            page.navigate("/students");
+            page.waitForFunction("() => window.up !== undefined");
+            Object before = page.evaluate(PANES_BOX);
+
+            AtomicReference<Route> held = new AtomicReference<>();
+            page.route("**/students/" + scene.first().value(), held::set);
+            page.locator("#student-" + scene.first().value() + " a").tap();
+            page.locator("up-progress-bar").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+            page.waitForFunction("() => document.querySelector('up-progress-bar').getBoundingClientRect().width > 50");
+            TabletBrowser.shot(page, "landscape-students-waiting");
+
+            assertThat(held.get()).as("ответ задержан").isNotNull();
+            assertThat(page.evaluate("() => getComputedStyle(document.querySelector('up-progress-bar')).position"))
+                    .as("полоса загрузки закреплена").isEqualTo("fixed");
+            assertThat(page.evaluate("() => document.querySelector('up-progress-bar').getBoundingClientRect().top"))
+                    .as("полоса загрузки у верхнего края").isEqualTo(0);
+            assertThat(page.evaluate(PANES_BOX)).as("панели на месте и прежней ширины").isEqualTo(before);
+
+            held.get().resume();
+            page.locator("#card h1").filter(new Locator.FilterOptions().setHasText(scene.firstName())).waitFor();
+            assertThat(page.evaluate(PANES_BOX)).as("после ответа панели на месте").isEqualTo(before);
+        }
+    }
+
+    /** Положение и ширина {@code .panes}, округлённые до пикселя. */
+    private static final String PANES_BOX = """
+            () => { const r = document.querySelector('.panes').getBoundingClientRect();
+                    return [Math.round(r.left), Math.round(r.width)]; }
+            """;
 
     /** Список, карточка, Владение и Группы не прокручиваются вбок. */
     @Test
