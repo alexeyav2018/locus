@@ -575,6 +575,10 @@ native`: заголовкам `X-Forwarded-*` верят только от пр�
 `unpoly.css` (`up-progress-bar`, `.up-focus-hidden`) теперь в `locus.css`,
 сам он не подключается (`standards.md`, «Интерфейс»).
 
+Затем `rail-scroll-chaining` — дефект: прокрутка полосы разделов у её края
+уводила страницу. У `.rail` и у левой панели `.pane--list` в двух колонках —
+`overscroll-behavior: contain`.
+
 **Не считай, что что-то из описанного реализовано.** Документы контекста
 описывают замысел; что система действительно умеет — только `openspec/specs/`,
 а там пока двадцать две возможности: `application-startup`, `users-and-roles`,
