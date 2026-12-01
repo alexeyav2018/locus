@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--/*
-    Левая панель: ветвь дерева, вызывающая сама себя — дерево произвольной
+    Левая панель рубрикатора: ветвь дерева, вызывающая сама себя — дерево произвольной
     глубины иначе не показать. Здесь только структура: имена узлов и их
     вложенность. Действия живут в правой панели и относятся к выбранному узлу;
     формы, вставленные между узлами, прятали бы структуру, ради которой
@@ -33,9 +33,14 @@
     </li>
 </ul>
 
+<!--/* Узел меняет только карточку справа и адрес (design.md tablet-rest, Р2):
+       дерево с раскрытыми ветвями остаётся. Выбранный — aria-current от сервера,
+       после подмены — up-current от up-nav дерева. */-->
 <a th:fragment="link(branch)"
    th:href="@{${shell.carried('/taxonomy?node=' + branch.node.id.value)}}"
    th:classappend="${branch.node.id.value == selectedId} ? 'selected'"
+   th:attr="aria-current=${branch.node.id.value == selectedId} ? 'page'"
+   up-target="#card" up-history="true"
    th:text="${branch.node.name}">Алгебра</a>
 </body>
 </html>

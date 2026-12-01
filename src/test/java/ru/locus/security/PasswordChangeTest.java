@@ -46,6 +46,20 @@ class PasswordChangeTest extends IntegrationTest {
                 .isEqualTo(200);
     }
 
+    /** Форма смены пароля у вошедшего — на полосе рабочего места (design.md tablet-rest, Р7). */
+    @Test
+    void passwordFormOfALoggedInUserIsOnTheRail() {
+        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        Browser browser = new Browser(port);
+        browser.logIn(account.login(), account.password());
+
+        assertThat(browser.get("/password").body())
+                .contains("<body class=\"workspace\"")
+                .contains("class=\"rail\"")
+                .contains("class=\"workspace-main\"")
+                .doesNotContain("class=\"topbar\"");
+    }
+
     /**
      * Сценарий «Попытка обойти смену пароля»: страница Администратора
      * запрашивается напрямую, минуя ссылки, и роли её допускают.

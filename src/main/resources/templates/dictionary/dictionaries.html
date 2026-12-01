@@ -18,10 +18,12 @@
         решается, — показать или нет.
     */-->
 </head>
-<body>
-<th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page">
-<!--/* Словари — раздел шапки: «назад» есть, только когда сюда пришли
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="page">
+<!--/* Словари — раздел полосы (design.md tablet-rest, Р7: та же разметка
+       одной колонкой, формы Администратора — обычной отправкой): «назад» есть, только когда сюда пришли
        ссылкой с возвратом, и он переживает выбор записи и действия (ADR-0060). */-->
 <p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
 <div class="page-head">
@@ -152,6 +154,7 @@
             </details>
         </div>
     </div>
+</div>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>

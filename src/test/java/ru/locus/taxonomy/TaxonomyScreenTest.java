@@ -170,6 +170,48 @@ class TaxonomyScreenTest extends IntegrationTest {
                 .contains("Завести корневой узел");
     }
 
+    /**
+     * Рубрикатор на каркасе рабочего места (design.md tablet-rest, Р2):
+     * дерево — левая панель, выбранный узел — карточка справа, ссылки узлов
+     * меняют только карточку и отмечают выбранный.
+     */
+    @Test
+    void selectedNodeIsTheCardRightOfTheTree() {
+        TaxonomyNodeId root = nodes.create(unique("Алгебра"), null);
+        TaxonomyNodeId topic = nodes.create(unique("Уравнения"), root);
+
+        String body = loggedIn(Role.TEACHER).get("/taxonomy?node=" + topic.value()).body();
+
+        assertThat(body).as("полоса вместо шапки").contains("class=\"rail\"").doesNotContain("class=\"topbar\"");
+        int list = body.indexOf("pane pane--list");
+        int card = body.indexOf("id=\"card\"");
+        assertThat(list).as("дерево слева").isPositive();
+        assertThat(card).as("карточка справа").isGreaterThan(list);
+        assertThat(body.substring(list, card)).as("дерево — в левой панели").contains(anchor(topic));
+        assertThat(body.substring(card))
+                .as("узел — в карточке с «К списку»")
+                .contains("class=\"card-body\"")
+                .contains("← К списку")
+                .contains("Задачи Темы");
+        int at = body.indexOf(link(topic));
+        String tag = body.substring(at, body.indexOf('>', at));
+        assertThat(tag)
+                .as("ссылка узла меняет только карточку, выбранный отмечен")
+                .contains("aria-current=\"page\"")
+                .contains("up-target=\"#card\"")
+                .contains("up-history=\"true\"");
+    }
+
+    /** Без выбранного узла карточка пуста — в одну панель виден список. */
+    @Test
+    void withoutASelectedNodeTheCardIsEmpty() {
+        nodes.create(unique("Алгебра"), null);
+
+        String body = loggedIn(Role.TEACHER).get("/taxonomy").body();
+
+        assertThat(body).contains("Выберите узел слева").doesNotContain("class=\"card-body\"");
+    }
+
     /** Сценарий «Выбран узел, которого больше нет». */
     @Test
     void selectingAVanishedNodeStillShowsTheTree() {

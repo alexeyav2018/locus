@@ -54,4 +54,30 @@ class ServerRenderedPageTest extends IntegrationTest {
                 .contains(account.login())
                 .doesNotContain("th:text");
     }
+
+    /**
+     * Главная — на полосе рабочего места одной колонкой; пункт «Главная»
+     * меняет основную область без перезагрузки, а «Сменить пароль»
+     * и «Выйти» — только на полосе (design.md tablet-rest, Р4).
+     */
+    @Test
+    void homeIsOnTheRailInOneColumn() {
+        TestAccounts.Account account = accounts.settled(ru.locus.user.Role.TEACHER);
+        Browser browser = new Browser(port);
+        browser.logIn(account.login(), account.password());
+
+        String home = browser.get("/").body();
+
+        assertThat(home)
+                .contains("<body class=\"workspace\"")
+                .contains("class=\"rail\"")
+                .contains("class=\"workspace-main\"")
+                .doesNotContain("class=\"topbar\"")
+                .doesNotContain("class=\"panes\"")
+                .doesNotContain(">Сменить пароль</a>");
+        assertThat(home.indexOf("action=\"/logout\""))
+                .as("форма выхода одна").isEqualTo(home.lastIndexOf("action=\"/logout\""));
+        assertThat(home).containsPattern(
+                "<a class=\"raillink[^\"]*\" href=\"/\"[^>]*up-follow=\"true\"[^>]*up-target=\"main\"");
+    }
 }
