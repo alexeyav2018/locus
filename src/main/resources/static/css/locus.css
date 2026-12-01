@@ -241,6 +241,17 @@ a:hover { color: var(--primary-hover); }
     display: grid; grid-template-columns: auto minmax(0, 1fr);
     min-height: 100vh; min-height: 100dvh;
 }
+
+/* Нужные правила unpoly.css — сам он не подключается (ADR-0066;
+   design.md panes-slide-on-select, Р2). Полоса загрузки, которую Unpoly
+   вставляет в body на медленном ответе, без своего положения стала бы
+   элементом сетки .workspace и раздвинула бы колонку полосы разделов. */
+up-progress-bar {
+    position: fixed; top: 0; left: 0; z-index: 999999999;
+    height: 3px; background-color: var(--primary);
+}
+/* Новая панель получает фокус после подмены; не с клавиатуры — без рамки. */
+.up-focus-hidden:focus-visible { outline-color: transparent !important; outline-style: none !important; }
 .rail {
     position: sticky; top: 0; z-index: 50;
     height: 100vh; height: 100dvh; width: 5.75rem;
