@@ -19,13 +19,12 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<main id="main" class="page page--medium" th:classappend="${shell?.areaClass()}">
 <p class="back" th:if="${material}"><a th:href="@{${shell.backOr('/theory/' + material.id.value)}}">← К материалу</a></p>
 <p class="back" th:unless="${material}"><a th:href="@{${shell.backOr('/taxonomy')}}">← К рубрикатору</a></p>
 <div class="page-head">
     <h1 th:if="${material}" th:text="${material.title}">Тригонометрические тождества</h1>
     <h1 th:unless="${material}">Новый Теоретический материал</h1>
-    <span class="scope scope--shared">Общая библиотека</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Теоретическому материалу нужен файл либо ссылка</p>

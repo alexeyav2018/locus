@@ -58,7 +58,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes"
      th:with="base='/works?assignment=' + ${listed.assignment.id.value}">
 <section class="pane pane--list">
@@ -71,7 +71,6 @@
                 <!--/* «Не сдано» — одним словом в одном th:text, как на странице Задания. */-->
                 <span class="badge badge--bad" th:if="${listed.notSubmitted}" th:text="'не сдано'">не сдано</span></p>
         </div>
-        <span class="scope scope--personal">Мой кабинет</span>
     </div>
 
     <p class="alert" role="alert" th:if="${error != null and selected == null}" th:text="${error}">Файлы слишком велики</p>

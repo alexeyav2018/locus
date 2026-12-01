@@ -24,7 +24,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <!--/* Полосой и одной колонкой; раздел не в WORKSPACE_SECTIONS, а при
        самообновлении все пункты полосы — обычные ссылки: подмена main
        не принесла бы meta refresh и не сняла бы его таймер
@@ -37,7 +37,6 @@
         <p class="muted small" th:if="${availability.available}"
            th:text="'Помощник доступен: Claude Code ' + ${availability.version}">Помощник доступен: Claude Code 2.1.309</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <div class="alert" role="alert" th:unless="${availability.available}">

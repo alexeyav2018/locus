@@ -41,13 +41,12 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<main id="main" class="page page--medium" th:classappend="${shell?.areaClass()}">
 <p class="back" th:if="${problem}"><a th:href="@{${shell.backOr('/problems/' + problem.id.value)}}">← К Задаче</a></p>
 <p class="back" th:unless="${problem}"><a th:href="@{${shell.backOr('/taxonomy')}}">← К рубрикатору</a></p>
 <div class="page-head">
     <h1 th:if="${problem}" th:text="'Задача № ' + ${problem.number}">Задача № 12</h1>
     <h1 th:unless="${problem}">Новая Задача</h1>
-    <span class="scope scope--shared">Общая библиотека</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Задаче нужен хотя бы один Метод</p>

@@ -32,7 +32,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{assignment/summary :: pane(${listed.assignment.id})}"></section>
 <section class="pane pane--card" id="card">
@@ -45,7 +45,6 @@
         <p class="lead">Ученик: <a th:href="@{/students/{id}(id=${listed.assignment.student.value})}"
                                  th:text="${listed.studentName}">Иванов Пётр</a></p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Срок Задания обязателен</p>

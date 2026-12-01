@@ -13,7 +13,7 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<main id="main" class="page page--medium" th:classappend="${shell?.areaClass()}">
 <p class="back"><a th:href="@{${shell.backOr('/assistant')}}">← К Помощнику</a></p>
 <div class="page-head">
     <div>
@@ -21,7 +21,6 @@
         <p class="lead">Что распознал Помощник и что ждёт вычитки. Сохранённый Задачей черновик
             отсюда уходит, брошенный — по сроку, все — при перезапуске Локуса.</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert alert--notice" role="status" th:if="${created != null}">

@@ -84,6 +84,9 @@ public class ShellAdvice {
      * @param administrator показывать ли раздел учётных записей
      * @param teacher       показывать ли личный контур
      * @param section       открытый раздел — по нему подсвечивается пункт
+     * @param area          область экрана — {@code shared}, {@code personal}
+     *                      либо {@code null} у экрана без единой области;
+     *                      по ней окрашен заголовок (scope-color-heading)
      * @param back          проверенный адрес возврата из параметра {@code from}
      *                      либо {@code null}
      * @param here          адрес текущей страницы вместе с запросом — его несут
@@ -96,7 +99,7 @@ public class ShellAdvice {
      *                      тот, чьё действие отклонено, а не все сразу
      */
     public record Shell(String login, boolean administrator, boolean teacher, String section,
-                        String back, String here, String posted,
+                        String area, String back, String here, String posted,
                         java.util.Map<String, String> params) {
 
         /**
@@ -124,6 +127,16 @@ public class ShellAdvice {
             return "students".equals(section)
                     ? own + " " + Addresses.MASTERY + " " + Addresses.MASTERY + "?*"
                     : own;
+        }
+
+        /**
+         * Класс основной области {@code <main>} по области экрана: им
+         * {@code locus.css} окрашивает заголовок экрана синим или зелёным
+         * (scope-color-heading, Р2). У экрана без области — {@code null},
+         * и {@code th:classappend} ничего не добавляет.
+         */
+        public String areaClass() {
+            return area == null ? null : "area--" + area;
         }
 
         /** Куда ведёт «назад»: на пришедший адрес, а без него — на раздел по умолчанию. */
@@ -191,6 +204,7 @@ public class ShellAdvice {
                         account.hasRole(Role.ADMINISTRATOR),
                         account.hasRole(Role.TEACHER),
                         sectionOf(request),
+                        areaOf(request.getRequestURI()),
                         ReturnTo.safe(parameter(request, "from")).orElse(null),
                         isPost(request) ? null : here(request),
                         isPost(request) ? request.getRequestURI() : null,
@@ -238,6 +252,33 @@ public class ShellAdvice {
         String query = request.getQueryString();
         String address = query == null ? request.getRequestURI() : request.getRequestURI() + "?" + query;
         return ReturnTo.safe(address).orElse(null);
+    }
+
+    /**
+     * Область экрана по адресу (scope-color-heading, Р1). Не из раздела:
+     * раздел «Задачи» смешанный — вычитка Черновиков личная у загрузившего.
+     * Главная, строка перехода, учётные записи, смена пароля, просмотр файла
+     * и ошибки — без области: на них смешано или ничьё.
+     */
+    static String areaOf(String path) {
+        if (under(path, Addresses.PROBLEM_INTAKE)) {
+            return "personal";
+        }
+        if (under(path, Addresses.TAXONOMY) || under(path, Addresses.THEORY)
+                || under(path, Addresses.PROBLEMS) || under(path, Addresses.DICTIONARIES)) {
+            return "shared";
+        }
+        if (under(path, Addresses.STUDENTS) || under(path, Addresses.MASTERY) || under(path, Addresses.WORKS)
+                || under(path, Addresses.GROUPS) || under(path, Addresses.ASSIGNMENTS)
+                || under(path, Addresses.WARMUPS) || under(path, Addresses.SCHEDULE)
+                || under(path, Addresses.ASSISTANT)) {
+            return "personal";
+        }
+        return null;
+    }
+
+    private static boolean under(String path, String prefix) {
+        return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
     private static String sectionOf(HttpServletRequest request) {

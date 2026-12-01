@@ -25,7 +25,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
 <section class="pane pane--card" id="card">
@@ -45,7 +45,6 @@
             <a th:href="@{/groups/{id}(id=${lesson.group.value},from=${shell.here})}"
                up-target="main" up-history="true" th:text="${listed.addresseeName}">9Б</a></p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Укажите дату, с которой правка действует</p>

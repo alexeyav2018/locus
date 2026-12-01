@@ -22,7 +22,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section class="pane pane--list" th:fragment="pane(selected)">
     <div class="page-head">
@@ -31,7 +31,6 @@
             <h2 th:unless="${selected == null}">Группы</h2>
             <p class="lead">Списки Учеников для общей выдачи Заданий.</p>
         </div>
-        <span class="scope scope--personal">Мой кабинет</span>
     </div>
 
     <p class="alert" role="alert" th:if="${error} and ${selected == null}" th:text="${error}">Группа с таким именем у вас уже есть</p>

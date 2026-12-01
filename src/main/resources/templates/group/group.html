@@ -24,7 +24,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{group/list :: pane(${group.id})}"></section>
 <section class="pane pane--card" id="card">
@@ -32,7 +32,6 @@
 <p class="to-list"><a th:href="@{/groups}" up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <h1 th:text="${group.name}">9Б</h1>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Группа с таким именем у вас уже есть</p>

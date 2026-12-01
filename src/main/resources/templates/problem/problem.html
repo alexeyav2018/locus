@@ -12,7 +12,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <!--/* Страница одного предмета — полосой и одной колонкой, без панелей:
        список, из которого пришли, у каждой свой, и «назад» ведёт к нему
        по from (design.md tablet-rest, Р3). */-->
@@ -26,7 +26,6 @@
                (ADR-0055). Признак — само отсутствие текста, не флаг. */-->
         <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
     </div>
-    <span class="scope scope--shared">Общая библиотека</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Задача уже используется</p>

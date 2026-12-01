@@ -36,7 +36,7 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page">
+<main id="main" class="page" th:classappend="${shell?.areaClass()}">
 <p class="back"><a th:href="@{${shell.backOr('/problems/intake')}}">← К черновикам</a></p>
 <div class="page-head">
     <div>
@@ -44,7 +44,6 @@
         <p class="lead" th:text="(${draft.changedBy.name() == 'ASSISTANT'} ? 'изменён Помощником' : 'изменён вами')
                 + ', ' + ${#temporals.format(changedAt, 'dd.MM.yyyy HH:mm')}">изменён Помощником, 24.10.2026 18:40</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Задаче нужен хотя бы один Метод</p>

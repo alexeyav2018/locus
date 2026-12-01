@@ -30,7 +30,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section class="pane pane--list" th:fragment="pane(selected, view)">
     <p class="back" th:if="${shell.back}"><a th:href="@{${shell.back}}">← Назад</a></p>
@@ -40,7 +40,6 @@
             <h2 th:unless="${selected == null}" th:text="${query.withdrawn} ? 'Ученики — выбывшие' : 'Ученики'">Ученики</h2>
             <p class="lead">Ваши Ученики. Другие Учителя их не видят.</p>
         </div>
-        <span class="scope scope--personal">Мой кабинет</span>
     </div>
 
     <p class="alert" role="alert" th:if="${error} and ${selected == null}" th:text="${error}">Имя Ученика не может быть пустым</p>
