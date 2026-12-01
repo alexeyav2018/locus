@@ -119,7 +119,7 @@
 | `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | построено |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | построено |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | построено |
-| `scope-color-heading` | Т | — | — | S | нет | общее и личное | |
+| `scope-color-heading` | Т | — | — | S | нет | общее и личное | построено |
 | `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | |
 | `show-trim-fit` | Т | — | — | M | нет | общее | |
 | `foreign-object-card` | Т | — | — | M | нет | общее и личное | |
