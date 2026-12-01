@@ -393,6 +393,57 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
                 second, problems.findById(second).orElseThrow().number());
     }
 
+    /**
+     * Сценарий «Оставленное состояние переживает поиск и выбор Задачи»
+     * (search-blocks-remember): учитель свернул номера и раскрыл условия,
+     * которые сервер после поиска сворачивает, — после поиска, Задачи,
+     * «← Назад» и перезагрузки оба блока такие, какими он их оставил.
+     */
+    @Test
+    void searchBlocksKeepWhatTheTeacherLeft() {
+        Scene scene = scene();
+        TaxonomyNodeId topic = problems.findById(scene.first()).orElseThrow().topics().get(0);
+        try (BrowserContext context = tablet.tablet(TabletBrowser.LANDSCAPE)) {
+            Page page = TabletBrowser.loggedIn(context, scene.teacher());
+            page.navigate("/problems?node=" + topic.value());
+            page.waitForFunction("() => window.up !== undefined");
+            Locator numbers = page.locator("details[data-remember=search-numbers]");
+            Locator conditions = page.locator("details[data-remember=search-conditions]");
+            assertThat(isOpen(numbers)).as("номера без запомненного — раскрыты").isTrue();
+            assertThat(isOpen(conditions)).as("условия после поиска — свёрнуты сервером").isFalse();
+
+            numbers.locator("summary").tap();
+            conditions.locator("summary").tap();
+            assertThat(isOpen(numbers)).isFalse();
+            assertThat(isOpen(conditions)).isTrue();
+
+            // Unpoly заменит панели новым куском: ждём, пока прежний блок уйдёт.
+            numbers.evaluate("block => { block.dataset.stale = 'да'; }");
+            conditions.locator("button[type=submit]").tap();
+            page.waitForFunction("() => !document.querySelector('[data-remember=search-numbers]').dataset.stale");
+            page.locator("#found-" + scene.first().value()).waitFor();
+            assertThat(isOpen(numbers)).as("после поиска").isFalse();
+            assertThat(isOpen(conditions)).as("после поиска").isTrue();
+
+            page.locator("#found-" + scene.first().value() + " a").tap();
+            page.waitForURL(url -> url.contains("problem=" + scene.first().value()));
+            page.locator("#card .to-list a").tap();
+            page.locator("#found-" + scene.first().value()).waitFor();
+            assertThat(isOpen(numbers)).as("после Задачи").isFalse();
+            assertThat(isOpen(conditions)).as("после Задачи").isTrue();
+
+            page.reload();
+            page.waitForFunction("() => window.up !== undefined");
+            assertThat(isOpen(numbers)).as("после перезагрузки").isFalse();
+            assertThat(isOpen(conditions)).as("после перезагрузки").isTrue();
+            TabletBrowser.shot(page, "landscape-search-blocks-remembered");
+        }
+    }
+
+    private static boolean isOpen(Locator block) {
+        return (Boolean) block.evaluate("block => block.open");
+    }
+
     /** Поиск по номерам обеих Задач формой «Номера Задач», как человек. */
     private static Page searched(Page page, Scene scene) {
         page.navigate("/problems");
