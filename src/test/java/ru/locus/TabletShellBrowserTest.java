@@ -276,6 +276,44 @@ class TabletShellBrowserTest extends IntegrationTest {
         }
     }
 
+    /**
+     * Прокрутка полосы разделов и левой панели у их края не уходит странице
+     * (rail-scroll-chaining, design.md Р3). Окно ниже обычного, чтобы полоса
+     * не помещалась; страница и список удлинены вставкой, чтобы им было куда
+     * прокручиваться при любом наборе данных. Область долистывается до конца,
+     * колесо над ней листает дальше — прокрутка страницы прежняя.
+     */
+    @Test
+    void scrollingTheRailOrTheListAtItsEdgeDoesNotScrollThePage() {
+        try (BrowserContext context = tablet.tablet(new Orientation("landscape-low", 1280, 600))) {
+            Page page = TabletBrowser.loggedIn(context, teacher);
+            page.navigate("/assignments/" + first.value());
+            page.evaluate("""
+                    () => {
+                        const tall = () => Object.assign(document.createElement('div'), {style: 'height: 3000px'});
+                        document.querySelector('#card').append(tall());
+                        document.querySelector('.pane--list').append(tall());
+                    }""");
+
+            for (String area : List.of("nav.rail", ".pane--list")) {
+                page.evaluate("() => window.scrollTo(0, 0)");
+                Object scrollable = page.evaluate(
+                        "s => { const e = document.querySelector(s); return e.scrollHeight > e.clientHeight; }", area);
+                assertThat(scrollable).as(area + " прокручивается сама").isEqualTo(true);
+                page.evaluate("s => { const e = document.querySelector(s); e.scrollTop = e.scrollHeight; }", area);
+
+                BoundingBox box = page.locator(area).boundingBox();
+                page.mouse().move(box.x + box.width / 2, box.y + Math.min(box.height, 600) / 2);
+                page.mouse().wheel(0, 600);
+                page.waitForTimeout(500);
+
+                assertThat(page.evaluate("() => window.scrollY")).as(area + ": страница не прокрутилась")
+                        .isEqualTo(0);
+            }
+            TabletBrowser.shot(page, "landscape-low-rail-scrolled");
+        }
+    }
+
     /** Видимые элементы по выборке, у которых меньшая сторона меньше {@link #TAP}. */
     @SuppressWarnings("unchecked")
     private static List<String> tooSmall(Page page, String selector) {

@@ -257,6 +257,8 @@ up-progress-bar {
     height: 100vh; height: 100dvh; width: 5.75rem;
     display: flex; flex-direction: column; gap: 0.15rem;
     padding: 0.5rem 0.35rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+    /* У края прокрутка не уходит странице, по обеим осям (rail-scroll-chaining). */
+    overscroll-behavior: contain;
     background: var(--surface); border-right: 1px solid var(--border);
 }
 .rail::-webkit-scrollbar { display: none; }
@@ -330,6 +332,7 @@ up-progress-bar {
     .pane--list {
         flex: 0 0 22rem; position: sticky; top: 1rem;
         max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
+        overscroll-behavior: contain;
     }
     .to-list { display: none; }
 }
