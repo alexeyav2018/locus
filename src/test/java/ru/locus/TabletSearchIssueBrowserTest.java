@@ -7,6 +7,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -27,8 +28,10 @@ import ru.locus.user.Role;
 
 /**
  * Поиск Задач и выдача на каркасе рабочего места в эмуляции планшета
- * (design.md tablet-search-issue, Р6): поиск по номерам, касание
- * найденного меняет карточку без перезагрузки и не трогает отметок,
+ * (design.md tablet-search-issue, Р6; search-results-right, Р7): поиск
+ * по номерам, найденное справа от форм, касание найденного открывает
+ * Задачу во всю ширину без перезагрузки и не трогает отметок, «← Назад»
+ * возвращает к тому же найденному с той же прокруткой,
  * «Отмечено: N», «Выдать ДЗ» ведёт к форме с отмеченными и выдаёт
  * Ученику, «Провести Разминку» — к форме Разминки; отметки — цель
  * пальцу не меньше 44 px; вбок ничего не прокручивается.
@@ -42,7 +45,10 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
     /** Наименьшая цель касания (ux-concept.md, §7; {@code --tap} в locus.css). */
     private static final double TAP = 44;
 
-    private static final List<Orientation> BOTH = List.of(TabletBrowser.LANDSCAPE, TabletBrowser.PORTRAIT);
+    /** Альбомная меньшего планшета — из признака готовности search-results-right. */
+    private static final Orientation SMALL = new Orientation("small-landscape", 1152, 720);
+
+    private static final List<Orientation> BOTH = List.of(TabletBrowser.LANDSCAPE, SMALL, TabletBrowser.PORTRAIT);
 
     @LocalServerPort
     private int port;
@@ -100,11 +106,11 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
                 assertThat(page.evaluate("() => window.locusMark")).as(orientation.name())
                         .isEqualTo("не перезагружалась");
 
-                if (orientation == TabletBrowser.PORTRAIT) {
-                    // Одна панель: карточка заменила список, возврат — «К списку».
-                    page.locator("#card .to-list a").tap();
-                    page.locator("#found-" + scene.first().value()).waitFor();
-                }
+                // Задача закрыла найденное в любой раскладке, возврат — «← Назад».
+                assertThat(page.locator("#found-" + scene.first().value()).isVisible()).as(orientation.name())
+                        .isFalse();
+                page.locator("#card .to-list a").tap();
+                page.locator("#found-" + scene.first().value()).waitFor();
                 assertThat(page.locator("#problem-" + scene.first().value()).isChecked()).isTrue();
                 assertThat(page.locator("#problem-" + scene.second().value()).isChecked()).isTrue();
                 assertThat(page.locator("[data-picked=issue]").textContent()).isEqualTo("Отмечено: 2");
@@ -129,6 +135,77 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
                 assertThat(issued).as(orientation.name()).hasSize(1);
                 assertThat(issued.get(0).problems()).containsExactlyInAnyOrder(scene.first(), scene.second());
             }
+        }
+    }
+
+    /**
+     * Признак готовности search-results-right в 1152×720: найденное
+     * правее форм, в его секции видно не меньше трёх строк; Задача —
+     * во всю ширину рабочей области, секции под ней не видны; «← Назад»
+     * возвращает те же отметки и ту же прокрутку списка без перезагрузки;
+     * полоса выдачи — в секции найденного.
+     */
+    @Test
+    void foundOnTheRightAndTheProblemWholeWidth() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TaxonomyNodeId topic = library.topic();
+        List<ProblemId> found = new ArrayList<>();
+        found.add(library.renderableProblem(topic));
+        for (int i = 0; i < 9; i++) {
+            found.add(library.problem(topic));
+        }
+        ProblemId opened = found.get(0);
+        ProblemId far = found.get(found.size() - 1);
+        try (BrowserContext context = tablet.tablet(SMALL)) {
+            Page page = TabletBrowser.loggedIn(context, teacher);
+            page.navigate("/problems?node=" + topic.value());
+            page.waitForFunction("() => window.up !== undefined");
+            page.evaluate("() => { window.locusMark = 'не перезагружалась'; }");
+            TabletBrowser.shot(page, SMALL.name() + "-search-found");
+
+            Locator forms = page.locator(".pane--list");
+            Locator results = page.locator(".pane--found");
+            assertThat(results.boundingBox().x).as("найденное правее форм")
+                    .isGreaterThanOrEqualTo(forms.boundingBox().x + forms.boundingBox().width);
+            assertThat(results.locator("#issue button").count()).as("полоса выдачи в секции найденного")
+                    .isEqualTo(2);
+            Object whole = page.evaluate("""
+                    () => { const pane = document.querySelector('.pane--found').getBoundingClientRect();
+                            const bar = document.querySelector('#issue').getBoundingClientRect();
+                            const bottom = Math.min(pane.bottom, bar.top, window.innerHeight);
+                            return [...document.querySelectorAll('.pane--found .pickrow')]
+                                .map(row => row.getBoundingClientRect())
+                                .filter(r => r.top >= pane.top && r.bottom <= bottom).length; }""");
+            assertThat(((Number) whole).intValue()).as("строк найденного видно целиком")
+                    .isGreaterThanOrEqualTo(3);
+
+            pick(page, opened);
+            pick(page, far);
+            Locator row = page.locator("#found-" + opened.value() + " a");
+            row.scrollIntoViewIfNeeded();
+            Object scrolled = page.evaluate("() => document.querySelector('.pane--found').scrollTop");
+            assertThat(((Number) scrolled).doubleValue()).as("список прокручен").isPositive();
+
+            row.tap();
+            page.waitForURL(url -> url.contains("problem=" + opened.value()));
+            page.locator("#card .card-body").waitFor();
+            TabletBrowser.shot(page, SMALL.name() + "-search-problem");
+            assertThat(page.locator("#card").boundingBox().width).as("Задача во всю ширину рабочей области")
+                    .isGreaterThanOrEqualTo(page.locator(".panes").boundingBox().width - 1);
+            assertThat(results.isVisible()).as("найденное под Задачей не видно").isFalse();
+            assertThat(forms.isVisible()).as("формы под Задачей не видны").isFalse();
+
+            page.locator("#card .to-list a").tap();
+            page.locator("#card .card-body").waitFor(new Locator.WaitForOptions()
+                    .setState(WaitForSelectorState.DETACHED));
+            results.waitFor();
+            assertThat(page.evaluate("() => document.querySelector('.pane--found').scrollTop"))
+                    .as("та же прокрутка").isEqualTo(scrolled);
+            assertThat(page.locator("#problem-" + opened.value()).isChecked()).isTrue();
+            assertThat(page.locator("#problem-" + far.value()).isChecked()).isTrue();
+            assertThat(page.locator("[data-picked=issue]").textContent()).isEqualTo("Отмечено: 2");
+            assertThat(page.evaluate("() => window.locusMark")).isEqualTo("не перезагружалась");
+            assertThat(page.url()).doesNotContain("problem=");
         }
     }
 

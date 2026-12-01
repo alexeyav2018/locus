@@ -116,7 +116,7 @@
 | `double-confirm` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | построено |
 | `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | построено |
-| `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | |
+| `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | построено |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
 | `scope-color-heading` | Т | — | — | S | нет | общее и личное | |

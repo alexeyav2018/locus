@@ -355,13 +355,14 @@ class ProblemSearchScreenTest extends IntegrationTest {
     }
 
     /**
-     * Сценарий «Задача справа, найденное слева» (tablet-search-issue, Р1):
-     * выбранная Задача — тот же адрес поиска с {@code problem}; справа её
+     * Сценарии «Задача во всю ширину» и «Найденное справа, формы слева»
+     * (search-results-right, Р1, Р4): выбранная Задача — тот же адрес
+     * поиска с {@code problem}, своей секцией после форм и найденного; в ней
      * условие картинками страниц, «Показать ученику», а решение только
-     * ссылкой; слева то же найденное.
+     * ссылкой; найденное — справа от форм, своей секцией с полосой выдачи.
      */
     @Test
-    void chosenProblemOpensOnTheRightAndTheFoundStayOnTheLeft() {
+    void chosenProblemOpensWholeWidthAndTheFoundStayBeneath() {
         TaxonomyNodeId topic = library.topic();
         ProblemId chosen = problems.create(ExamPart.SECOND,
                 List.of(topic), List.of(library.method()), List.of(),
@@ -382,10 +383,16 @@ class ProblemSearchScreenTest extends IntegrationTest {
                 .as("решение рядом с условием не рисуется — только ссылкой")
                 .doesNotContain("/solution/pages/")
                 .contains("href=\"/problems/" + chosen.value() + "/solution?from=")
-                .as("«К списку» — тот же поиск без выбранной Задачи")
+                .as("«← Назад» — тот же поиск без выбранной Задачи")
+                .contains("← Назад")
                 .contains("href=\"/problems?node=" + topic.value() + "\"");
-        assertThat(list).contains("№ " + other.value()).contains("№ " + chosen.value())
-                .contains("Найдено Задач: 2");
+        String forms = list.substring(0, list.indexOf("pane--found"));
+        String found = list.substring(list.indexOf("pane--found"));
+        assertThat(forms).contains("search-numbers").doesNotContain("Найдено Задач");
+        assertThat(found).contains("№ " + other.value()).contains("№ " + chosen.value())
+                .contains("Найдено Задач: 2")
+                .as("полоса выдачи — в секции найденного")
+                .contains("id=\"issue\"");
     }
 
     /** Сценарий «Задача справа при поиске по номерам». */
@@ -404,7 +411,7 @@ class ProblemSearchScreenTest extends IntegrationTest {
                 .contains("<h2>№ " + two.value() + "</h2>");
     }
 
-    /** Сценарии «Без выбора карточка пуста» и «Выбранной Задачи нет в библиотеке». */
+    /** Сценарии «Без выбора Задача не открыта» и «Выбранной Задачи нет в библиотеке» (Р5). */
     @Test
     void withoutAChoiceOrWithAnUnknownOneTheCardIsEmpty() {
         TaxonomyNodeId topic = library.topic();
@@ -415,7 +422,7 @@ class ProblemSearchScreenTest extends IntegrationTest {
             String page = teacher().get(address).body();
 
             assertThat(page).as(address)
-                    .contains("Выберите Задачу слева")
+                    .doesNotContain("Выберите Задачу слева")
                     .doesNotContain("class=\"card-body\"")
                     .contains("№ " + problem.value());
         }
