@@ -575,7 +575,7 @@ a.selected { background: var(--shared-soft); color: var(--shared); font-weight: 
    .selected сервера после подмены остался бы на прежнем узле. */
 .workspace nav.tree a.selected { background: none; color: var(--text); font-weight: 400; }
 .workspace nav.tree a[aria-current="page"], .workspace nav.tree a.up-current { background: var(--shared-soft); color: var(--shared); font-weight: 700; }
-@media (pointer: coarse) { .workspace nav.tree a { min-height: var(--tap); line-height: var(--tap); } }
+@media (pointer: coarse) { .workspace .tree a { min-height: var(--tap); line-height: var(--tap); } }
 .tree .dist { margin-left: 1.25rem; }
 .tree .dist-line { margin-left: 1.25rem; }
 
