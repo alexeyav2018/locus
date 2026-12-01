@@ -126,15 +126,6 @@ public class DeviceRememberMeServices extends AbstractRememberMeServices {
         super.logout(request, response, authentication);
     }
 
-    /**
-     * Завести запись текущему устройству заново — после смены пароля,
-     * удалившей записи всех устройств пользователя.
-     */
-    public void rememberAgain(HttpServletRequest request, HttpServletResponse response,
-                              Authentication authentication) {
-        onLoginSuccess(request, response, authentication);
-    }
-
     private Optional<String> seriesOf(HttpServletRequest request) {
         String cookie = extractRememberMeCookie(request);
         if (cookie == null || cookie.isEmpty()) {

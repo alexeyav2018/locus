@@ -23,6 +23,7 @@
                 <th>Имя входа</th>
                 <th>Роли</th>
                 <th>Пароль</th>
+                <th>Входы</th>
             </tr>
             </thead>
             <tbody>
@@ -51,6 +52,11 @@
                             </form>
                         </div>
                     </details>
+                </td>
+                <td>
+                    <form class="inline" method="post" th:action="@{/users/{id}/logins/end(id=${user.id.value})}">
+                        <button type="submit" class="btn-sm btn-danger">Завершить все входы</button>
+                    </form>
                 </td>
             </tr>
             </tbody>
