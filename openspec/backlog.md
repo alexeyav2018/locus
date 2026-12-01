@@ -112,7 +112,7 @@
 | `assistant-availability-recheck` | Б | — | — | S | нет | не затрагивает | ✅ |
 | `issue-button-label` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `problem-search-by-numbers` | Т | `library-search` | — | M | нет | общее | ✅ |
-| `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | |
+| `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | построено |
 | `double-confirm` | Т | — | — | XS | нет | не затрагивает | |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
@@ -2909,6 +2909,12 @@ refresh`, необязательный параметр у `shell :: head`), п�
 ---
 
 ### `https-redirect-behind-proxy` · Б · XS · не ломает
+
+> Построено 02.12.2026, версия 3.30.0: `server.forward-headers-strategy:
+> native` — за nginx перенаправления ведут на `https`; тест
+> `ForwardedSchemeTest`. Change:
+> [2026-12-02-https-redirect-behind-proxy](changes/archive/2026-12-02-https-redirect-behind-proxy/).
+> Ждёт выкатки и сеанса владельца на стенде.
 
 **Симптом.** Сеанс владельца на стенде 01.12.2026, версия 3.29.0.
 Действие на панели рабочего места (форма с `up-submit`) выполняется
