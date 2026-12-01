@@ -19,7 +19,7 @@
 
 - **Долгий вход устройства.** Каждый вход формой (без галочки) заводит
   **запись устройства** — серию remember-me Spring Security в таблице
-  `persistent_logins`. Кука `__Host-remember-me` (`Secure`, `HttpOnly`,
+  `device_login`. Кука `__Host-remember-me` (`Secure`, `HttpOnly`,
   `SameSite=Lax`, путь `/`) живёт 7 дней; каждый автовход меняет токен
   серии и сдвигает срок. Устройство, не заходившее неделю, видит форму
   входа.
@@ -70,7 +70,7 @@ MINOR → 3.29.0. Есть дельта спек: новая возможнос�
 ## Impact
 
 - Новые: `ru.locus.user.DeviceLoginRepository` (таблица
-  `persistent_logins`), `ru.locus.security.DeviceRememberMeServices`,
+  `device_login`), `ru.locus.security.DeviceRememberMeServices`,
   миграция `0019-device-logins.yaml`.
 - Меняются: `SecurityConfig` (remember-me, CSRF в куке, реестр сеансов),
   `UserService` (смена и сброс пароля, «завершить все входы»),

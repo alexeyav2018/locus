@@ -10,25 +10,25 @@
 
 ## 1. Записи устройств и автовход
 
-- [ ] 1.1 Миграция `0019-device-logins.yaml`: таблица `persistent_logins`
+- [x] 1.1 Миграция `0019-device-logins.yaml`: таблица `device_login`
   (design.md Р2).
-- [ ] 1.2 `DeviceLoginRepository` в `ru.locus.user`: завести серию
+- [x] 1.2 `DeviceLoginRepository` в `ru.locus.user`: завести серию
   по имени входа, найти серию с именем входа, сменить токен условно,
   удалить серию, удалить все серии пользователя (по `UserId` и по имени
   входа), удалить просроченные; `LoginSessions` — вопрос «завершить
   сеансы пользователя» (Р1, Р2, Р8, Р9).
-- [ ] 1.3 `DeviceRememberMeServices` в `ru.locus.security`: заведение
+- [x] 1.3 `DeviceRememberMeServices` в `ru.locus.security`: заведение
   серии, автовход с окном 30 секунд и условной сменой, выход только
   своей серии, срок по `Clock`; кука `__Host-remember-me`, `Secure`,
   `SameSite=Lax`, 7 дней (Р3–Р5, Р7, Р9).
-- [ ] 1.4 `SecurityConfig`: `rememberMe` с этим сервисом,
+- [x] 1.4 `SecurityConfig`: `rememberMe` с этим сервисом,
   `CookieCsrfTokenRepository` (Р6), реестр сеансов
   `maximumSessions(-1)` и `HttpSessionEventPublisher`, ответчик
   `LoginSessions` поверх `SessionRegistry` (Р8).
-- [ ] 1.5 `Browser` в тестах: куки `Secure` хранятся и отдаются
+- [x] 1.5 `Browser` в тестах: куки `Secure` хранятся и отдаются
   для `localhost`, как в Chrome; доступ к куке по имени, подмена
   сеанса чужим идентификатором, отправка формы с заранее взятым токеном.
-- [ ] 1.6 `DeviceLoginTest`: вход формой ставит долгую куку
+- [x] 1.6 `DeviceLoginTest`: вход формой ставит долгую куку
   (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, 7 дней); после
   истечения сеанса и после «перезапуска» (неизвестный сеанс) страница
   открывается без пароля и кука сменилась; через 7 дней по `TestClock` —

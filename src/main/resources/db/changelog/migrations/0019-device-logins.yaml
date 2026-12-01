@@ -1,0 +1,58 @@
+# Записи устройств — долгий вход (ADR-0067, device-remember-login).
+#
+# Строка — серия remember-me: устройство, на котором пользователь вошёл
+# формой. Кука несёт «серия:токен»; токен меняется при каждом автовходе,
+# прежний помнится в previous_token, чтобы 30 секунд после смены его ещё
+# принимать — параллельные запросы одной вкладки не должны считаться
+# кражей куки.
+#
+# Имя — по правилу словаря (DeviceLogin → device_login), а не схема Spring
+# persistent_logins: хранилище своё, как у учётных записей (0002).
+#
+# last_used — время последней смены токена: от него отсчитываются и срок
+# в 7 дней, и окно в 30 секунд.
+#
+# Данные учётной записи, общее под Администратором: владельца-учителя
+# у записи нет, user_id — чья это учётная запись, а не фильтр личного
+# контура. Каскада нет: учётные записи не удаляются вовсе.
+databaseChangeLog:
+  - changeSet:
+      id: 0019-device-login
+      author: locus
+      comment: Запись устройства — серия долгого входа с текущим и прежним токеном
+      changes:
+        - createTable:
+            tableName: device_login
+            columns:
+              - column:
+                  name: series
+                  type: VARCHAR(64)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_device_login
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_device_login_user
+                    references: user_(id)
+              - column:
+                  name: token
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_token
+                  type: VARCHAR(64)
+              - column:
+                  name: last_used
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: device_login
+            indexName: ix_device_login_user
+            columns:
+              - column:
+                  name: user_id
