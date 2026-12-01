@@ -5,10 +5,11 @@
     <title>Поиск Задач — Locus</title>
     <!--/*
         Поиск по библиотеке на каркасе рабочего места (ADR-0066, design.md
-        tablet-search-issue): слева формы и найденное, справа выбранная
-        Задача. Выбор — тот же адрес поиска с problem (SearchQuery.with),
-        строка найденного меняет только карточку и адрес: найденное,
-        его прокрутка и отметки остаются (Р1, Р2).
+        search-results-right): слева формы, справа найденное, выбранная
+        Задача — третьей секцией #card поверх обеих во всю ширину, с «← Назад».
+        Выбор — тот же адрес поиска с problem (SearchQuery.with), строка
+        найденного меняет только карточку и адрес: найденное, его прокрутка
+        и отметки остаются под карточкой, скрытые стилем (Р1, Р2).
 
         Формы идут методом GET: условия уходят в адрес, и найденное получает
         собственную ссылку — её можно сохранить, переслать и вернуться к ней
@@ -34,7 +35,7 @@
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
 <main id="main" class="workspace-main">
-<div class="panes">
+<div class="panes panes--search">
 <section class="pane pane--list">
     <!--/* «Назад» есть, только когда сюда пришли ссылкой с возвратом
            («Подобрать задачи» с Владения), и он переживает поиск скрытым
@@ -133,7 +134,8 @@
         </form>
         </div>
     </details>
-
+</section>
+<section class="pane pane--found">
     <div class="found" th:if="${found != null}">
         <h2>Найденное</h2>
 
@@ -159,7 +161,7 @@
             <li class="pickrow" th:each="problem : ${found}" th:id="'found-' + ${problem.problem.id.value}">
                 <!--/* Отметка для выдачи принадлежит форме «issue» внизу
                        через атрибут form и отделена от ссылки на Задачу:
-                       касание строки открывает условие справа, отмечает
+                       касание строки открывает Задачу, отмечает
                        только квадрат (Р2). Отметок нет у того, кому
                        выдавать некого. */-->
                 <label class="pick" th:if="${teacher}"
@@ -172,10 +174,14 @@
                 <a th:href="@{${shell.carried(query.with(problem.problem.id))}}"
                    th:attr="aria-current=${chosen != null and chosen.problem.id == problem.problem.id} ? 'page'"
                    up-target="#card" up-history="true">
-                    <span class="picklist-title" th:text="'№ ' + ${problem.number}">№ 12</span>
-                    <span class="picklist-meta">
-                        <span th:text="${problem.problem.part.title}">вторая часть</span>
-                        <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
+                    <!--/* Номер и Часть — одной строкой заголовка: строка ниже,
+                           в панели видно больше найденного (Р6). */-->
+                    <span class="picklist-head">
+                        <span class="picklist-title" th:text="'№ ' + ${problem.number}">№ 12</span>
+                        <span class="picklist-meta">
+                            <span th:text="${problem.problem.part.title}">вторая часть</span>
+                            <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
+                        </span>
                     </span>
                     <!--/* Каждая строка разметки — одним th:text, а не текстом
                            вперемешку с тегами: разорванный тегами текст видно
@@ -190,9 +196,9 @@
             </li>
         </ul>
         <!--/* Переход к выдаче — GET: это переход к форме, а не действие.
-               Полоса в левой панели, а не под карточкой: в однопанельном
-               режиме карточка заменяет список, и кнопки под ней оказались бы
-               у одной Задачи (Р2). Те же отметки ведут и к Разминке
+               Полоса внизу секции найденного, а не под карточкой: карточка
+               показывает одну Задачу, и кнопки под ней оказались бы у неё
+               одной (tablet-search-issue, Р2). Те же отметки ведут и к Разминке
                (ADR-0061) — второй кнопкой с formaction. Число отмеченных
                считает locus.js (data-picked); без скрипта — подсказка. */-->
         <form class="issue-bar" method="get" th:action="@{/assignments/new}" id="issue" th:if="${teacher}">
@@ -206,13 +212,13 @@
         </th:block>
     </div>
 </section>
-<section class="pane pane--card" id="card">
+<section class="pane pane--solo" id="card">
 <div class="card-body" th:if="${chosen != null}">
-<!--/* «К списку» меняет только карточку — на пустую: левая панель с её
-       галочками остаётся нетронутой, и однопанельный режим снова
-       показывает список с прежними отметками (Р2). */-->
+<!--/* «← Назад» меняет только карточку — на пустую: секции форм
+       и найденного под ней с галочками и прокруткой остаются нетронутыми
+       и снова видны (Р2, Р4). */-->
 <p class="to-list"><a th:href="@{${shell.carried(query.link())}}"
-                      up-target="#card" up-history="true">← К списку</a></p>
+                      up-target="#card" up-history="true">← Назад</a></p>
 <div class="page-head">
     <div>
         <h2 th:text="'№ ' + ${chosen.number}">№ 12</h2>
@@ -247,7 +253,6 @@
        th:text="'Показаны первые ' + ${#lists.size(view.pages)} + ' из ' + ${view.total} + ' страниц.'">Показаны первые 20 из 30 страниц.</p>
 </div>
 </div>
-<p class="pane-empty" th:if="${chosen == null}">Выберите Задачу слева — её условие откроется здесь.</p>
 </section>
 </div>
 </main>

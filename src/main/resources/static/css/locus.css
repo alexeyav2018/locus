@@ -294,6 +294,9 @@ up-progress-bar {
 .rail .logout { display: block; }
 .rail .logout .raillink { min-height: var(--tap); padding: 0.4rem 0.2rem; font-size: 0.72rem; color: var(--muted); }
 .workspace-main { min-width: 0; padding: 1rem 1.25rem 4rem; }
+/* Высота панели со своей прокруткой — окно без отступов основной области;
+   нижняя полоса разделов в книжной её уменьшает (search-results-right, Р3). */
+.workspace { --pane-height: calc(100dvh - 2rem); }
 /* Страница одного предмета на рабочем месте — одной колонкой без панелей
    (design.md tablet-rest, Р3): прежняя .page внутри основной области,
    отступы которой уже даёт сама область. */
@@ -301,6 +304,7 @@ up-progress-bar {
 
 @media (orientation: portrait), (max-width: 599px) {
     .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .workspace { --pane-height: calc(100dvh - 3.5rem - var(--tap) - env(safe-area-inset-bottom)); }
     .rail {
         order: 2; top: auto; bottom: 0; height: auto; width: auto;
         flex-direction: row; align-items: stretch;
@@ -655,6 +659,34 @@ form#issue {
 }
 .issue-count { margin: 0 0 0.5rem; font-weight: 600; }
 .issue-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.picklist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.75rem; }
+
+/* Раскладка поиска (design.md search-results-right): слева формы, справа
+   найденное, Задача — секция #card поверх обеих во всю ширину. Unpoly
+   меняет только #card, секции под ней остаются в странице с отметками;
+   в двух колонках они скрыты visibility, а не display, — так список
+   сохраняет прокрутку (Р2). Секции высотой окна со своей прокруткой,
+   полоса выдачи прилипает к низу найденного (Р3). */
+.panes--search { position: relative; flex-wrap: wrap; }
+.panes--search > .pane--solo:not(:has(.card-body)) { display: none; }
+/* Одна колонка — переносом: сам .panes контейнерный запрос не стилизует,
+   а секции с основой 100% ложатся друг под другом. */
+@container (max-width: 49.99rem) {
+    .panes--search:has(> .pane--solo .card-body) > .pane:not(.pane--solo) { display: none; }
+}
+@container (min-width: 50rem) {
+    .panes--search > .pane--found { flex: 1 1 0; }
+    .panes--search > .pane--list, .panes--search > .pane--found {
+        height: calc(100vh - 2rem); height: var(--pane-height); max-height: none;
+        overflow-y: auto; overscroll-behavior: contain;
+    }
+    .panes--search > .pane--solo {
+        position: absolute; inset: 0; z-index: 30;
+        overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+    }
+    .panes--search:has(> .pane--solo .card-body) > .pane:not(.pane--solo) { visibility: hidden; }
+    .pane--solo .to-list { display: block; }
+}
 .card-actions { flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1rem; }
 .condition .viewer-pages img, .condition > img { max-width: 100%; height: auto; }
 
