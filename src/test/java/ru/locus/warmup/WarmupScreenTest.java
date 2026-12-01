@@ -106,6 +106,19 @@ class WarmupScreenTest extends IntegrationTest {
                 .doesNotContain("th:text");
     }
 
+    /** Спека, «Форма Разминки без Задач»: только объяснение и путь к поиску. */
+    @Test
+    void formWithoutProblemsOffersOnlyTheWayBackToSearch() {
+        Browser.Page page = teacher.get("/warmups/new");
+
+        assertThat(page.status()).isEqualTo(200);
+        String card = page.body().substring(page.body().indexOf("id=\"card\""));
+        assertThat(card).contains("Ни одной Задачи не отмечено").contains("← К поиску Задач")
+                .doesNotContain("name=\"heldOn\"")
+                .doesNotContain("name=\"student\"").doesNotContain("name=\"group\"")
+                .doesNotContain(">Провести Разминку</button>");
+    }
+
     /**
      * Спека, «Задачи слева, форма справа», «Отказ оставляет форму на каркасе»:
      * форма Разминки — страница рабочего места, Задачи слева, дата и адресат

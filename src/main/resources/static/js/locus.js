@@ -742,7 +742,8 @@
     // 10. Счётчик отмеченного (tablet-search-issue, Р2): <p data-picked="issue">
     //     называет, сколько галочек формы issue отмечено. Галочки лежат вне
     //     формы (атрибут form), поэтому считаются по form.elements. Без
-    //     скрипта в абзаце остаётся подсказка «Отметьте Задачи».
+    //     скрипта в абзаце остаётся подсказка «Отметьте Задачи». Он же гасит
+    //     кнопки отправки формы, пока ничего не отмечено.
     function countPicked(note) {
         var form = document.getElementById(note.getAttribute('data-picked'));
         if (!form) {
@@ -754,6 +755,12 @@
         note.textContent = picked === 0
             ? 'Отметьте Задачи'
             : 'Отмечено: ' + picked;
+        // Без отметок выдавать нечего: кнопки формы неактивны, пока ничего
+        // не отмечено (issue-without-problems, Р2). Без скрипта они активны,
+        // а форма выдачи без Задач не предлагает заполнения.
+        form.querySelectorAll('button[type=submit]').forEach(function (button) {
+            button.disabled = picked === 0;
+        });
     }
     onEach('[data-picked]', countPicked);
     document.addEventListener('change', function (event) {
