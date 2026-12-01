@@ -6,7 +6,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <!--/* Главная — полосой и одной колонкой; «Сменить пароль» и «Выйти» —
        на полосе (design.md tablet-rest, Р4). */-->
 <div class="page">
@@ -21,7 +21,6 @@
     <section class="card card--personal stack" th:if="${teacher}" style="margin-bottom:1.25rem" aria-labelledby="today">
         <div class="card-title">
             <h2 id="today">Сегодня</h2>
-            <span class="scope scope--personal">Мой кабинет</span>
         </div>
         <p class="empty" th:if="${today.empty}">Сегодня Встреч нет.</p>
         <ul class="items" th:unless="${today.empty}">
@@ -38,7 +37,6 @@
     <section class="card card--personal stack" th:if="${teacher}" style="margin-bottom:1.25rem" aria-labelledby="attention">
         <div class="card-title">
             <h2 id="attention">Требует внимания</h2>
-            <span class="scope scope--personal">Мой кабинет</span>
         </div>
         <p class="empty" th:if="${notSubmittedCount == 0}">Несданных Заданий нет — всё в порядке.</p>
         <div th:unless="${notSubmittedCount == 0}">

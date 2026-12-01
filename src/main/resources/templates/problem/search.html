@@ -34,7 +34,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes panes--search">
 <section class="pane pane--list">
     <!--/* «Назад» есть, только когда сюда пришли ссылкой с возвратом
@@ -44,9 +44,7 @@
     <div class="page-head">
         <div>
             <h1>Поиск Задач</h1>
-            <p class="lead">Условия — в адресе страницы: результат можно сохранить в закладки.</p>
         </div>
-        <span class="scope scope--shared">Общая библиотека</span>
     </div>
 
     <p class="alert" role="alert" th:if="${error}" th:text="${error}">Узла не существует</p>
@@ -227,7 +225,6 @@
             <span class="badge badge--warn" th:unless="${chosen.hasText()}">без текста</span>
         </p>
     </div>
-    <span class="scope scope--shared">Общая библиотека</span>
 </div>
 <p class="marks" th:text="'Темы: ' + ${#strings.listJoin(chosen.topicPaths, '; ')}">Темы: Алгебра / Уравнения</p>
 <p class="marks" th:text="'Методы: ' + ${#strings.listJoin(chosen.methodNames, ', ')}">Методы: Замена переменной</p>

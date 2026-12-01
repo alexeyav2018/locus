@@ -20,7 +20,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="page">
 <!--/* Словари — раздел полосы (design.md tablet-rest, Р7: та же разметка
        одной колонкой, формы Администратора — обычной отправкой): «назад» есть, только когда сюда пришли
@@ -31,7 +31,6 @@
         <h1>Словари</h1>
         <p class="lead">Методы и Характеристики — общие списки для всей библиотеки.</p>
     </div>
-    <span class="scope scope--shared">Общее · ведёт Администратор</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Имя занято</p>

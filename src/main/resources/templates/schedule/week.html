@@ -27,7 +27,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section class="pane pane--list" th:fragment="pane(week, selected)">
     <!--/* «Назад» есть, только когда сюда пришли ссылкой с возвратом (с главной). */-->
@@ -38,7 +38,6 @@
             <h2 th:unless="${selected == null}">Расписание</h2>
             <p class="lead" th:text="${#temporals.format(week.monday, 'dd.MM.yyyy')} + ' — ' + ${#temporals.format(week.sunday, 'dd.MM.yyyy')}">05.10.2026 — 11.10.2026</p>
         </div>
-        <span class="scope scope--personal">Мой кабинет</span>
     </div>
 
     <nav class="row weeknav" aria-label="Недели">

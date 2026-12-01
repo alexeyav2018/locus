@@ -46,7 +46,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{warmup/list :: pane(${listed.warmup.id})}"></section>
 <section class="pane pane--card" id="card">
@@ -58,7 +58,6 @@
         <h1 th:text="'Разминка ' + ${#temporals.format(listed.warmup.heldOn, 'dd.MM.yyyy')}">Разминка 01.09.2026</h1>
         <p class="lead" th:text="${listed.warmup.forGroup} ? 'Группа «' + ${listed.addressee} + '»' : 'Ученик: ' + ${listed.addressee}">Группа «9Б»</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Этот Ученик в Разминке не участвует</p>

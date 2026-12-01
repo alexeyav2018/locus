@@ -26,7 +26,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{assignment/summary :: pane(null)}"></section>
 <section class="pane pane--card" id="card">
@@ -38,7 +38,6 @@
         <h1 th:text="'Раздача Группе «' + ${batch.groupName} + '»'">Раздача Группе «9Б»</h1>
         <p class="lead" th:text="'Выдано: ' + ${#temporals.format(batch.issuedOn, 'dd.MM.yyyy')}">Выдано: 01.09.2026</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">По Заданию есть Работа</p>

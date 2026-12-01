@@ -94,7 +94,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
                 .contains("alt=\"Условие, страница 1\"")
                 .contains("alt=\"Решение, страница 1\"")
                 .contains("изменён Помощником")
-                .contains("Мой кабинет")
+                .contains("area--personal")
                 .contains("name=\"version\" value=\"" + draft.version() + "\"");
         assertThat(page.body()).as("строки сборки — сценой рамок с прежними именами полей")
                 .contains("name=\"conditionCrop\" value=\"" + FRAME.formValue() + "\"")

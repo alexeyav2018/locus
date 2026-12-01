@@ -391,15 +391,12 @@ up-progress-bar {
 .card-title { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
 .card-title h2, .card-title h3 { margin: 0; }
 
-/* Метка «общее / личное» — граница общего и личного видна на каждом экране. */
-.scope {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-    padding: 0.15rem 0.55rem; border-radius: 999px;
-}
-.scope::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
-.scope--shared { color: var(--shared); background: var(--shared-soft); }
-.scope--personal { color: var(--personal); background: var(--personal-soft); }
+/* Граница общего и личного на экране — цветом заголовка (scope-color-heading).
+   Класс области ставит каркас на <main> (ShellAdvice.areaClass); на смешанном
+   экране (строка перехода) — сам заголовок раздела. Подписи групп полосы
+   остаются: цвет не единственный признак. */
+.area--shared .page-head :is(h1, h2), h2.area--shared { color: var(--shared); }
+.area--personal .page-head :is(h1, h2), h2.area--personal { color: var(--personal); }
 
 /* Сообщения */
 .alert {

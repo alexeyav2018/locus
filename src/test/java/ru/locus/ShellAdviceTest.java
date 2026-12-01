@@ -11,7 +11,35 @@ import org.junit.jupiter.api.Test;
 class ShellAdviceTest {
 
     private static ShellAdvice.Shell shell(String back, String here, String posted) {
-        return new ShellAdvice.Shell("teacher", false, true, "students", back, here, posted, java.util.Map.of());
+        return new ShellAdvice.Shell("teacher", false, true, "students", "personal", back, here, posted,
+                java.util.Map.of());
+    }
+
+    /**
+     * Область экрана — по адресу (scope-color-heading, Р1): вычитка Черновиков
+     * лежит под Задачами, но личная; экраны без единой области — без класса.
+     */
+    @Test
+    void screenAreaFollowsTheAddress() {
+        assertThat(ShellAdvice.areaOf("/problems")).isEqualTo("shared");
+        assertThat(ShellAdvice.areaOf("/problems/12")).isEqualTo("shared");
+        assertThat(ShellAdvice.areaOf("/taxonomy")).isEqualTo("shared");
+        assertThat(ShellAdvice.areaOf("/theory/3")).isEqualTo("shared");
+        assertThat(ShellAdvice.areaOf("/dictionaries")).isEqualTo("shared");
+        assertThat(ShellAdvice.areaOf("/problems/intake")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/problems/intake/5")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/students/1")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/mastery")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/works")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/assignments/new")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/assistant")).isEqualTo("personal");
+        assertThat(ShellAdvice.areaOf("/")).isNull();
+        assertThat(ShellAdvice.areaOf("/go")).isNull();
+        assertThat(ShellAdvice.areaOf("/users")).isNull();
+        assertThat(ShellAdvice.areaOf("/password")).isNull();
+        assertThat(shell(null, null, null).areaClass()).isEqualTo("area--personal");
+        assertThat(new ShellAdvice.Shell("admin", true, false, "home", null, null, null, null, java.util.Map.of())
+                .areaClass()).isNull();
     }
 
     @Test

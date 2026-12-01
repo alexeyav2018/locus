@@ -6,7 +6,7 @@
 </head>
 <body>
 <th:block th:replace="~{fragments/shell :: header}"/>
-<main id="main" class="page page--medium">
+<main id="main" class="page page--medium" th:classappend="${shell?.areaClass()}">
     <div class="page-head">
         <div>
             <h1>Учётные записи</h1>

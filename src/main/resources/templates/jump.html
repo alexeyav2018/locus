@@ -21,7 +21,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="page page--medium">
     <div class="page-head">
         <div>
@@ -42,7 +42,7 @@
         <p class="empty" th:if="${jump.asked and jump.nothing}">Ничего не найдено.</p>
 
         <section class="jump-group" th:if="${jump.students.total > 0}" aria-labelledby="jump-students">
-            <h2 id="jump-students">Ученики <span class="scope scope--personal">Мой кабинет</span></h2>
+            <h2 id="jump-students" class="area--personal">Ученики</h2>
             <ul class="items">
                 <li class="item" th:each="student : ${jump.students.shown}">
                     <a class="grow" th:href="@{/students/{id}(id=${student.id.value})}"
@@ -57,7 +57,7 @@
         </section>
 
         <section class="jump-group" th:if="${jump.groups.total > 0}" aria-labelledby="jump-groups">
-            <h2 id="jump-groups">Группы <span class="scope scope--personal">Мой кабинет</span></h2>
+            <h2 id="jump-groups" class="area--personal">Группы</h2>
             <ul class="items">
                 <li class="item" th:each="group : ${jump.groups.shown}">
                     <a class="grow" th:href="@{/groups/{id}(id=${group.id.value})}"
@@ -69,7 +69,7 @@
         </section>
 
         <section class="jump-group" th:if="${jump.problems != null}" aria-labelledby="jump-problems">
-            <h2 id="jump-problems">Задачи <span class="scope scope--shared">Библиотека</span></h2>
+            <h2 id="jump-problems" class="area--shared">Задачи</h2>
             <ul class="items" th:unless="${#lists.isEmpty(jump.problems.found)}">
                 <li class="item" th:each="found : ${jump.problems.found}">
                     <a class="grow" th:href="@{/problems/{id}(id=${found.number})}"

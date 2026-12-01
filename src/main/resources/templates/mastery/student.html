@@ -24,7 +24,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{student/list :: pane(${overview.student.id}, 'mastery')}"></section>
 <section class="pane pane--card" id="card">
@@ -37,7 +37,6 @@
         <p><span class="badge badge--warn" th:if="${student.withdrawn}">Выбыл</span></p>
         <p class="lead">Суждения Учителя по парам «Тема × Метод». Единого балла нет — только распределение по четырём статусам.</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <nav class="views" aria-label="Вид">

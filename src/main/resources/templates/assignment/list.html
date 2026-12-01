@@ -17,7 +17,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
     <section th:replace="~{assignment/summary :: pane(${null})}"></section>
     <section class="pane pane--card" id="card">

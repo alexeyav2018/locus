@@ -21,7 +21,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
 <section class="pane pane--card" id="card">
@@ -33,7 +33,6 @@
         <h1>Новое Занятие</h1>
         <p class="lead">С кем и когда. Еженедельное повторяется в день недели первой встречи.</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 
 <p class="alert" role="alert" th:if="${error}" th:text="${error}">Адресат Занятия — ровно один</p>

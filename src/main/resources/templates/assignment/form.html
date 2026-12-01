@@ -33,7 +33,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section class="pane pane--list">
 <p class="back"><a th:href="@{${shell.backOr('/problems')}}">← К поиску Задач</a></p>
@@ -42,7 +42,6 @@
         <h1>Выдача Задания</h1>
         <p class="lead">Задачи, отмеченные в поиске. Срок, теория и адресат — справа.</p>
     </div>
-    <span class="scope scope--personal">Мой кабинет</span>
 </div>
 <p class="muted" th:if="${#lists.isEmpty(problems)}">Задачи не отмечены.</p>
 <ul class="items problems" th:unless="${#lists.isEmpty(problems)}">

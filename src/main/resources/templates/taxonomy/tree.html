@@ -18,7 +18,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
 <div class="panes">
 <section class="pane pane--list" aria-labelledby="tree-title">
     <!--/* Рубрикатор — раздел полосы: «назад» есть, только когда сюда пришли
@@ -29,7 +29,6 @@
             <h1 id="tree-title">Рубрикатор</h1>
             <p class="lead">Разделы и Темы. Выберите узел — справа его Задачи и теория.</p>
         </div>
-        <span class="scope scope--shared">Общее · ведёт Администратор</span>
     </div>
     <nav class="tree" aria-label="Дерево рубрикатора" up-nav>
         <p class="empty" th:if="${#lists.isEmpty(tree)}">Дерево пусто.</p>
