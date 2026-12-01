@@ -63,6 +63,14 @@ public final class Addresses {
      */
     public static final String ASSISTANT = "/assistant";
 
+    /**
+     * Строка перехода (design.md command-palette, Р1): Ученик, Группа,
+     * Задача по номеру и действие из одной строки. Своих данных у неё нет —
+     * она читает через сервисы, и граница общего и личного держится там.
+     * Адрес короткий: его удобно набрать и руками.
+     */
+    public static final String JUMP = "/go";
+
     private Addresses() {
     }
 }

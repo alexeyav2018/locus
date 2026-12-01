@@ -34,7 +34,7 @@ public class ShellAdvice {
      */
     static final java.util.Set<String> WORKSPACE_SECTIONS = java.util.Set.of(
             "assignments", "warmups", "students", "groups", "problems", "schedule",
-            "taxonomy", "dictionaries", "home");
+            "taxonomy", "dictionaries", "home", "go");
 
     private final CurrentUser currentUser;
     private final Build build;
@@ -244,6 +244,9 @@ public class ShellAdvice {
         String path = request.getRequestURI();
         if (path.equals(Addresses.HOME)) {
             return "home";
+        }
+        if (path.equals(Addresses.JUMP)) {
+            return "go";
         }
         if (path.startsWith(Addresses.TAXONOMY) || path.startsWith(Addresses.THEORY)) {
             return "taxonomy";

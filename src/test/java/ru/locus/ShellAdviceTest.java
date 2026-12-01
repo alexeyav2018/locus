@@ -55,4 +55,13 @@ class ShellAdviceTest {
         assertThat(shell.workspace("groups")).isTrue();
         assertThat(shell.workspace("problems")).as("поиск — на каркасе (tablet-search-issue)").isTrue();
     }
+
+    /** Строка перехода — раздел рабочего места (command-palette, Р1): полоса подменяет только основную область. */
+    @Test
+    void theJumpLineIsAWorkspaceSection() {
+        ShellAdvice.Shell shell = shell(null, null, null);
+
+        assertThat(shell.workspace("go")).isTrue();
+        assertThat(shell.alias("go", "/go")).isEqualTo("/go/* /go?*");
+    }
 }

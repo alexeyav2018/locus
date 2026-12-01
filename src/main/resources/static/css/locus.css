@@ -341,6 +341,16 @@ a:hover { color: var(--primary-hover); }
 .picklist-meta { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; color: var(--muted); font-size: 0.85rem; }
 .picklist a[aria-current="page"] .picklist-meta, .picklist a.up-current .picklist-meta { color: inherit; }
 
+/* Строка перехода (design.md command-palette): поле во всю ширину, крупное
+   под палец; найденное — группами под ним. */
+.jump-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 1.25rem; }
+.jump-label { flex: 1 1 100%; margin: 0; font-weight: 600; }
+.jump-input { flex: 1 1 14rem; max-width: none; min-height: var(--tap); font-size: 1.1rem; }
+.jump-form button { min-height: var(--tap); }
+.jump-group { margin: 0 0 1.25rem; }
+.jump-group h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; }
+.jump-results .item > a, .jump-results .item .btn { min-height: var(--tap); display: inline-flex; align-items: center; }
+
 /* Палец: на сенсорном экране мелкие цели рабочего места дорастают до --tap. */
 @media (pointer: coarse) {
     .workspace summary, .workspace .back a, .workspace .button, .workspace button,
