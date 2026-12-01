@@ -250,6 +250,8 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
                             .isLessThan(4);
                 }
 
+                // Без отметки кнопки неактивны (issue-without-problems): отмечаем одну.
+                page.locator(".pickrow label.pick").first().tap();
                 page.locator("#issue button").filter(new Locator.FilterOptions().setHasText("Выдать ДЗ")).tap();
                 page.waitForURL(url -> url.contains("/assignments/new"));
                 page.locator("a.btn").filter(new Locator.FilterOptions().setHasText("Отмена")).tap();
@@ -272,6 +274,33 @@ class TabletSearchIssueBrowserTest extends IntegrationTest {
                             .map(([t, r]) => t + ' ' + Math.round(r.top) + '..' + Math.round(r.bottom)
                                 + ' при низе ' + Math.round(floor)); }""");
         assertThat((List<?>) outside).as(where).isEmpty();
+    }
+
+    /**
+     * Признак готовности issue-without-problems: без отметок «Выдать ДЗ»
+     * и «Провести Разминку» неактивны, с первой отметкой активны, после
+     * снятия последней — снова неактивны.
+     */
+    @Test
+    void issueButtonsWaitForAMark() {
+        Scene scene = scene();
+        try (BrowserContext context = tablet.tablet(TabletBrowser.LANDSCAPE)) {
+            Page page = searched(TabletBrowser.loggedIn(context, scene.teacher()), scene);
+            Locator buttons = page.locator("#issue button");
+            assertThat(buttons.count()).isEqualTo(2);
+            assertThat(disabled(buttons)).as("ничего не отмечено").containsExactly(true, true);
+
+            pick(page, scene.first());
+            assertThat(disabled(buttons)).as("отмечена одна").containsExactly(false, false);
+
+            page.locator("#found-" + scene.first().value() + " label.pick").tap();
+            assertThat(page.locator("#problem-" + scene.first().value()).isChecked()).isFalse();
+            assertThat(disabled(buttons)).as("отметка снята").containsExactly(true, true);
+        }
+    }
+
+    private static List<Boolean> disabled(Locator buttons) {
+        return buttons.all().stream().map(Locator::isDisabled).toList();
     }
 
     /** Те же отметки ведут ко второй кнопке — форме Разминки. */

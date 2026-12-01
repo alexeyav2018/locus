@@ -130,6 +130,19 @@ class AssignmentScreenTest extends IntegrationTest {
         assertThat(page).contains("href=\"/problems?numbers=" + first.value() + "\"");
     }
 
+    /** Спека, «Форма без Задач»: только объяснение и путь к поиску, заполнять нечего. */
+    @Test
+    void formWithoutProblemsOffersOnlyTheWayBackToSearch() {
+        Browser.Page page = teacher.get("/assignments/new");
+
+        assertThat(page.status()).isEqualTo(200);
+        String card = page.body().substring(page.body().indexOf("id=\"card\""));
+        assertThat(card).contains("Ни одной Задачи не отмечено").contains("← К поиску Задач")
+                .doesNotContain("name=\"dueDate\"").doesNotContain("name=\"theoryScope\"")
+                .doesNotContain("name=\"student\"").doesNotContain("name=\"group\"")
+                .doesNotContain(">Выдать</button>");
+    }
+
     /** Спека, «Отказ оставляет форму на каркасе». */
     @Test
     void refusalKeepsTheFormOnTheWorkspace() {
