@@ -109,7 +109,7 @@
     <details class="more" name="lesson-actions" th:attr="open=${shell.opened('/deletion')} ? 'open'">
         <summary>Удаление</summary>
         <div class="more-body">
-            <form method="post" data-confirm="Занятие и все его Встречи, прошлые и будущие, исчезнут вместе с отменами, переносами и отметками неявки."
+            <form method="post" data-locus-confirm="Занятие и все его Встречи, прошлые и будущие, исчезнут вместе с отменами, переносами и отметками неявки."
                   th:action="@{${shell.carried(base + '/deletion' + w)}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Занятие</button>

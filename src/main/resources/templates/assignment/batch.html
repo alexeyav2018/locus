@@ -69,7 +69,7 @@
 <details class="more" th:attr="open=${shell.opened('/deletion')} ? 'open'">
     <summary>Удаление</summary>
     <div class="more-body">
-        <form method="post" data-confirm="Это действие необратимо."
+        <form method="post" data-locus-confirm="Это действие необратимо."
               th:action="@{/assignments/batches/{id}/deletion(id=${batch.id.value})}">
             <button type="submit" class="btn-danger">Удалить Раздачу со всеми Заданиями</button>
             <button type="button" data-close>Отмена</button>

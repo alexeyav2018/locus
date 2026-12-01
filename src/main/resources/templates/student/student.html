@@ -111,7 +111,7 @@
     <details class="more" name="student-actions" th:attr="open=${shell.opened('/deletion')} ? 'open'">
         <summary>Удаление</summary>
         <div class="more-body">
-            <form method="post" data-confirm="Это действие необратимо."
+            <form method="post" data-locus-confirm="Это действие необратимо."
                   th:action="@{${shell.carried(query.link(base + '/deletion'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Ученика</button>

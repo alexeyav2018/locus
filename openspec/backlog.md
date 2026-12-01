@@ -113,7 +113,7 @@
 | `issue-button-label` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `problem-search-by-numbers` | Т | `library-search` | — | M | нет | общее | ✅ |
 | `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | построено |
-| `double-confirm` | Т | — | — | XS | нет | не затрагивает | |
+| `double-confirm` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | |
 | `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
@@ -2972,6 +2972,14 @@ request from POST /assignments/20/deletion: Network error`. Задевает
 ---
 
 ### `double-confirm` · Т · XS · не ломает
+
+> ✅ Выполнено 02.12.2026, версия 3.31.0. Change:
+> [2026-12-02-double-confirm](changes/archive/2026-12-02-double-confirm/).
+> Атрибут подтверждения Локуса переименован в `data-locus-confirm` в `locus.js`
+> и шаблонах; сторожат `NoForeignConfirmAttributeTest` (нет `data-confirm`
+> и `up-confirm`) и `TabletShellBrowserTest` — согласие на «Удалить Задание»
+> задаёт один вопрос. Сверх карточки — требование в `interface-navigation`,
+> отсюда MINOR.
 
 **Симптом.** Сеанс владельца на стенде 01.12.2026, версия 3.29.0:
 «Удалить Задание» на рабочем месте спрашивает подтверждение дважды —
