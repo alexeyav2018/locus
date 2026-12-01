@@ -117,7 +117,7 @@
 | `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | построено |
 | `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | построено |
 | `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | построено |
-| `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | |
+| `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | построено |
 | `issue-without-problems` | Т | — | — | S | нет | не затрагивает | |
 | `scope-color-heading` | Т | — | — | S | нет | общее и личное | |
 | `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | |
