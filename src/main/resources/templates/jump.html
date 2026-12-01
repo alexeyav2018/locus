@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/shell :: head}"/>
+    <title>Перейти — Locus</title>
+    <!--/*
+        Строка перехода (design.md command-palette): поле и найденное под ним.
+
+        Форма GET: без скрипта — кнопкой «Найти», страница целиком.
+        Со скриптом — up-autosubmit по мере набора; Unpoly вырезает
+        из ответа только #jump-results, поле с набираемым остаётся
+        на месте, и клавиатура не закрывается (Р2).
+
+        Ссылки найденного на страницы рабочего места меняют только <main>,
+        как пункты полосы; на прочие (Помощник, страницы Администратора) —
+        обычные ссылки (Р6). Параметра from строка не несёт.
+
+        Данные готовы: отбор сделал JumpService, Ученики и Группы — только
+        свои (сервисы подставили владельца), Задачи — общая библиотека.
+    */-->
+</head>
+<body class="workspace">
+<th:block th:replace="~{fragments/shell :: rail}"/>
+<main id="main" class="workspace-main">
+<div class="page page--medium">
+    <div class="page-head">
+        <div>
+            <h1>Перейти</h1>
+            <p class="lead">Ученик или Группа по имени, Задача по номеру, действие по слову.</p>
+        </div>
+    </div>
+
+    <form class="jump-form" method="get" th:action="@{/go}" role="search"
+          up-target="#jump-results" up-history="true" up-autosubmit up-watch-delay="250">
+        <label class="jump-label" for="jump-q">Что найти</label>
+        <input class="jump-input" type="search" id="jump-q" name="q" th:value="${jump.query}"
+               autocomplete="off" autofocus placeholder="Иванов, 412, неделя…">
+        <button type="submit" class="btn-primary">Найти</button>
+    </form>
+
+    <div id="jump-results" class="jump-results">
+        <p class="empty" th:if="${jump.asked and jump.nothing}">Ничего не найдено.</p>
+
+        <section class="jump-group" th:if="${jump.students.total > 0}" aria-labelledby="jump-students">
+            <h2 id="jump-students">Ученики <span class="scope scope--personal">Мой кабинет</span></h2>
+            <ul class="items">
+                <li class="item" th:each="student : ${jump.students.shown}">
+                    <a class="grow" th:href="@{/students/{id}(id=${student.id.value})}"
+                       up-follow up-target="main" th:text="${student.name}">Иванов Пётр</a>
+                    <span class="badge" th:if="${student.withdrawn}">выбыл</span>
+                    <a class="btn btn-sm" th:href="@{/mastery(student=${student.id.value})}"
+                       up-follow up-target="main">Владение</a>
+                </li>
+            </ul>
+            <p class="hint" th:if="${jump.students.more > 0}"
+               th:text="|и ещё ${jump.students.more} — уточните строку|">и ещё 3 — уточните строку</p>
+        </section>
+
+        <section class="jump-group" th:if="${jump.groups.total > 0}" aria-labelledby="jump-groups">
+            <h2 id="jump-groups">Группы <span class="scope scope--personal">Мой кабинет</span></h2>
+            <ul class="items">
+                <li class="item" th:each="group : ${jump.groups.shown}">
+                    <a class="grow" th:href="@{/groups/{id}(id=${group.id.value})}"
+                       up-follow up-target="main" th:text="${group.name}">9Б</a>
+                </li>
+            </ul>
+            <p class="hint" th:if="${jump.groups.more > 0}"
+               th:text="|и ещё ${jump.groups.more} — уточните строку|">и ещё 3 — уточните строку</p>
+        </section>
+
+        <section class="jump-group" th:if="${jump.problems != null}" aria-labelledby="jump-problems">
+            <h2 id="jump-problems">Задачи <span class="scope scope--shared">Библиотека</span></h2>
+            <ul class="items" th:unless="${#lists.isEmpty(jump.problems.found)}">
+                <li class="item" th:each="found : ${jump.problems.found}">
+                    <a class="grow" th:href="@{/problems/{id}(id=${found.number})}"
+                       up-follow up-target="main" th:text="|Задача ${found.number}|">Задача 412</a>
+                    <a class="btn btn-sm" th:href="@{/problems/{id}/show(id=${found.number})}">Показать ученику</a>
+                </li>
+            </ul>
+            <p class="alert" th:unless="${#lists.isEmpty(jump.problems.missing)}"
+               th:text="|Нет в библиотеке: ${#strings.listJoin(jump.problems.missing, ', ')}|">Нет в библиотеке: 9999</p>
+        </section>
+
+        <section class="jump-group" th:unless="${#lists.isEmpty(jump.actions)}" aria-labelledby="jump-actions">
+            <h2 id="jump-actions">Действия</h2>
+            <ul class="picklist">
+                <li th:each="action : ${jump.actions}">
+                    <a th:href="@{${action.address}}"
+                       th:up-follow="${shell.workspace(action.section)} ? 'true'"
+                       th:up-target="${shell.workspace(action.section)} ? 'main'">
+                        <span class="picklist-title" th:text="${action.label}">Неделя расписания</span>
+                    </a>
+                </li>
+            </ul>
+        </section>
+    </div>
+</div>
+</main>
+<th:block th:replace="~{fragments/shell :: footer}"/>
+</body>
+</html>

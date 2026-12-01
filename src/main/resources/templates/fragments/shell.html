@@ -130,6 +130,9 @@
     <a class="skip-link" href="#main">К содержимому</a>
     <nav class="rail" th:if="${shell != null}" aria-label="Разделы" up-nav>
         <th:block th:replace="~{fragments/shell :: raillink('home', '/', 'Главная', 'M3 11l9-8 9 8M5 10v10h14V10')}"/>
+        <!--/* Строка перехода (design.md command-palette, Р1): Ученик, Группа,
+               Задача по номеру и действие из одной строки — обеим ролям. */-->
+        <th:block th:replace="~{fragments/shell :: raillink('go', '/go', 'Перейти', 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5')}"/>
         <div class="navgroup navgroup--shared">
             <span class="navgroup-label">Библиотека</span>
             <th:block th:replace="~{fragments/shell :: raillink('taxonomy', '/taxonomy', 'Рубрикатор', 'M4 3h6v5H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 8v11h7M7 12h7')}"/>
