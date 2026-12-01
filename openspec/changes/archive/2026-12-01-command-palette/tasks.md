@@ -46,8 +46,8 @@ ADR-0040. `domain-model.md`, `scenarios.md`, `architecture.md`,
 
 ## 3. Документы и версия
 
-- [ ] 3.1 `glossary.md` и `ux-concept.md` — по списку в начале;
+- [x] 3.1 `glossary.md` и `ux-concept.md` — по списку в начале;
   `mvn clean package` зелёный.
-- [ ] 3.2 Версия в `pom.xml` — 3.28.0; строка `CHANGELOG.md`: «Строка
+- [x] 3.2 Версия в `pom.xml` — 3.28.0; строка `CHANGELOG.md`: «Строка
   перехода: Ученик, Группа, Задача по номеру и действие из одной строки
   на полосе».

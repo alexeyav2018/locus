@@ -121,7 +121,7 @@
 | `tablet-search-issue` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
 | `tablet-schedule` | — | `tablet-shell` | — | M | нет | личное | построено |
 | `tablet-rest` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
-| `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | |
+| `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
 | `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | |
 
 ## 4. Карточки

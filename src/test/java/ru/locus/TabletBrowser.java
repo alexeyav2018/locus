@@ -111,7 +111,15 @@ public final class TabletBrowser implements AutoCloseable {
 
     /** Снимок страницы целиком в {@code target/tablet/<имя>.png}. */
     public static void shot(Page page, String name) {
-        page.screenshot(new Page.ScreenshotOptions().setPath(SHOTS.resolve(name + ".png")).setFullPage(true));
+        Page.ScreenshotOptions options = new Page.ScreenshotOptions().setPath(SHOTS.resolve(name + ".png"));
+        try {
+            page.screenshot(options.setFullPage(true));
+        } catch (com.microsoft.playwright.PlaywrightException tooTall) {
+            // Chrome не снимает страницу выше предела своей текстуры; в полном
+            // прогоне общая база делает Владение длинным. Снимок — для глаза,
+            // проверка от него не зависит: хватит видимой области.
+            page.screenshot(options.setFullPage(false));
+        }
     }
 
     @Override
