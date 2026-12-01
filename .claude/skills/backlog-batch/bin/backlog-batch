@@ -39,7 +39,7 @@ backlog-batch — периодический прогон бэклога про�
 
 Конфиг проекта — ~/.config/backlog-batch/<проект>.env (переменные оболочки):
   REPO          каталог клона, в котором работает батч (обязательно)
-  SESSION       имя tmux-сессии, она же замок            (по умолчанию <проект>-backlog)
+  SESSION       имя tmux-сессии                          (по умолчанию <проект>-backlog)
   KEY           ключ ssh для git, если нужен отдельный   (по умолчанию не задан)
   MAX_RUNS      сессий подряд за запуск                  (по умолчанию 10)
   POLL          период опроса сессии, секунды            (по умолчанию 30)
@@ -49,6 +49,10 @@ backlog-batch — периодический прогон бэклога про�
 
 Проверялка очереди — $REPO/.claude/skills/backlog-maintenance/check_backlog.py,
 переопределяется переменной окружения BACKLOG_CHECK.
+
+Замок — flock на $REPO/.git/backlog-batch.lock, его держит идущая сессия. Он общий
+для всех пользователей ОС на этом клоне: пока сессия идёт у одного, цикл другого
+не стартует, а status у любого называет, у кого она идёт.
 USAGE
 }
 
@@ -72,9 +76,34 @@ load_config() {
     CHECK="${BACKLOG_CHECK:-$REPO/.claude/skills/backlog-maintenance/check_backlog.py}"
     TIMER="backlog-batch@$1.timer"
     SERVICE="backlog-batch@$1.service"
+    LOCK="$REPO/.git/backlog-batch.lock"
     if [ -n "$KEY" ]; then
         export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
     fi
+}
+
+# Замок клона — flock на $LOCK в .git клона. Держит его сама сессия, всё время
+# жизни Claude (flock -o в команде tmux-сессии), поэтому он общий для всех
+# пользователей ОС, работающих в этом клоне: у каждого свой tmux-сервер, а клон
+# один. Ядро снимает замок, как только процесс кончился, — протухших замков нет.
+# В файле — кто держит: пишет сессия перед запуском Claude, читаем только при
+# занятом замке. Код 0 — свободен, 1 — занят (кем — на выводе), прочее — ошибка.
+lock_state() {
+    local code who pid
+    flock -n -E 75 "$LOCK" true 2>/dev/null; code=$?
+    case "$code" in
+        0) return 0 ;;
+        75)
+            # Запись могла остаться от прошлой сессии, если нынешней не хватило
+            # прав её переписать: верим ей, только пока жив её процесс.
+            who="$(head -n1 "$LOCK" 2>/dev/null || true)"
+            pid="$(sed -n 's/.*, pid \([0-9]*\),.*/\1/p' <<<"$who")"
+            if [ -z "$pid" ] || ! ps -p "$pid" >/dev/null 2>&1; then
+                who="кем — не записано"
+            fi
+            echo "клон $REPO занят: $who"; return 1 ;;
+        *) echo "замок $LOCK не открыть (права?)"; return 2 ;;
+    esac
 }
 
 # Что взяла бы сессия: активное изменение либо первая свободная строка таблицы
@@ -142,11 +171,11 @@ ExecStart=$TOOL %i run
 
 # Цикл ждёт каждую сессию до конца, а сессия может часами ждать ответа
 # владельца. Пока служба активна, таймер её повторно не запускает — второй
-# замок поверх имени tmux-сессии. Ограничения по времени поэтому нет.
+# замок поверх замка клона. Ограничения по времени поэтому нет.
 TimeoutStartSec=infinity
 
 # Сессия живёт в tmux и переживает завершение этого юнита — так и задумано:
-# замок держит имя tmux-сессии, а не systemd.
+# замок клона (flock в .git) держит сама сессия, а не systemd.
 #
 # KillMode=process обязателен. По умолчанию (control-group) systemd после
 # завершения ExecStart гасит всё, что осталось в контрольной группе юнита,
@@ -182,6 +211,7 @@ cmd_list() {
 }
 
 cmd_status() {
+    local out
     echo "== расписание =="
     if systemctl --user is-active --quiet "$TIMER"; then
         systemctl --user list-timers "$TIMER" --no-pager | sed -n '1,2p'
@@ -192,7 +222,10 @@ cmd_status() {
     echo
     echo "== текущая задача =="
     if tmux has-session -t "=$SESSION" 2>/dev/null; then
-        echo "идёт; смотреть — backlog-batch $PROJECT attach"
+        echo "идёт у вас; смотреть — backlog-batch $PROJECT attach"
+    elif ! out="$(lock_state)"; then
+        echo "$out"
+        echo "у вас сессии нет: смотреть и прерывать её может только тот, кто её поднял"
     else
         echo "не идёт"
     fi
@@ -224,16 +257,25 @@ cmd_run() {
     local n out code before
     [ -z "${1:-}" ] || { [[ "$1" =~ ^[1-9][0-9]*$ ]] || die "run: N — целое больше нуля"; MAX_RUNS="$1"; }
     for ((n = 1; n <= MAX_RUNS; n++)); do
+        # Замок проверяется до перемотки: иначе цикл одного пользователя
+        # перемотал бы develop прямо под идущей сессией другого.
+        if ! out="$(lock_state)"; then
+            echo "$out — запуск пропущен"
+            break
+        fi
         sync_repo
         out="$(next_item)"; code=$?
         if [ "$code" -ne 0 ]; then
             echo "$out — цикл окончен"
             break
         fi
-        # Замок: tmux откажется создать сессию с занятым именем — это и есть проверка.
+        # Проверка выше и захват ниже — не одно действие. Если два цикла
+        # проскочат проверку разом, проигравший flock сразу выйдет с кодом 75,
+        # его сессия кончится без коммитов, и цикл встанет по «ничего
+        # не закоммитила». Имя tmux-сессии — прежняя проверка своего пользователя.
         before="$(refs_snapshot)"
         if ! tmux new-session -d -s "$SESSION" -c "$REPO" \
-                "$(printf '%q %q _session' "$TOOL" "$PROJECT")" 2>/dev/null; then
+                "$(printf 'flock -n -o -E 75 %q %q %q _session' "$LOCK" "$TOOL" "$PROJECT")" 2>/dev/null; then
             echo "сессия $SESSION уже идёт — запуск пропущен"
             break
         fi
@@ -257,6 +299,10 @@ cmd_run() {
 cmd_session() {
     cd "$REPO" || exit 1
     [ -f "$PROMPT" ] || die "нет файла задания $PROMPT"
+    # Кто держит замок — для status и kill других пользователей. exec ниже
+    # сохраняет pid, так что это pid самого Claude. Не записалось (права) —
+    # замок от этого не слабее, только status не назовёт владельца.
+    printf '%s, pid %s, с %s\n' "$(id -un)" "$$" "$(date '+%F %T')" >"$LOCK" 2>/dev/null || true
     unset CLAUDE_CODE_CHILD_SESSION
     export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
     local args=(--dangerously-skip-permissions --remote-control "$SESSION")
@@ -283,7 +329,11 @@ main() {
             systemctl --user disable --now "$TIMER"
             echo "Расписание остановлено. Текущая задача, если идёт, доигрывает до конца."
             ;;
-        attach) exec tmux attach -t "=$SESSION" ;;
+        attach)
+            tmux has-session -t "=$SESSION" 2>/dev/null && exec tmux attach -t "=$SESSION"
+            lock_state >/dev/null || die "$(lock_state); это сессия другого пользователя — подключиться может только он"
+            die "живой сессии нет"
+            ;;
         kill)
             # Сначала цикл, потом сессию: иначе цикл увидит её конец и поднимет новую.
             # KillMode=process — останавливается только сам цикл, tmux гасим отдельно.
@@ -291,7 +341,8 @@ main() {
             if tmux kill-session -t "=$SESSION" 2>/dev/null; then
                 echo "Сессия и цикл прерваны. Проверьте git status в $REPO."
             else
-                echo "Живой сессии нет; цикл, если шёл, остановлен."
+                echo "Живой сессии у вас нет; цикл, если шёл, остановлен."
+                lock_state >/dev/null || echo "$(lock_state) — эту сессию прерывает тот, кто её поднял."
             fi
             ;;
         next) next_item || true ;;
