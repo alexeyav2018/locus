@@ -116,13 +116,13 @@
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
 | `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | ✅ |
 | `manifest-png-icons` | Т | — | — | XS | нет | не затрагивает | ✅ |
-| `tablet-works-warmup` | — | `tablet-shell` | — | M | нет | личное | построено |
-| `tablet-student-mastery` | — | `tablet-shell` | — | M | нет | личное | построено |
-| `tablet-search-issue` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
-| `tablet-schedule` | — | `tablet-shell` | — | M | нет | личное | построено |
-| `tablet-rest` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
-| `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | построено |
-| `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | построено |
+| `tablet-works-warmup` | — | `tablet-shell` | — | M | нет | личное | на стенде |
+| `tablet-student-mastery` | — | `tablet-shell` | — | M | нет | личное | на стенде |
+| `tablet-search-issue` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
+| `tablet-schedule` | — | `tablet-shell` | — | M | нет | личное | на стенде |
+| `tablet-rest` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
+| `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
+| `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | на стенде |
 
 ## 4. Карточки
 
