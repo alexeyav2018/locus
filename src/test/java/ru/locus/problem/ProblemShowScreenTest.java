@@ -66,11 +66,26 @@ class ProblemShowScreenTest extends IntegrationTest {
 
             assertThat(show.status()).as(role.name()).isEqualTo(200);
             assertThat(show.body())
-                    .contains("src=\"/problems/" + problem.value() + "/condition/pages/1\"")
-                    .contains("src=\"/problems/" + problem.value() + "/condition/pages/2\"")
+                    .as("картинки показа — свои, обрезанные, двойной плотности (show-trim-fit, Р1, Р3)")
+                    .contains("srcset=\"/problems/" + problem.value() + "/show/pages/1 2x\"")
+                    .contains("srcset=\"/problems/" + problem.value() + "/show/pages/2 2x\"")
+                    .doesNotContain("/condition/pages/")
                     .contains("1 / 2")
                     .contains("2 / 2");
         }
+    }
+
+    /** Картинка показа — JPEG обеим ролям; страницы вне файла нет — 404. */
+    @Test
+    void theShownPageIsAnImageForBothRoles() {
+        for (Role role : List.of(Role.TEACHER, Role.ADMINISTRATOR)) {
+            Browser.Page page = as(role).get(address() + "/pages/1");
+
+            assertThat(page.status()).as(role.name()).isEqualTo(200);
+            assertThat(page.contentType()).as(role.name()).startsWith("image/jpeg");
+        }
+        assertThat(as(Role.TEACHER).get(address() + "/pages/3").status()).isEqualTo(404);
+        assertThat(as(Role.TEACHER).get("/problems/999999999/show/pages/1").status()).isEqualTo(404);
     }
 
     /** Сценарий «Лишнего на экране нет». */

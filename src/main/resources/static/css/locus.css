@@ -863,7 +863,8 @@ body.showing { margin: 0; background: var(--surface); overflow: hidden; }
 .show-close { min-height: var(--tap); min-width: var(--tap); }
 .show-strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
 .show-page { flex: 0 0 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 0; scroll-snap-align: center; }
-.show-page img { flex: 1 1 auto; min-height: 0; max-width: 100%; max-height: calc(100% - 1.75rem); width: auto; height: auto; object-fit: contain; background: #fff; }
+/* Не растягивается сверх естественного размера: он и есть предел увеличения показа (show-trim-fit, Р3). */
+.show-page img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: calc(100% - 1.75rem); width: auto; height: auto; object-fit: contain; background: #fff; }
 .show-count { color: var(--muted); font-size: 0.85rem; }
 .show-fallback { padding: 1.25rem 1rem; }
 

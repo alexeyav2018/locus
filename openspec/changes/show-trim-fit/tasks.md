@@ -9,8 +9,8 @@
 
 ## 2. Показ и приёмка
 
-- [ ] 2.1 `ProblemShowScreenTest`: картинки показа — `srcset` с адресом `/problems/{id}/show/pages/{n}` и `2x`; адрес картинки отвечает JPEG обеим ролям, нет страницы — 404; красный до правки
-- [ ] 2.2 `ProblemController`: адрес `/show/pages/{page}`, показ строит `FileView` от адреса показа (Р1); `problem/show.html` — `srcset` без размеров (Р3); тест зелёный
-- [ ] 2.3 `TabletShellBrowserTest` в 1152×720: Задача с коротким условием вверху листа — картинка ≈ половины ширины экрана; длинная — во весь экран без прокрутки; снимки в `target/tablet/`
-- [ ] 2.4 `mvn clean package` зелёный
-- [ ] 2.5 Поднять версию в `pom.xml` до 3.39.0 и дописать `CHANGELOG.md`
+- [x] 2.1 `ProblemShowScreenTest`: картинки показа — `srcset` с адресом `/problems/{id}/show/pages/{n}` и `2x`; адрес картинки отвечает JPEG обеим ролям, нет страницы — 404; красный до правки
+- [x] 2.2 `ProblemController`: адрес `/show/pages/{page}`, показ строит `FileView` от адреса показа (Р1); `problem/show.html` — `srcset` без размеров (Р3); тест зелёный
+- [x] 2.3 `TabletShellBrowserTest` в 1152×720: Задача с коротким условием вверху листа — картинка ≈ половины ширины экрана; длинная — во весь экран без прокрутки; снимки в `target/tablet/`
+- [x] 2.4 `mvn clean package` зелёный
+- [x] 2.5 Поднять версию в `pom.xml` до 3.39.0 и дописать `CHANGELOG.md`
