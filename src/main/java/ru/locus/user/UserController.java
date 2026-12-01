@@ -1,5 +1,9 @@
 package ru.locus.user;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,9 +25,11 @@ import ru.locus.Addresses;
 public class UserController {
 
     private final UserService users;
+    private final RememberMeServices rememberMe;
 
-    public UserController(UserService users) {
+    public UserController(UserService users, RememberMeServices rememberMe) {
         this.users = users;
+        this.rememberMe = rememberMe;
     }
 
     @GetMapping(Addresses.PASSWORD_CHANGE)
@@ -34,13 +40,20 @@ public class UserController {
     @PostMapping(Addresses.PASSWORD_CHANGE)
     public String changePassword(@RequestParam String currentPassword,
                                  @RequestParam String newPassword,
-                                 Model model) {
+                                 Model model,
+                                 Authentication authentication,
+                                 HttpServletRequest request,
+                                 HttpServletResponse response) {
         try {
             users.changeOwnPassword(currentPassword, newPassword);
         } catch (WrongPasswordException | IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
             return "user/password";
         }
+        // Смена удалила записи всех устройств; это устройство помнит вход
+        // заново — иначе вошедший начальным паролем терял бы долгий вход
+        // там же, где только что вошёл (ADR-0026, ADR-0067).
+        rememberMe.loginSuccess(request, response, authentication);
         return "redirect:" + Addresses.HOME;
     }
 
@@ -76,6 +89,12 @@ public class UserController {
     @PostMapping(Addresses.USERS + "/{id}/password")
     public String resetPassword(@PathVariable long id, @RequestParam String newPassword) {
         users.resetPassword(new UserId(id), newPassword);
+        return "redirect:" + Addresses.USERS;
+    }
+
+    @PostMapping(Addresses.USERS + "/{id}/logins/end")
+    public String endAllLogins(@PathVariable long id) {
+        users.endAllLogins(new UserId(id));
         return "redirect:" + Addresses.USERS;
     }
 }

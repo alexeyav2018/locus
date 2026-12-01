@@ -23,11 +23,16 @@ public class UserService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUser currentUser;
+    private final DeviceLoginRepository devices;
+    private final LoginSessions sessions;
 
-    public UserService(UserRepository users, PasswordEncoder passwordEncoder, CurrentUser currentUser) {
+    public UserService(UserRepository users, PasswordEncoder passwordEncoder, CurrentUser currentUser,
+                       DeviceLoginRepository devices, LoginSessions sessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.currentUser = currentUser;
+        this.devices = devices;
+        this.sessions = sessions;
     }
 
     @PreAuthorize("hasRole('ADMINISTRATOR')")
@@ -69,11 +74,28 @@ public class UserService {
         users.revokeRole(id, role);
     }
 
-    /** Сброшенный Администратором пароль подлежит смене при первом же входе. */
+    /**
+     * Сброшенный Администратором пароль подлежит смене при первом же входе.
+     * Сброс завершает все входы пользователя: прежний пароль мог утечь
+     * вместе с устройством (ADR-0067).
+     */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
+    @Transactional
     public void resetPassword(UserId id, String newPassword) {
-        existing(id);
+        User user = existing(id);
         users.updatePassword(id, passwordEncoder.encode(newPassword), true);
+        endLogins(user);
+    }
+
+    /**
+     * «Завершить все входы»: записи всех устройств и все живые сеансы
+     * пользователя — потерянное устройство перестаёт работать (ADR-0067).
+     * Нажатая Администратором на себе, завершает и его собственный вход.
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    @Transactional
+    public void endAllLogins(UserId id) {
+        endLogins(existing(id));
     }
 
     /**
@@ -90,6 +112,15 @@ public class UserService {
             throw new IllegalArgumentException("Новый пароль не может быть пустым");
         }
         users.updatePassword(user.id(), passwordEncoder.encode(newPassword), false);
+        // Прочие устройства выходят; текущее получает новую запись
+        // от контроллера (design.md изменения device-remember-login, Р8).
+        devices.deleteAllOf(user.id());
+        sessions.endAllButCurrent(user.login());
+    }
+
+    private void endLogins(User user) {
+        devices.deleteAllOf(user.id());
+        sessions.endAll(user.login());
     }
 
     private User existing(UserId id) {

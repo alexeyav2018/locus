@@ -2,7 +2,9 @@ package ru.locus;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.CookieHandler;
 import java.net.CookieManager;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,8 +41,10 @@ public final class Browser {
      */
     private static final String ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8";
 
+    private final CookieManager cookies = new CookieManager();
+
     private final HttpClient http = HttpClient.newBuilder()
-            .cookieHandler(new CookieManager())
+            .cookieHandler(new LocalhostIsSecure(cookies))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
@@ -52,7 +56,8 @@ public final class Browser {
 
     public record Page(int status, String contentType, String body, String location,
                        java.util.Optional<String> frameOptions, Optional<String> etag,
-                       Optional<String> cacheControl, Optional<String> disposition) {
+                       Optional<String> cacheControl, Optional<String> disposition,
+                       List<String> setCookies) {
 
         public boolean redirectsTo(String path) {
             return (status == 302 || status == 303) && location != null && location.endsWith(path);
@@ -181,6 +186,89 @@ public final class Browser {
         body.writeBytes(bytes);
     }
 
+    /**
+     * Отправка формы с токеном, взятым раньше, — как форма, открытая
+     * на странице до истечения сеанса и отправленная после.
+     */
+    public Page postForm(String action, Map<String, String> fields, String csrfToken) {
+        List<Map.Entry<String, String>> withToken = new ArrayList<>(fields.entrySet());
+        withToken.add(Map.entry("_csrf", csrfToken));
+        return send(HttpRequest.newBuilder(URI.create(baseUrl + action))
+                .header("Accept", ACCEPT)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(urlEncoded(withToken), StandardCharsets.UTF_8))
+                .build());
+    }
+
+    /** Токен CSRF из формы на странице — как его держит открытая страница. */
+    public String csrfToken(String path) {
+        return token(get(path).body())
+                .orElseThrow(() -> new IllegalStateException("На странице " + path + " нет токена CSRF"));
+    }
+
+    /** Кука, которую браузер сейчас хранит для системы. */
+    public Optional<HttpCookie> cookie(String name) {
+        return cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals(name))
+                .findFirst();
+    }
+
+    /** Положить куку как есть — второе устройство с той же кукой, подделка. */
+    public void putCookie(String name, String value) {
+        cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals(name))
+                .toList()
+                .forEach(cookie -> cookies.getCookieStore().remove(null, cookie));
+        HttpCookie cookie = new HttpCookie(name, value);
+        cookie.setPath("/");
+        cookie.setVersion(0);
+        cookies.getCookieStore().add(URI.create(secureBase()), cookie);
+    }
+
+    /**
+     * Сеанс, которого сервер не знает, — так выглядит обращение после
+     * истечения сеанса или после перезапуска системы: кука сеанса у браузера
+     * осталась, а на сервере за ней ничего нет.
+     */
+    public void loseSession() {
+        putCookie("JSESSIONID", "истёкший-сеанс");
+    }
+
+    private String secureBase() {
+        return baseUrl.replaceFirst("^http:", "https:");
+    }
+
+    /**
+     * Куки {@code Secure} на {@code http://localhost} Chrome хранит
+     * и отдаёт — адрес считается защищённым. Java {@link CookieManager}
+     * так не умеет, и без этой обёртки кука долгого входа не вернулась бы
+     * на сервер ни разу.
+     */
+    private static final class LocalhostIsSecure extends CookieHandler {
+
+        private final CookieManager delegate;
+
+        LocalhostIsSecure(CookieManager delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders) throws IOException {
+            return delegate.get(secure(uri), requestHeaders);
+        }
+
+        @Override
+        public void put(URI uri, Map<String, List<String>> responseHeaders) throws IOException {
+            delegate.put(secure(uri), responseHeaders);
+        }
+
+        private static URI secure(URI uri) {
+            return "localhost".equals(uri.getHost()) && "http".equals(uri.getScheme())
+                    ? URI.create("https" + uri.toString().substring("http".length()))
+                    : uri;
+        }
+    }
+
     /** Вход формой — ровно так, как его выполняет человек. */
     public Page logIn(String login, String password) {
         return postForm("/login", Map.of("username", login, "password", password));
@@ -224,7 +312,8 @@ public final class Browser {
                     response.headers().firstValue("X-Frame-Options"),
                     response.headers().firstValue("ETag"),
                     response.headers().firstValue("Cache-Control"),
-                    response.headers().firstValue("Content-Disposition"));
+                    response.headers().firstValue("Content-Disposition"),
+                    response.headers().allValues("Set-Cookie"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (InterruptedException e) {
