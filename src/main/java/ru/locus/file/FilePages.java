@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Component
 public class FilePages {
+
+    /** Номер способа обрезки у показа; растёт при смене порога или предела. */
+    static final int SHOWN_TRIM = 1;
 
     private final FileStorage storage;
 
@@ -58,14 +62,31 @@ public class FilePages {
      * тот же, что у чужой и несуществующей записи.
      */
     public ResponseEntity<byte[]> image(FileKey key, int page, WebRequest request) {
+        return answer(key, etag(key), request, () -> page(key, page));
+    }
+
+    /**
+     * Ответ на адрес картинки страницы для показа ученику: та же страница,
+     * обрезанная по белым полям ({@link PdfPages#renderShown}), со своей
+     * меткой кэша — к метке ключа добавлен номер способа обрезки
+     * {@value #SHOWN_TRIM}: поменялся способ — планшет не возьмёт прежнюю
+     * картинку из кэша (design.md show-trim-fit, Р4). Остальное — как
+     * у {@link #image}.
+     */
+    public ResponseEntity<byte[]> shownImage(FileKey key, int page, WebRequest request) {
+        return answer(key, etag(key) + "-show-" + SHOWN_TRIM, request,
+                () -> storage.read(key).flatMap(pdf -> PdfPages.renderShown(pdf, page)));
+    }
+
+    private ResponseEntity<byte[]> answer(FileKey key, String etag, WebRequest request,
+                                          Supplier<Optional<byte[]>> render) {
         if (!FileType.PDF.equals(FileType.contentTypeFor(key))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        String etag = etag(key);
         if (request.checkNotModified(etag)) {
             return null;
         }
-        byte[] jpeg = page(key, page).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        byte[] jpeg = render.get().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
                 .cacheControl(CacheControl.noCache().cachePrivate())

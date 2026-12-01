@@ -139,6 +139,60 @@ class TabletShellBrowserTest extends IntegrationTest {
         }
     }
 
+    /**
+     * Признак готовности show-trim-fit в 1152×720: показ обрезает белые
+     * поля листа и увеличивает не сверх предела. Короткое условие вверху
+     * A4 (как пример № 60, ≈173×106 пт) — картинка около половины ширины
+     * экрана и не растянута сверх своего размера; условие во весь лист —
+     * во весь экран по высоте, без прокрутки.
+     */
+    @Test
+    void theShowTrimsTheMarginsAndEnlargesUpToTheLimit() {
+        Orientation small = new Orientation("small-landscape", 1152, 720);
+        ProblemId shortOne = library.problemWithCondition(library.topic(),
+                TestLibrary.a4WithBlock(60, 50, 173, 106));
+        ProblemId longOne = library.problemWithCondition(library.topic(),
+                TestLibrary.a4WithBlock(40, 40, 515, 760));
+        try (BrowserContext context = tablet.tablet(small)) {
+            Page page = TabletBrowser.loggedIn(context, teacher);
+
+            page.navigate("/problems/" + shortOne.value() + "/show");
+            Map<String, Double> shortImage = shownImage(page);
+            TabletBrowser.shot(page, "show-short");
+
+            assertThat(shortImage.get("width")).as("короткое условие — около половины ширины экрана")
+                    .isBetween(small.width() * 0.4, small.width() * 0.65);
+            assertThat(shortImage.get("width")).as("не растянуто сверх предела")
+                    .isLessThanOrEqualTo(shortImage.get("natural") + 1);
+
+            page.navigate("/problems/" + longOne.value() + "/show");
+            Map<String, Double> longImage = shownImage(page);
+            TabletBrowser.shot(page, "show-long");
+
+            assertThat(longImage.get("height")).as("длинное условие — во всю высоту показа")
+                    .isGreaterThan(small.height() * 0.75);
+            assertThat(longImage.get("bottom")).as("и целиком на экране")
+                    .isLessThanOrEqualTo((double) small.height());
+            assertThat(page.evaluate("() => document.documentElement.scrollHeight"
+                    + " > document.documentElement.clientHeight"))
+                    .as("без прокрутки").isEqualTo(false);
+        }
+    }
+
+    /** Размеры первой картинки показа после её загрузки, в пикселях CSS. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Double> shownImage(Page page) {
+        page.waitForFunction("() => { const i = document.querySelector('.show-page img');"
+                + " return i && i.complete && i.naturalWidth > 0; }");
+        Map<String, Object> raw = (Map<String, Object>) page.evaluate("() => {"
+                + " const i = document.querySelector('.show-page img');"
+                + " const r = i.getBoundingClientRect();"
+                + " return {width: r.width, height: r.height, bottom: r.bottom, natural: i.naturalWidth}; }");
+        Map<String, Double> sizes = new java.util.HashMap<>();
+        raw.forEach((key, value) -> sizes.put(key, ((Number) value).doubleValue()));
+        return sizes;
+    }
+
     /** Пункты полосы, строки списка и кнопки карточки — не меньше 44×44 px. */
     @Test
     void tapTargetsAreLargeEnough() {

@@ -229,7 +229,8 @@ public class ProblemController {
     /**
      * Показ условия ученику (design.md tablet-shell, Р6): только картинки
      * страниц условия и «Закрыть». Задача — общее, фильтра по владельцу нет;
-     * картинки — те же адреса, что у страницы просмотра условия.
+     * картинки — свои, обрезанные по белым полям, по адресу показа
+     * (design.md show-trim-fit, Р1).
      */
     @GetMapping(Addresses.PROBLEMS + "/{id}/show")
     public String show(@PathVariable long id, Model model) {
@@ -237,8 +238,14 @@ public class ProblemController {
         model.addAttribute("problem", problem);
         model.addAttribute("view", filePages.view("Условие — Задача № " + problem.number(),
                 problems.conditionLink(problem.id()).toString(), problem.conditionFile(),
-                Addresses.PROBLEMS + "/" + id + "/condition", Addresses.PROBLEMS + "/" + id));
+                Addresses.PROBLEMS + "/" + id + "/show", Addresses.PROBLEMS + "/" + id));
         return "problem/show";
+    }
+
+    /** Картинка страницы условия для показа ученику: обрезана по полям (show-trim-fit, Р1). */
+    @GetMapping(Addresses.PROBLEMS + "/{id}/show/pages/{page}")
+    public ResponseEntity<byte[]> shownPage(@PathVariable long id, @PathVariable int page, WebRequest request) {
+        return filePages.shownImage(shown(new ProblemId(id)).conditionFile(), page, request);
     }
 
     /** Задача для показа ученику; нет такой — 404, как у чужой страницы просмотра. */

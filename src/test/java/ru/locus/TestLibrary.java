@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.springframework.stereotype.Component;
 import ru.locus.dictionary.CharacteristicId;
@@ -133,6 +134,34 @@ public class TestLibrary {
     public ProblemId renderableProblem(TaxonomyNodeId topic) {
         return problems.create(ExamPart.SECOND, stored(renderablePdf(1)), stored(renderablePdf(1)),
                 List.of(topic), List.of(method()), List.of());
+    }
+
+    /** Задача с заданным PDF условия и пустым листом решения. */
+    public ProblemId problemWithCondition(TaxonomyNodeId topic, byte[] condition) {
+        return problems.create(ExamPart.SECOND, stored(condition), stored(renderablePdf(1)),
+                List.of(topic), List.of(method()), List.of());
+    }
+
+    /**
+     * Лист A4 с одним чёрным прямоугольником — «содержимым» — в пунктах
+     * от левого верхнего угла листа: так обрезка полей у показа ученику
+     * (show-trim-fit) видит, где кончается условие.
+     */
+    public static byte[] a4WithBlock(float left, float top, float width, float height) {
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.setNonStrokingColor(0f, 0f, 0f);
+                content.addRect(left, PDRectangle.A4.getHeight() - top - height, width, height);
+                content.fill();
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Материал-ссылка: содержимое бывает и таким. */

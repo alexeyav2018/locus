@@ -1,5 +1,7 @@
 package ru.locus.file;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,6 +42,22 @@ public final class PdfPages {
     static final int MAX_WIDTH = 1600;
     static final int MAX_DPI = 200;
 
+    /**
+     * Пикселей картинки показа ученику на пункт листа — вдвое больше
+     * предела увеличения в 3 пикселя экрана на пункт: шаблон отдаёт её
+     * плотностью {@code 2x} (design.md show-trim-fit, Р3).
+     */
+    public static final double SHOWN_PIXELS_PER_POINT = 6;
+
+    /** Наибольшая сторона картинки показа в пикселях. */
+    public static final int SHOWN_MAX_SIDE = 2800;
+
+    /** Отступ вокруг содержимого — доля ширины листа с каждой стороны. */
+    static final double SHOWN_MARGIN = 0.02;
+
+    /** Пикселей на пункт у уменьшенной отрисовки, по которой ищется граница. */
+    private static final float TRIM_SCALE = 1f;
+
     private PdfPages() {
     }
 
@@ -74,6 +92,50 @@ public final class PdfPages {
             }
             float scale = scaleOf(document.getPage(page - 1));
             BufferedImage image = new PDFRenderer(document).renderImage(page - 1, scale, ImageType.RGB);
+            return Optional.of(jpeg(image));
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Страница картинкой JPEG для показа ученику: обрезанная по белым
+     * полям до границы содержимого с отступом {@value #SHOWN_MARGIN}
+     * ширины листа, при {@value #SHOWN_PIXELS_PER_POINT} пикселях на пункт
+     * и не длиннее {@value #SHOWN_MAX_SIDE} пикселей. Пустая страница
+     * и снимок на небелом фоне — целиком (design.md show-trim-fit, Р2).
+     * Рисуется только обрезанный кусок, а не весь лист в этом разрешении.
+     *
+     * @param page номер страницы с единицы
+     * @return пусто, если страницы с таким номером нет или файл не разбирается
+     */
+    public static Optional<byte[]> renderShown(byte[] pdf, int page) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            if (page < 1 || page > document.getNumberOfPages()) {
+                return Optional.empty();
+            }
+            PDFRenderer renderer = new PDFRenderer(document);
+            ContentBox box = ContentBox.of(renderer.renderImage(page - 1, TRIM_SCALE, ImageType.GRAY), SHOWN_MARGIN);
+            PDPage shown = document.getPage(page - 1);
+            PDRectangle visible = shown.getCropBox();
+            double pageWidth = quarterTurned(shown) ? visible.getHeight() : visible.getWidth();
+            double pageHeight = quarterTurned(shown) ? visible.getWidth() : visible.getHeight();
+            double boxSide = Math.max(box.width() * pageWidth, box.height() * pageHeight);
+            float scale = (float) Math.min(SHOWN_PIXELS_PER_POINT, SHOWN_MAX_SIDE / boxSide);
+            int x = (int) Math.floor(box.left() * pageWidth * scale);
+            int y = (int) Math.floor(box.top() * pageHeight * scale);
+            int width = Math.min(SHOWN_MAX_SIDE, Math.max(1, (int) Math.round(box.width() * pageWidth * scale)));
+            int height = Math.min(SHOWN_MAX_SIDE, Math.max(1, (int) Math.round(box.height() * pageHeight * scale)));
+            BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = image.createGraphics();
+            try {
+                graphics.setBackground(Color.WHITE);
+                graphics.clearRect(0, 0, width, height);
+                graphics.translate(-x, -y);
+                renderer.renderPageToGraphics(page - 1, graphics, scale);
+            } finally {
+                graphics.dispose();
+            }
             return Optional.of(jpeg(image));
         } catch (IOException e) {
             return Optional.empty();

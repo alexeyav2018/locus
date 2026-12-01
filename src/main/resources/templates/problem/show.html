@@ -7,7 +7,10 @@
     при ученике. Номер Задачи — мелко, учителю сориентироваться.
 
     Листание — горизонтальная лента со scroll-snap, без скрипта. Картинки —
-    те же, что у страницы просмотра условия (ADR-0052), не больше двадцати.
+    свои, обрезанные по белым полям (design.md show-trim-fit, Р1), не больше
+    двадцати. Отдаются атрибутом srcset с «2x» и без размеров: картинка
+    нарисована с двойной плотностью к пределу увеличения, и её естественный
+    размер в пикселях CSS и есть предел (Р3); CSS вписывает её в экран.
     Подвал версии обязателен на каждой странице (EveryPageShowsTheVersionTest).
 */-->
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
@@ -23,8 +26,7 @@
     </div>
     <div class="show-strip" th:unless="${view.image or view.unreadable}">
         <figure class="show-page" th:each="page : ${view.pages}">
-            <img th:src="@{${page.src}}" th:width="${page.width}" th:height="${page.height}"
-                 th:attr="loading=${page.number > 1} ? 'lazy'"
+            <img th:attr="srcset=@{${page.src}} + ' 2x',loading=${page.number > 1} ? 'lazy'"
                  th:alt="'Страница ' + ${page.number}">
             <figcaption class="show-count"
                         th:text="${page.number} + ' / ' + ${#lists.size(view.pages)}">1 / 2</figcaption>
