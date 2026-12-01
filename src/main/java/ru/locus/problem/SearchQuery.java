@@ -61,6 +61,23 @@ public record SearchQuery(ProblemFilter filter, String numbers) {
         return count;
     }
 
+    /**
+     * Сколько разных номеров в поиске по номерам — заголовок блока номеров
+     * называет их, как заголовок условий называет условия (design.md
+     * search-blocks-remember, Р1). Без номеров и при отказе разбора — ноль:
+     * отказ показан строкой над формой.
+     */
+    public int numberCount() {
+        if (numbers == null) {
+            return 0;
+        }
+        try {
+            return ProblemNumbers.parse(numbers).values().size();
+        } catch (IllegalArgumentException refusal) {
+            return 0;
+        }
+    }
+
     /** Адрес этого поиска без выбранной Задачи. */
     public String link() {
         return builder().encode(StandardCharsets.UTF_8).build().toUriString();

@@ -21,7 +21,8 @@
         нельзя было бы сказать, чем отобран результат. Заполнена та форма,
         которой искали: при поиске по номерам фильтр пуст.
 
-        Условия разметки — раскрываемым блоком: раскрыт, пока не задано
+        Условия разметки — раскрываемым блоком: без запомненного учителем
+        состояния (search-blocks-remember) раскрыт, пока не задано
         ничего, свёрнут после поиска, и тогда заголовок называет число
         заданных условий (Р3). Выбранные значения и способы возвращаются
         в форму не для удобства: один и тот же набор условий даёт при «все
@@ -49,7 +50,14 @@
 
     <p class="alert" role="alert" th:if="${error}" th:text="${error}">Узла не существует</p>
 
-    <form class="card search-numbers" method="get" th:action="@{/problems}"
+    <!--/* Оба блока форм сворачиваются и помнят, как их оставил учитель
+           (search-blocks-remember): ключ data-remember читает locus.js,
+           запомненное главнее правила сервера. Без скрипта номера раскрыты
+           всегда, как прежде, а заголовок называет число номеров поиска. */-->
+    <details class="more" data-remember="search-numbers" open>
+        <summary th:text="${query.numberCount() == 0} ? 'Номера Задач' : 'Номера Задач · ' + ${query.numberCount()}">Номера Задач</summary>
+        <div class="more-body">
+    <form class="search-numbers" method="get" th:action="@{/problems}"
           up-submit up-target=".panes" up-history="true">
         <input type="hidden" name="from" th:if="${shell.back}" th:value="${shell.back}">
         <!--/* Номера — через запятую, пробел, точку с запятой или с новой строки:
@@ -61,8 +69,10 @@
         </label>
         <button type="submit" class="btn-primary">Поиск</button>
     </form>
+        </div>
+    </details>
 
-    <details class="more" th:attr="open=${query.conditions() == 0 and not query.byNumbers()} ? 'open'">
+    <details class="more" data-remember="search-conditions" th:attr="open=${query.conditions() == 0 and not query.byNumbers()} ? 'open'">
         <summary th:text="${query.conditions() == 0} ? 'Условия разметки' : 'Условия разметки · ' + ${query.conditions()}">Условия разметки</summary>
         <div class="more-body">
         <form method="get" th:action="@{/problems}" up-submit up-target=".panes" up-history="true">

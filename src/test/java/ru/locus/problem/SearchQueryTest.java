@@ -55,4 +55,12 @@ class SearchQueryTest {
         assertThat(query.link()).isEqualTo("/problems?numbers=12,%207;%0A3");
         assertThat(query.with(new ProblemId(4))).isEqualTo("/problems?numbers=12,%207;%0A3&problem=4");
     }
+
+    @Test
+    void numberCountNamesDistinctNumbersOfTheSearch() {
+        assertThat(SearchQuery.ofNumbers("12, 3, 3").numberCount()).isEqualTo(2);
+        assertThat(SearchQuery.of(ProblemFilter.empty()).numberCount()).isZero();
+        assertThat(SearchQuery.ofNumbers("3, пять").numberCount()).isZero();
+        assertThat(SearchQuery.ofNumbers("  ").numberCount()).isZero();
+    }
 }

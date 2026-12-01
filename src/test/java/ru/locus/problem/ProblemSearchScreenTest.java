@@ -451,9 +451,45 @@ class ProblemSearchScreenTest extends IntegrationTest {
                 .contains("Выдать ДЗ").contains("Провести Разминку");
     }
 
+    /**
+     * Сценарии «Без запомненного — правило сервера» и «Число номеров
+     * в заголовке» (search-blocks-remember): оба блока — раскрываемые,
+     * с ключом памяти; номера сервер раскрывает всегда, условия — пока
+     * их нет и поиск не по номерам.
+     */
+    @Test
+    void bothSearchBlocksAreRememberedFoldsWithTheServerRule() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId one = library.problem(topic);
+        ProblemId two = library.problem(topic);
+
+        String bare = teacher().get("/problems").body();
+        assertThat(block(bare, "search-numbers")).contains(" open")
+                .contains("<summary>Номера Задач</summary>");
+        assertThat(block(bare, "search-conditions")).contains(" open")
+                .contains("<summary>Условия разметки</summary>");
+
+        String byNumbers = teacher().get("/problems?numbers=" + one.value() + "%2C" + two.value()
+                + "%2C" + one.value()).body();
+        assertThat(block(byNumbers, "search-numbers")).contains(" open")
+                .contains("<summary>Номера Задач · 2</summary>");
+        assertThat(block(byNumbers, "search-conditions")).doesNotContain(" open");
+
+        String byNode = teacher().get("/problems?node=" + topic.value()).body();
+        assertThat(block(byNode, "search-numbers")).contains(" open");
+        assertThat(block(byNode, "search-conditions")).doesNotContain(" open")
+                .contains("<summary>Условия разметки · 1</summary>");
+    }
+
+    /** Открывающий тег блока с ключом памяти и его заголовок. */
+    private static String block(String page, String key) {
+        int start = page.lastIndexOf("<details", page.indexOf("data-remember=\"" + key + "\""));
+        return page.substring(start, page.indexOf("</summary>", start) + "</summary>".length());
+    }
+
     /** Обе формы левой колонки — номеров и разметки: возврат несут обе. */
     private static String filterForm(String page) {
-        int start = page.indexOf("class=\"card search-numbers");
+        int start = page.indexOf("class=\"search-numbers");
         int numbersEnd = page.indexOf("</form>", start);
         return page.substring(start, page.indexOf("</form>", numbersEnd + 1));
     }

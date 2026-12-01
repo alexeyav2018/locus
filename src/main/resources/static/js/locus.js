@@ -771,6 +771,50 @@
         document.querySelectorAll('[data-picked="' + field.form.id + '"]').forEach(countPicked);
     });
 
+    // 11. Блоки, помнящие состояние (search-blocks-remember, Р2):
+    //     <details data-remember="ключ"> раскрыт или свёрнут так, как его
+    //     оставил учитель на этом устройстве, — запомненное главнее правила
+    //     сервера и применяется к каждому вставленному Unpoly куску.
+    //     Записывается только действие учителя — касание заголовка, — а не
+    //     раскрытие сервером: иначе с первого посещения правило сервера
+    //     перестало бы действовать. Хранилище может быть недоступно
+    //     (закрытое окно, запрет) — тогда блок ведёт себя по правилу сервера.
+    var REMEMBER = 'locus.open.';
+    function remembered(key) {
+        try {
+            return window.localStorage.getItem(REMEMBER + key);
+        } catch (ignored) {
+            return null;
+        }
+    }
+    function remember(key, open) {
+        try {
+            window.localStorage.setItem(REMEMBER + key, open ? 'open' : 'closed');
+        } catch (ignored) {
+            // Не запомнилось — следующий показ будет по правилу сервера.
+        }
+    }
+    onEach('details[data-remember]', function (block) {
+        var key = block.getAttribute('data-remember');
+        var state = remembered(key);
+        if (state === 'open' || state === 'closed') {
+            block.open = state === 'open';
+        }
+        var touched = false;
+        var summary = block.querySelector(':scope > summary');
+        if (summary) {
+            summary.addEventListener('click', function () {
+                touched = true;
+            });
+        }
+        block.addEventListener('toggle', function () {
+            if (touched) {
+                touched = false;
+                remember(key, block.open);
+            }
+        });
+    });
+
     // Всё объявленное — к документу при загрузке и к каждому куску,
     // который Unpoly вставил вместо панели (ADR-0066).
     enhance(document);
