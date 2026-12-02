@@ -13,7 +13,7 @@
 
     <groupId>ru.locus</groupId>
     <artifactId>locus</artifactId>
-    <version>3.41.0</version>
+    <version>3.41.1</version>
     <name>locus</name>
     <description>Платформа поддержки учителя математики</description>
 
@@ -51,7 +51,8 @@
         <!--
             Playwright — проверка каркаса в эмуляции планшета (design.md tablet-shell, Р8).
             Одно свойство задаёт и клиент, и образ браузера mcr.microsoft.com/playwright:
-            surefire передаёт его тестам, TabletBrowser берёт из него тег образа.
+            surefire передаёт его тестам, TabletBrowser собирает из него свой образ
+            locus-playwright:<версия> с установленным пакетом playwright.
             Браузер клиент не скачивает (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD ниже) —
             он живёт в контейнере, как база и хранилище.
         -->
