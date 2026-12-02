@@ -18,7 +18,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
 <section class="pane pane--list" aria-labelledby="tree-title">
     <!--/* Рубрикатор — раздел полосы: «назад» есть, только когда сюда пришли

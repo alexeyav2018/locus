@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class ShellAdviceTest {
 
     private static ShellAdvice.Shell shell(String back, String here, String posted) {
-        return new ShellAdvice.Shell("teacher", false, true, "students", "personal", back, here, posted,
+        return new ShellAdvice.Shell("teacher", false, true, "students", false, "personal", back, here, posted,
                 java.util.Map.of());
     }
 
@@ -38,7 +38,7 @@ class ShellAdviceTest {
         assertThat(ShellAdvice.areaOf("/users")).isNull();
         assertThat(ShellAdvice.areaOf("/password")).isNull();
         assertThat(shell(null, null, null).areaClass()).isEqualTo("area--personal");
-        assertThat(new ShellAdvice.Shell("admin", true, false, "home", null, null, null, null, java.util.Map.of())
+        assertThat(new ShellAdvice.Shell("admin", true, false, "home", false, null, null, null, null, java.util.Map.of())
                 .areaClass()).isNull();
     }
 
@@ -73,12 +73,9 @@ class ShellAdviceTest {
     }
 
     @Test
-    void studentsRailItemStaysCurrentOnMastery() {
+    void workspaceSectionsAreKnown() {
         ShellAdvice.Shell shell = shell(null, null, null);
 
-        assertThat(shell.alias("home", "/")).isNull();
-        assertThat(shell.alias("groups", "/groups")).isEqualTo("/groups/* /groups?*");
-        assertThat(shell.alias("students", "/students")).contains("/students/*", "/mastery?*");
         assertThat(shell.workspace("students")).isTrue();
         assertThat(shell.workspace("groups")).isTrue();
         assertThat(shell.workspace("problems")).as("поиск — на каркасе (tablet-search-issue)").isTrue();
@@ -90,6 +87,5 @@ class ShellAdviceTest {
         ShellAdvice.Shell shell = shell(null, null, null);
 
         assertThat(shell.workspace("go")).isTrue();
-        assertThat(shell.alias("go", "/go")).isEqualTo("/go/* /go?*");
     }
 }

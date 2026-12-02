@@ -24,7 +24,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <!--/* Полосой и одной колонкой; раздел не в WORKSPACE_SECTIONS, а при
        самообновлении все пункты полосы — обычные ссылки: подмена main
        не принесла бы meta refresh и не сняла бы его таймер

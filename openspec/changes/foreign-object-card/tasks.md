@@ -2,9 +2,9 @@
 
 ## 1. Раздел хозяина
 
-- [ ] 1.1 `SectionsTest`: раздел пути (в том числе `/works?student=` и `/works?assignment=`), хозяин по цепочке из двух и трёх `from`, вход в раздел, навигаторы `home` и `go`, недопустимый `from`, обрыв рекурсии (Р1, Р3)
-- [ ] 1.2 `Sections` в `ru.locus`: чистые `of(path, query)`, `host(address)`, `isSolo(path, query)`; `ShellAdvice` берёт раздел хозяина и признак `Shell.solo` из него, прежний `sectionOf` снят (Р1)
-- [ ] 1.3 Отметка полосы: `up-nav="false"` и `data-section` у пунктов, `data-section` у `<main>` во всех шаблонах рабочего места, перенос `aria-current` в `locus.js` на `up:fragment:inserted`; `Shell.alias`, `up-alias` и правила `.raillink.up-current` сняты (Р5)
+- [x] 1.1 `SectionsTest`: раздел пути (в том числе `/works?student=` и `/works?assignment=`), хозяин по цепочке из двух и трёх `from`, вход в раздел, навигаторы `home` и `go`, недопустимый `from`, обрыв рекурсии (Р1, Р3)
+- [x] 1.2 `Sections` в `ru.locus`: чистые `of(path, query)`, `host(address)`, `isSolo(path, query)`; `ShellAdvice` берёт раздел хозяина и признак `Shell.solo` из него, прежний `sectionOf` снят (Р1)
+- [x] 1.3 Отметка полосы: `up-nav="false"` и `data-section` у пунктов, `data-section` у `<main>` во всех шаблонах рабочего места, перенос `aria-current` в `locus.js` на `up:fragment:inserted`; `Shell.alias`, `up-alias` и правила `.raillink.up-current` сняты (Р5)
 
 ## 2. Самостоятельный вид карточек
 
