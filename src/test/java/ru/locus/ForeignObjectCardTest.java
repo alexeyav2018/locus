@@ -69,6 +69,7 @@ class ForeignObjectCardTest extends IntegrationTest {
     private WarmupId warmup;
     private LessonId lesson;
     private LocalDate firstMeeting;
+    private TestAccounts.Account account;
 
     @BeforeEach
     void setUp() {
@@ -76,7 +77,7 @@ class ForeignObjectCardTest extends IntegrationTest {
         topic = library.topic();
         problem = library.problem(topic);
         material = library.material(topic, TestLibrary.unique("Конспект"));
-        TestAccounts.Account account = accounts.settled(Role.TEACHER);
+        account = accounts.settled(Role.TEACHER);
         student = students.create(account.id(), TestLibrary.unique("Иванов Пётр"));
         group = groups.create(account.id(), TestLibrary.unique("9Б"));
         groups.setMembers(account.id(), group, List.of(student));
@@ -164,10 +165,74 @@ class ForeignObjectCardTest extends IntegrationTest {
         assertThat(plain).contains("pane--list").contains("← К списку").doesNotContain("class=\"solo-back\"");
     }
 
+    @Test
+    void actionOnASoloCardKeepsItSolo() {
+        String fromStudent = "/students/" + student.value();
+
+        Browser.Page renamed = teacher.postForm("/groups/" + group.value() + "/name?from=" + encoded(fromStudent),
+                java.util.Map.of("name", TestLibrary.unique("10А")));
+        assertThat(renamed.location()).as("переименование несёт возврат").contains("from=");
+        assertSolo(page(relative(renamed.location())), fromStudent, "students");
+
+        Browser.Page moved = teacher.postForm(
+                "/assignments/" + assignment.value() + "/due-date?from=" + encoded(fromStudent),
+                java.util.Map.of("dueDate", LocalDate.now().plusDays(10).toString()));
+        assertThat(moved.location()).as("перенос срока несёт возврат").contains("from=");
+        assertSolo(page(relative(moved.location())), fromStudent, "students");
+    }
+
+    @Test
+    void deletionOnASoloCardLeadsToFrom() {
+        String fromStudent = "/students/" + student.value();
+        deletedTo("/assignments/" + assignment.value() + "/deletion", fromStudent);
+        deletedTo("/warmups/" + warmup.value() + "/deletion", fromStudent);
+        deletedTo("/schedule/lessons/" + lesson.value() + "/deletion", fromStudent);
+        deletedTo("/groups/" + group.value() + "/deletion", fromStudent);
+
+        StudentId free = students.create(account.id(), TestLibrary.unique("Петров Иван"));
+        GroupId other = groups.create(account.id(), TestLibrary.unique("8А"));
+        groups.setMembers(account.id(), other, List.of(free));
+        deletedTo("/students/" + free.value() + "/deletion", "/groups/" + other.value());
+    }
+
+    @Test
+    void deletionWithoutFromStillLeadsToTheSectionList() {
+        Browser.Page deleted = teacher.postForm("/warmups/" + warmup.value() + "/deletion", java.util.Map.of());
+        assertThat(deleted.location()).as("без возврата — список раздела").contains("/warmups")
+                .doesNotContain("/warmups/" + warmup.value());
+    }
+
+    @Test
+    void refusedDeletionRendersTheSameSoloCard() {
+        String fromGroup = "/groups/" + group.value();
+        Browser.Page refused = teacher.postForm(
+                "/students/" + student.value() + "/deletion?from=" + encoded(fromGroup), java.util.Map.of());
+
+        assertThat(refused.status()).isEqualTo(200);
+        assertThat(refused.body()).contains("class=\"alert\"");
+        assertSolo(refused.body(), fromGroup, "groups");
+    }
+
+    /** Удаление со страницы, открытой с {@code from}, переадресует прямо на {@code from}. */
+    private void deletedTo(String action, String from) {
+        Browser.Page deleted = teacher.postForm(action + "?from=" + encoded(from), java.util.Map.of());
+        assertThat(deleted.status()).as(action).isIn(302, 303);
+        assertThat(java.net.URI.create(deleted.location()).getPath()).as(action).isEqualTo(from);
+        assertThat(java.net.URI.create(deleted.location()).getQuery()).as(action).isNull();
+    }
+
+    private static String relative(String location) {
+        java.net.URI uri = java.net.URI.create(location);
+        return uri.getRawPath() + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+    }
+
     /** Страница {@code address}, открытая с {@code from}, рисуется самостоятельной в разделе {@code section}. */
     private void solo(String address, String from, String section) {
-        String body = page(address + (address.contains("?") ? "&" : "?") + "from=" + encoded(from));
-        assertThat(body).as("%s с %s", address, from)
+        assertSolo(page(address + (address.contains("?") ? "&" : "?") + "from=" + encoded(from)), from, section);
+    }
+
+    private static void assertSolo(String body, String from, String section) {
+        assertThat(body).as("самостоятельно с %s", from)
                 .contains("<main id=\"main\"")
                 .containsPattern("<main [^>]*data-section=\"" + section + "\"")
                 .containsPattern("<a [^>]*aria-current=\"page\"[^>]*data-section=\"" + section + "\"")

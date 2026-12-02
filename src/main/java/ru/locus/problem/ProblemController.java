@@ -22,12 +22,13 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import ru.locus.Addresses;
-import ru.locus.file.FileKey;
-import ru.locus.file.FilePages;
+import ru.locus.Sections;
 import ru.locus.dictionary.CharacteristicId;
 import ru.locus.dictionary.CharacteristicService;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.dictionary.SolutionMethodService;
+import ru.locus.file.FileKey;
+import ru.locus.file.FilePages;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.taxonomy.TaxonomyService;
 import ru.locus.user.CurrentUser;
@@ -604,12 +605,13 @@ public class ProblemController {
      * нет, а место, где работал Администратор, теряться не должно.
      */
     @PostMapping(Addresses.PROBLEMS + "/{id}/deletion")
-    public String delete(@PathVariable long id, Model model) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String from, Model model) {
         try {
             Problem problem = problems.problem(new ProblemId(id));
             long topic = problem.topics().get(0).value();
             problems.delete(problem.id());
-            return "redirect:" + Addresses.TAXONOMY + "?node=" + topic + "#node-" + topic;
+            return "redirect:" + Sections.afterRemoval(Addresses.PROBLEMS + "/" + id, from,
+                    Addresses.TAXONOMY + "?node=" + topic + "#node-" + topic);
         } catch (ProblemInUseException | IllegalArgumentException refusal) {
             return refusedEdit(id, refusal, model);
         }

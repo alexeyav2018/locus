@@ -14,9 +14,9 @@
 
 ## 3. Действия и удаление
 
-- [ ] 3.1 `ForeignObjectCardTest`: действие на самостоятельной карточке оставляет её самостоятельной; удаление Ученика, Группы, Задания, Разминки, Занятия ведёт на `from`; отказ в удалении — та же самостоятельная карточка (Р4)
-- [ ] 3.2 Обработчики удаления `StudentController`, `GroupController`, `AssignmentController`, `WarmupController`, `ScheduleController`, `ProblemController`, `TheoryController`: на самостоятельной странице — прямо на `from` через `ReturnTo.location` (Р4)
-- [ ] 3.3 `ForeignObjectCardIsolationTest`: чужие Ученик, Группа, Задание, Разминка, Занятие с `from` своей страницы — 404; Задача и теория — без фильтра по владельцу
+- [x] 3.1 `ForeignObjectCardTest`: действие на самостоятельной карточке оставляет её самостоятельной; удаление Ученика, Группы, Задания, Разминки, Занятия ведёт на `from`; отказ в удалении — та же самостоятельная карточка (Р4)
+- [x] 3.2 Обработчики удаления `StudentController`, `GroupController`, `AssignmentController`, `WarmupController`, `ScheduleController`, `ProblemController`, `TheoryController`: на самостоятельной странице — прямо на `from` через `ReturnTo.location` (Р4)
+- [x] 3.3 `ForeignObjectCardIsolationTest`: чужие Ученик, Группа, Задание, Разминка, Занятие с `from` своей страницы — 404; Задача и теория — без фильтра по владельцу
 
 ## 4. Браузерная проверка, документы, версия
 

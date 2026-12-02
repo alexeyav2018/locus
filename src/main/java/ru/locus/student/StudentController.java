@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.locus.Addresses;
 import ru.locus.ReturnTo;
+import ru.locus.Sections;
 
 /**
  * Экраны Учеников: список своих Учеников с формой заведения и карточка
@@ -98,7 +99,8 @@ public class StudentController {
             model.addAttribute("error", refusal.getMessage());
             return renderStudent(studentId, query, model);
         }
-        return "redirect:" + ReturnTo.carried(query.link(Addresses.STUDENTS), from);
+        return "redirect:" + Sections.afterRemoval(Addresses.STUDENTS + "/" + id, from,
+                ReturnTo.carried(query.link(Addresses.STUDENTS), from));
     }
 
     /**

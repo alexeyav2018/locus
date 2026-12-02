@@ -57,7 +57,7 @@
             <summary>Удаление</summary>
             <div class="more-body">
                 <form method="post" data-locus-confirm="Это действие необратимо."
-                      th:action="@{/theory/{id}/deletion(id=${material.id.value})}">
+                      th:action="@{${shell.carried('/theory/' + material.id.value + '/deletion')}}">
                     <button type="submit" class="btn-danger">Удалить материал</button>
                     <button type="button" data-close>Отмена</button>
                 </form>

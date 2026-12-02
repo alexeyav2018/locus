@@ -56,7 +56,7 @@
         <details class="more more--primary" name="group-actions" th:attr="open=${shell.opened('/members')} ? 'open'">
             <summary>Изменить состав</summary>
             <div class="more-body">
-                <form method="post" th:action="@{${base + '/members'}}"
+                <form method="post" th:action="@{${shell.carried(base + '/members')}}"
                       up-submit up-target=".panes" up-history="true">
                     <label th:each="student : ${students}">
                         <input type="checkbox" name="studentIds" th:value="${student.id.value}" th:checked="${memberIds.contains(student.id.value)}">
@@ -77,7 +77,7 @@
     <details class="more" name="group-actions" th:attr="open=${shell.opened('/name')} ? 'open'">
         <summary>Изменить имя</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{${base + '/name'}}"
+            <form class="inline-form" method="post" th:action="@{${shell.carried(base + '/name')}}"
                   up-submit up-target=".panes" up-history="true">
                 <label>Новое имя <input type="text" name="name" th:value="${shell.echo('name', '/name')} ?: ${group.name}"></label>
                 <button type="submit" class="btn-primary">Переименовать</button>
@@ -91,7 +91,7 @@
         <div class="more-body">
             <p class="hint">Занятия этой Группы будут удалены вместе с ней.</p>
             <form method="post" data-locus-confirm="Это действие необратимо."
-                  th:action="@{${base + '/deletion'}}"
+                  th:action="@{${shell.carried(base + '/deletion')}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Группу</button>
                 <button type="button" data-close>Отмена</button>

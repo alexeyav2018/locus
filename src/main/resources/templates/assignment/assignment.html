@@ -99,7 +99,7 @@
     <details class="more" name="assignment-actions" th:attr="open=${shell.opened('/due-date')} ? 'open'">
         <summary>Срок</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/due-date')}}"
+            <form class="inline-form" method="post" th:action="@{${shell.carried(query.link('/assignments/' + listed.assignment.id.value + '/due-date'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <label>Новый срок <input type="date" name="dueDate" th:value="${listed.assignment.dueDate}"></label>
                 <button type="submit" class="btn-primary">Перенести срок</button>
@@ -112,7 +112,7 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <form method="post" data-locus-confirm="Это действие необратимо."
-                  th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/deletion')}}"
+                  th:action="@{${shell.carried(query.link('/assignments/' + listed.assignment.id.value + '/deletion'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Задание</button>
                 <button type="button" data-close>Отмена</button>

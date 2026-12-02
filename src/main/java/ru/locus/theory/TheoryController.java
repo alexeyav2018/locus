@@ -14,6 +14,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import ru.locus.Addresses;
+import ru.locus.Sections;
 import ru.locus.file.FilePages;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.taxonomy.TaxonomyService;
@@ -161,12 +162,13 @@ public class TheoryController {
      * больше нет, а место, где работал Администратор, теряться не должно.
      */
     @PostMapping(Addresses.THEORY + "/{id}/deletion")
-    public String delete(@PathVariable long id, Model model) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String from, Model model) {
         try {
             TheoryMaterial material = theory.material(new TheoryMaterialId(id));
             long node = material.node().value();
             theory.delete(material.id());
-            return "redirect:" + Addresses.TAXONOMY + "?node=" + node + "#node-" + node;
+            return "redirect:" + Sections.afterRemoval(Addresses.THEORY + "/" + id, from,
+                    Addresses.TAXONOMY + "?node=" + node + "#node-" + node);
         } catch (IllegalArgumentException refusal) {
             return refusedEdit(id, refusal, model);
         }

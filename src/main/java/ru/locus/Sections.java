@@ -123,6 +123,24 @@ public final class Sections {
         return !host(path, query, from).equals(of(path, query));
     }
 
+    /**
+     * Куда вести после удаления объекта (design.md foreign-object-card, Р4):
+     * со страницы, открытой самостоятельной, — прямо на пришедший адрес,
+     * иначе — на список раздела, как прежде. Самостоятельной страница
+     * бывает только с проверенным возвратом, поэтому он здесь есть.
+     *
+     * @param path путь страницы удаляемого объекта либо его действия
+     * @param from присланный возврат, ещё не проверенный, либо {@code null}
+     * @param list адрес списка раздела для несамостоятельной страницы
+     * @return адрес переадресации
+     */
+    public static String afterRemoval(String path, String from, String list) {
+        if (isSolo(path, null, from)) {
+            return ReturnTo.location(ReturnTo.safe(from).orElseThrow());
+        }
+        return list;
+    }
+
     private static String host(String path, String query, int depth) {
         return hostVia(path, of(path, query), parameter(query, "from"), depth);
     }
