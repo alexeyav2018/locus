@@ -9,9 +9,9 @@
 
 ## 2. Экран
 
-- [ ] 2.1 `mastery/student.html` и `mastery/parts.html`: дерево и Методы — из отобранных, строки «Без отметок», фраза «Суждений пока нет» у Ученика без отметок; «ячеек нет» снять
-- [ ] 2.2 `MasteryOverviewScreenTest`: пустой Раздел не показан, есть «Без отметок»; Ученик без отметок — фраза; прежние проверки чисел и ссылок
-- [ ] 2.3 Прогнать тесты `mastery`, `TabletStudentMasteryBrowserTest`, `MasteryIsFilteredByOwnerTest`; поправить затронутые
+- [x] 2.1 `mastery/student.html` и `mastery/parts.html`: дерево и Методы — из отобранных, строки «Без отметок», фраза «Суждений пока нет» у Ученика без отметок; «ячеек нет» снять
+- [x] 2.2 `MasteryOverviewScreenTest`: пустой Раздел не показан, есть «Без отметок»; Ученик без отметок — фраза; прежние проверки чисел и ссылок
+- [x] 2.3 Прогнать тесты `mastery`, `TabletStudentMasteryBrowserTest`, `MasteryIsFilteredByOwnerTest`; поправить затронутые
 
 ## 3. Документы и версия
 

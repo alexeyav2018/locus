@@ -23,6 +23,7 @@ import ru.locus.problem.ProblemRepository;
 import ru.locus.student.StudentId;
 import ru.locus.student.StudentRepository;
 import ru.locus.taxonomy.TaxonomyNodeId;
+import ru.locus.taxonomy.TaxonomyRepository;
 import ru.locus.user.Role;
 import ru.locus.user.UserId;
 import ru.locus.work.StudentWorkId;
@@ -30,7 +31,8 @@ import ru.locus.work.StudentWorkRepository;
 
 /**
  * Экран Владения одного Ученика (`mastery-views`): дерево с четырьмя
- * числами у узла с ячейками и «ячеек нет» у узла без них, отсутствие
+ * числами у узла с суждением, узел без суждения скрыт и сосчитан строкой
+ * «Без отметок» (`mastery-judged-only`), фраза у Ученика без отметок, отсутствие
  * форм и полей выбора (ADR-0011), ссылка пробела в поиск по паре
  * и ссылка на экран с карточки Ученика.
  */
@@ -56,6 +58,9 @@ class MasteryOverviewScreenTest extends IntegrationTest {
 
     @Autowired
     private ProblemRepository problems;
+
+    @Autowired
+    private TaxonomyRepository nodes;
 
     private UserId owner;
     private Browser teacher;
@@ -89,11 +94,29 @@ class MasteryOverviewScreenTest extends IntegrationTest {
     }
 
     @Test
-    void topicShowsFourNumbersAndEmptySectionShowsNoCells() {
+    void topicShowsFourNumbersAndUnjudgedSectionIsHiddenAndCounted() {
         String body = teacher.get(screen()).body();
+        String topicName = nodes.findById(topic).orElseThrow().name();
+        String sectionName = nodes.findById(emptySection).orElseThrow().name();
 
-        assertThat(body).contains("владеет 1 · владеет неуверенно 0 · не владеет 1 · неизвестно 0");
-        assertThat(body).contains("ячеек нет");
+        assertThat(body).contains(topicName)
+                .contains("владеет 1 · владеет неуверенно 0 · не владеет 1 · неизвестно 0");
+        assertThat(body).doesNotContain(sectionName).doesNotContain("ячеек нет");
+        // Тесты идут на общей базе: сколько скрыто, зависит от соседей, поэтому проверяется сама строка.
+        assertThat(body).containsPattern("Без отметок: \\d+ Тем[аы]?, \\d+ Раздел");
+        assertThat(body).doesNotContain("Суждений пока нет");
+    }
+
+    @Test
+    void studentWithoutMarksSeesAPhraseInsteadOfTheTree() {
+        StudentId unmarked = students.create(owner, TestLibrary.unique("Сидоров Иван"));
+
+        String body = teacher.get("/mastery?student=" + unmarked.value()).body();
+
+        assertThat(body).contains("Суждений пока нет")
+                .doesNotContain("<h2>Дерево</h2>")
+                .doesNotContain("<h2>По Методу</h2>")
+                .doesNotContain("Без отметок");
     }
 
     @Test

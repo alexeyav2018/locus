@@ -19,7 +19,7 @@ public record Distribution(int mastered, int uncertain, int notMastered, int unk
         }
     }
 
-    /** Пустое распределение — «ячеек нет» у узла без единой ячейки в поддереве. */
+    /** Пустое распределение — у узла без единой ячейки в поддереве. */
     public static Distribution empty() {
         return new Distribution(0, 0, 0, 0);
     }
@@ -64,7 +64,7 @@ public record Distribution(int mastered, int uncertain, int notMastered, int unk
         return mastered + uncertain + notMastered;
     }
 
-    /** Сколько ячеек всего — 0 означает «ячеек нет». */
+    /** Сколько ячеек всего — 0 означает, что ячеек у узла нет. */
     public int cells() {
         return mastered + uncertain + notMastered + unknown;
     }

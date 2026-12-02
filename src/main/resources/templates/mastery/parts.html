@@ -10,10 +10,8 @@
     <li th:each="branch : ${branches}">
         <div class="mastery-row">
             <span class="name" th:text="${branch.node.name}">Алгебра</span>
-            <span class="muted small" th:if="${branch.distribution.cells() == 0}">ячеек нет</span>
-            <span th:unless="${branch.distribution.cells() == 0}"
-                  th:replace="~{mastery/parts :: bar(${branch.distribution})}"></span>
-            <span class="legend" th:unless="${branch.distribution.cells() == 0}"
+            <span th:replace="~{mastery/parts :: bar(${branch.distribution})}"></span>
+            <span class="legend"
                   th:text="${#strings.concat('владеет ', branch.distribution.mastered,
                          ' · владеет неуверенно ', branch.distribution.uncertain,
                          ' · не владеет ', branch.distribution.notMastered,
