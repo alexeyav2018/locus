@@ -23,15 +23,16 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{schedule/week :: pane(${week}, ${selected})}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body"
      th:with="listed=${details.listed}, meeting=${details.meeting}, timing=${details.listed.lesson.timing},
               base='/schedule/lessons/' + ${details.listed.lesson.id.value} + '/meetings/' + ${details.meeting.plannedDate},
               w='?week=' + ${week.monday}">
-<p class="to-list"><a th:href="@{${shell.carried('/schedule' + w)}}"
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{${shell.carried('/schedule' + w)}}"
                       up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>

@@ -32,17 +32,18 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{assignment/summary :: pane(${listed.assignment.id})}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{assignment/summary :: pane(${listed.assignment.id})}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body">
-<p class="to-list"><a th:href="@{${shell.carried(query.link('/assignments'))}}"
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{${shell.carried(query.link('/assignments'))}}"
                       up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Задание для ' + ${listed.studentName}">Задание для Иванов Пётр</h1>
-        <p class="lead">Ученик: <a th:href="@{/students/{id}(id=${listed.assignment.student.value})}"
+        <p class="lead">Ученик: <a th:href="@{/students/{id}(id=${listed.assignment.student.value},from=${shell.here})}" up-target="main" up-history="true"
                                  th:text="${listed.studentName}">Иванов Пётр</a></p>
     </div>
 </div>
@@ -69,7 +70,7 @@
 <h2>Задачи</h2>
 <ul class="items problems">
     <li class="item" th:each="problem : ${problems}">
-        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}" up-target="main" up-history="true"
            th:text="'№ ' + ${problem.number}">№ 12</a>
         <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
         <a class="btn" th:href="@{/problems/{id}/show(id=${problem.problem.id.value},from=${shell.here})}">Показать ученику</a>
@@ -86,7 +87,7 @@
 <p class="empty" th:if="${#lists.isEmpty(theory)}">Материалов к Заданию нет.</p>
 <ul class="items" th:unless="${#lists.isEmpty(theory)}">
     <li class="item" th:each="item : ${theory}">
-        <a class="grow" th:href="@{/theory/{id}(id=${item.material.id.value})}"
+        <a class="grow" th:href="@{/theory/{id}(id=${item.material.id.value},from=${shell.here})}" up-target="main" up-history="true"
            th:text="${item.material.title}">Тригонометрические тождества</a>
         <span class="badge" th:text="${item.material.hasFile} ? 'файл' : 'ссылка'">файл</span>
         <span class="badge badge--info" th:text="'узел: ' + ${item.source}">узел: Тригонометрия</span>
@@ -98,7 +99,7 @@
     <details class="more" name="assignment-actions" th:attr="open=${shell.opened('/due-date')} ? 'open'">
         <summary>Срок</summary>
         <div class="more-body">
-            <form class="inline-form" method="post" th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/due-date')}}"
+            <form class="inline-form" method="post" th:action="@{${shell.carried(query.link('/assignments/' + listed.assignment.id.value + '/due-date'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <label>Новый срок <input type="date" name="dueDate" th:value="${listed.assignment.dueDate}"></label>
                 <button type="submit" class="btn-primary">Перенести срок</button>
@@ -111,7 +112,7 @@
         <summary>Удаление</summary>
         <div class="more-body">
             <form method="post" data-locus-confirm="Это действие необратимо."
-                  th:action="@{${query.link('/assignments/' + listed.assignment.id.value + '/deletion')}}"
+                  th:action="@{${shell.carried(query.link('/assignments/' + listed.assignment.id.value + '/deletion'))}}"
                   up-submit up-target=".panes" up-history="true">
                 <button type="submit" class="btn-danger">Удалить Задание</button>
                 <button type="button" data-close>Отмена</button>

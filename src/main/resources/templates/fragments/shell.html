@@ -101,7 +101,7 @@
     Страница рабочего места берёт его так:
         <body class="workspace">
             <th:block th:replace="~{fragments/shell :: rail}"/>
-            <main id="main" class="workspace-main">…</main>
+            <main id="main" class="workspace-main" th:attr="data-section=${shell?.section}">…</main>
             <th:block th:replace="~{fragments/shell :: footer}"/>
         </body>
     Полоса — слева в альбомной ориентации, внизу в книжной и в окне уже
@@ -128,7 +128,7 @@
 */-->
 <th:block th:fragment="rail">
     <a class="skip-link" href="#main">К содержимому</a>
-    <nav class="rail" th:if="${shell != null}" aria-label="Разделы" up-nav>
+    <nav class="rail" th:if="${shell != null}" aria-label="Разделы" up-nav="false">
         <th:block th:replace="~{fragments/shell :: raillink('home', '/', 'Главная', 'M3 11l9-8 9 8M5 10v10h14V10')}"/>
         <!--/* Строка перехода (design.md command-palette, Р1): Ученик, Группа,
                Задача по номеру и действие из одной строки — обеим ролям. */-->
@@ -167,21 +167,33 @@
 </th:block>
 <!--/*
     Пункт полосы: значок — встроенный <svg> без скрипта, подпись — словом под ним.
-    Отметку текущего ставит сервер (aria-current), после подмены <main> —
-    Unpoly по up-nav полосы; up-alias считает текущим и адреса под разделом.
+    Отметку текущего ставит сервер (aria-current) по разделу хозяина
+    (ShellAdvice.Shell.section, ADR-0068): у объекта, открытого из другого
+    раздела, отмечен раздел пришедшего. После подмены <main> отметку
+    переносит locus.js по data-section новой основной области; Unpoly
+    полосу не размечает (up-nav="false") — его сопоставление адреса
+    отметило бы раздел объекта.
     На странице с самообновлением (refresh в модели) все пункты — обычные
     ссылки: подмена <main> не сняла бы таймер meta refresh (design.md
     tablet-rest, Р5).
 */-->
 <a th:fragment="raillink(section, href, label, icon)" class="raillink" th:href="@{${href}}"
    th:classappend="${shell.section == section} ? 'is-active'"
-   th:attr="aria-current=${shell.section == section} ? 'page'"
+   th:attr="aria-current=${shell.section == section} ? 'page',data-section=${section}"
    th:up-follow="${shell.workspace(section) and !(refresh ?: false)} ? 'true'"
-   th:up-target="${shell.workspace(section) and !(refresh ?: false)} ? 'main'"
-   th:up-alias="${shell.alias(section, href)}">
+   th:up-target="${shell.workspace(section) and !(refresh ?: false)} ? 'main'">
     <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
     <span class="raillabel" th:text="${label}">Задания</span>
 </a>
+<!--/*
+    «← Назад» самостоятельной карточки (ADR-0068, design.md foreign-object-card,
+    Р2): объект, открытый из другого раздела, рисуется в разделе пришедшего
+    без списка своего раздела, и вместо «← К списку» стоит возврат туда,
+    откуда пришли. Видна в обеих раскладках (.solo-back, не .to-list).
+    Карточка берёт его при shell.solo — тогда shell.back всегда есть:
+        <th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+*/-->
+<p th:fragment="solo-back" class="solo-back"><a th:href="@{${shell.back}}" up-target="main" up-history="true">← Назад</a></p>
 <th:block th:fragment="footer">
     <footer class="buildinfo" th:if="${build != null and build.version != null}">
         <span>Locus <span class="buildinfo-version" th:text="${build.version}">1.0.0</span></span>

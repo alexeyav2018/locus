@@ -821,6 +821,30 @@
     if (window.up) {
         document.addEventListener('up:fragment:inserted', function (event) {
             enhance(event.target);
+            markRail(event.target);
+        });
+    }
+
+    // Отметка полосы после подмены основной области (ADR-0068, design.md
+    // foreign-object-card, Р5): раздел вычислил сервер — у объекта,
+    // открытого из другого раздела, это раздел пришедшего — и записал его
+    // в data-section у <main>. Unpoly полосу не размечает (up-nav="false"):
+    // по адресу он отметил бы раздел объекта. Кусок без data-section
+    // (панель внутри той же страницы) раздела не меняет.
+    function markRail(root) {
+        var main = root.matches && root.matches('main[data-section]') ? root : null;
+        if (!main) {
+            return;
+        }
+        var section = main.getAttribute('data-section');
+        document.querySelectorAll('.rail a.raillink[data-section]').forEach(function (link) {
+            var current = link.getAttribute('data-section') === section;
+            link.classList.toggle('is-active', current);
+            if (current) {
+                link.setAttribute('aria-current', 'page');
+            } else {
+                link.removeAttribute('aria-current');
+            }
         });
     }
 })();

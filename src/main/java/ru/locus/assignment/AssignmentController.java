@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.locus.Addresses;
+import ru.locus.ReturnTo;
+import ru.locus.Sections;
 import ru.locus.problem.ProblemId;
 import ru.locus.problem.ProblemService;
 import ru.locus.student.GroupService;
@@ -123,6 +125,7 @@ public class AssignmentController {
     public String changeDueDate(@PathVariable long id,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
                                 @ModelAttribute("query") AssignmentQuery query,
+                                @RequestParam(required = false) String from,
                                 Model model) {
         AssignmentId assignmentId = new AssignmentId(id);
         try {
@@ -131,7 +134,7 @@ public class AssignmentController {
             model.addAttribute("error", refusal.getMessage());
             return renderAssignment(assignmentId, query, model);
         }
-        return "redirect:" + query.link(Addresses.ASSIGNMENTS + "/" + id);
+        return "redirect:" + ReturnTo.carried(query.link(Addresses.ASSIGNMENTS + "/" + id), from);
     }
 
     /**
@@ -140,7 +143,8 @@ public class AssignmentController {
      * Отбор сводки переживает удаление: слева остаётся тот же список.
      */
     @PostMapping(Addresses.ASSIGNMENTS + "/{id}/deletion")
-    public String delete(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query, Model model) {
+    public String delete(@PathVariable long id, @ModelAttribute("query") AssignmentQuery query,
+                         @RequestParam(required = false) String from, Model model) {
         AssignmentId assignmentId = new AssignmentId(id);
         try {
             assignments.delete(assignmentId);
@@ -148,7 +152,8 @@ public class AssignmentController {
             model.addAttribute("error", refusal.getMessage());
             return renderAssignment(assignmentId, query, model);
         }
-        return "redirect:" + query.link(Addresses.ASSIGNMENTS);
+        return "redirect:" + Sections.afterRemoval(Addresses.ASSIGNMENTS + "/" + id, from,
+                query.link(Addresses.ASSIGNMENTS));
     }
 
     /** Страница Раздачи: слева — сводка с отбором из адреса, справа — Раздача (design.md tablet-rest, Р6). */

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.locus.Addresses;
 import ru.locus.ReturnTo;
+import ru.locus.Sections;
 import ru.locus.assignment.Addressee;
 import ru.locus.mastery.Mark;
 import ru.locus.mastery.MasteryService;
@@ -171,7 +172,8 @@ public class WarmupController {
                          @RequestParam(required = false) Long student,
                          @RequestParam(required = false) String from) {
         warmups.delete(new WarmupId(id));
-        return "redirect:" + ReturnTo.carried(new WarmupQuery(student).link(Addresses.WARMUPS), from);
+        return "redirect:" + Sections.afterRemoval(Addresses.WARMUPS + "/" + id, from,
+                ReturnTo.carried(new WarmupQuery(student).link(Addresses.WARMUPS), from));
     }
 
     private String renderForm(List<Long> problemIds, Model model) {

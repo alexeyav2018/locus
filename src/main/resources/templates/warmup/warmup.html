@@ -46,12 +46,13 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{warmup/list :: pane(${listed.warmup.id})}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{warmup/list :: pane(${listed.warmup.id})}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body">
-<p class="to-list"><a th:href="@{${shell.carried(query.link('/warmups'))}}"
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{${shell.carried(query.link('/warmups'))}}"
                       up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
@@ -65,7 +66,7 @@
 <h2>Задачи</h2>
 <ul class="items problems">
     <li class="item" th:each="problem : ${problems}">
-        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}" up-target="main" up-history="true"
            th:text="'№ ' + ${problem.number}">№ 12</a>
         <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
         <a class="btn" th:href="@{/problems/{id}/show(id=${problem.problem.id.value},from=${shell.here})}">Показать ученику</a>
@@ -92,7 +93,7 @@
               th:text="'№ ' + ${problem.number} + ': ' + (${value} ? ${value.title} : '—')">№ 12: справился</span>
     </summary>
     <div class="more-body">
-        <p><a th:href="@{/students/{id}(id=${participant.id.value})}">Карточка Ученика</a></p>
+        <p><a th:href="@{/students/{id}(id=${participant.id.value},from=${shell.here})}" up-target="main" up-history="true">Карточка Ученика</a></p>
         <form method="post"
               th:action="@{${shell.carried(query.link('/warmups/' + listed.warmup.id.value + '/students/' + participant.id.value))}}"
               up-submit up-target="#card" up-history="true">

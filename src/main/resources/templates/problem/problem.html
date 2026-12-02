@@ -12,12 +12,13 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <!--/* Страница одного предмета — полосой и одной колонкой, без панелей:
        список, из которого пришли, у каждой свой, и «назад» ведёт к нему
        по from (design.md tablet-rest, Р3). */-->
 <div class="page page--medium">
-<p class="back"><a th:href="@{${shell.backOr('/problems')}}">← К поиску Задач</a></p>
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="back" th:unless="${shell.solo}"><a th:href="@{${shell.backOr('/problems')}}">← К поиску Задач</a></p>
 <div class="page-head">
     <div>
         <h1 th:text="'Задача № ' + ${problem.number}">Задача № 12</h1>
@@ -76,7 +77,7 @@
             <summary>Удаление</summary>
             <div class="more-body">
                 <form method="post" data-locus-confirm="Это действие необратимо."
-                      th:action="@{/problems/{id}/deletion(id=${problem.id.value})}">
+                      th:action="@{${shell.carried('/problems/' + problem.id.value + '/deletion')}}">
                     <button type="submit" class="btn-danger">Удалить Задачу</button>
                     <button type="button" data-close>Отмена</button>
                 </form>

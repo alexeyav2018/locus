@@ -20,7 +20,7 @@
 </head>
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
-<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}">
+<main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="page">
 <!--/* Словари — раздел полосы (design.md tablet-rest, Р7: та же разметка
        одной колонкой, формы Администратора — обычной отправкой): «назад» есть, только когда сюда пришли

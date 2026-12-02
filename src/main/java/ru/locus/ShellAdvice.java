@@ -83,7 +83,11 @@ public class ShellAdvice {
      * @param login         имя вошедшего
      * @param administrator показывать ли раздел учётных записей
      * @param teacher       показывать ли личный контур
-     * @param section       открытый раздел — по нему подсвечивается пункт
+     * @param section       открытый раздел — по нему подсвечивается пункт;
+     *                      у страницы, открытой из другого раздела, — раздел
+     *                      пришедшего (ADR-0068)
+     * @param solo          страница самостоятельная: открыта из другого
+     *                      раздела и рисуется в нём без списка своего
      * @param area          область экрана — {@code shared}, {@code personal}
      *                      либо {@code null} у экрана без единой области;
      *                      по ней окрашен заголовок (scope-color-heading)
@@ -99,7 +103,7 @@ public class ShellAdvice {
      *                      тот, чьё действие отклонено, а не все сразу
      */
     public record Shell(String login, boolean administrator, boolean teacher, String section,
-                        String area, String back, String here, String posted,
+                        boolean solo, String area, String back, String here, String posted,
                         java.util.Map<String, String> params) {
 
         /**
@@ -110,23 +114,6 @@ public class ShellAdvice {
          */
         public boolean workspace(String section) {
             return WORKSPACE_SECTIONS.contains(section);
-        }
-
-        /**
-         * Адреса, при которых пункт полосы остаётся отмеченным после подмены
-         * Unpoly ({@code up-alias}): сам раздел и всё под ним. Владение
-         * Ученика ({@code /mastery}) — часть «Учеников» (design.md
-         * tablet-student-mastery, Р4), как и в разборе раздела по адресу.
-         * У главной — {@code null}: под {@code /} лежит всё.
-         */
-        public String alias(String section, String href) {
-            if ("home".equals(section)) {
-                return null;
-            }
-            String own = href + "/* " + href + "?*";
-            return "students".equals(section)
-                    ? own + " " + Addresses.MASTERY + " " + Addresses.MASTERY + "?*"
-                    : own;
         }
 
         /**
@@ -203,7 +190,10 @@ public class ShellAdvice {
                         account.login(),
                         account.hasRole(Role.ADMINISTRATOR),
                         account.hasRole(Role.TEACHER),
-                        sectionOf(request),
+                        Sections.host(request.getRequestURI(), request.getQueryString(),
+                                parameter(request, "from")),
+                        Sections.isSolo(request.getRequestURI(), request.getQueryString(),
+                                parameter(request, "from")),
                         areaOf(request.getRequestURI()),
                         ReturnTo.safe(parameter(request, "from")).orElse(null),
                         isPost(request) ? null : here(request),
@@ -279,50 +269,5 @@ public class ShellAdvice {
 
     private static boolean under(String path, String prefix) {
         return path.equals(prefix) || path.startsWith(prefix + "/");
-    }
-
-    private static String sectionOf(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        if (path.equals(Addresses.HOME)) {
-            return "home";
-        }
-        if (path.equals(Addresses.JUMP)) {
-            return "go";
-        }
-        if (path.startsWith(Addresses.TAXONOMY) || path.startsWith(Addresses.THEORY)) {
-            return "taxonomy";
-        }
-        if (path.startsWith(Addresses.PROBLEMS)) {
-            return "problems";
-        }
-        if (path.startsWith(Addresses.DICTIONARIES)) {
-            return "dictionaries";
-        }
-        if (path.startsWith(Addresses.STUDENTS) || path.startsWith(Addresses.MASTERY)) {
-            return "students";
-        }
-        if (path.startsWith(Addresses.WORKS)) {
-            // Работы одного Ученика — часть его карточки, Работы Задания — часть Заданий.
-            return request.getParameter("student") != null ? "students" : "assignments";
-        }
-        if (path.startsWith(Addresses.GROUPS)) {
-            return "groups";
-        }
-        if (path.startsWith(Addresses.ASSIGNMENTS)) {
-            return "assignments";
-        }
-        if (path.startsWith(Addresses.WARMUPS)) {
-            return "warmups";
-        }
-        if (path.startsWith(Addresses.SCHEDULE)) {
-            return "schedule";
-        }
-        if (path.startsWith(Addresses.USERS)) {
-            return "users";
-        }
-        if (path.startsWith(Addresses.ASSISTANT)) {
-            return "assistant";
-        }
-        return "";
     }
 }

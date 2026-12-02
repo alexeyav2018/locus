@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.locus.Addresses;
+import ru.locus.ReturnTo;
+import ru.locus.Sections;
 
 /**
  * Экраны Групп: список своих Групп с формой заведения и страница Группы
@@ -50,7 +52,7 @@ public class GroupController {
     @PostMapping(Addresses.GROUPS)
     public String create(@RequestParam(required = false) String name, Model model) {
         try {
-            return atGroup(groups.create(name).value());
+            return atGroup(groups.create(name).value(), null);
         } catch (NameAlreadyTakenException | IllegalArgumentException refusal) {
             model.addAttribute("error", refusal.getMessage());
             return renderList(model);
@@ -63,7 +65,8 @@ public class GroupController {
     }
 
     @PostMapping(Addresses.GROUPS + "/{id}/name")
-    public String rename(@PathVariable long id, @RequestParam(required = false) String name, Model model) {
+    public String rename(@PathVariable long id, @RequestParam(required = false) String name,
+                         @RequestParam(required = false) String from, Model model) {
         GroupId groupId = new GroupId(id);
         try {
             groups.rename(groupId, name);
@@ -71,7 +74,7 @@ public class GroupController {
             model.addAttribute("error", refusal.getMessage());
             return renderGroup(groupId, model);
         }
-        return atGroup(id);
+        return atGroup(id, from);
     }
 
     /**
@@ -80,19 +83,24 @@ public class GroupController {
      */
     @PostMapping(Addresses.GROUPS + "/{id}/members")
     public String setMembers(@PathVariable long id,
-                             @RequestParam(required = false) List<Long> studentIds) {
+                             @RequestParam(required = false) List<Long> studentIds,
+                             @RequestParam(required = false) String from) {
         List<StudentId> members = studentIds == null
                 ? List.of()
                 : studentIds.stream().map(StudentId::new).toList();
         groups.setMembers(new GroupId(id), members);
-        return atGroup(id);
+        return atGroup(id, from);
     }
 
-    /** Удаляет Группу и возвращает к списку: страницы больше нет. */
+    /**
+     * Удаляет Группу и возвращает к списку: страницы больше нет. Открытая
+     * самостоятельной — возвращает туда, откуда пришли (design.md
+     * foreign-object-card, Р4).
+     */
     @PostMapping(Addresses.GROUPS + "/{id}/deletion")
-    public String delete(@PathVariable long id) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String from) {
         groups.delete(new GroupId(id));
-        return "redirect:" + Addresses.GROUPS;
+        return "redirect:" + Sections.afterRemoval(Addresses.GROUPS + "/" + id, from, Addresses.GROUPS);
     }
 
     private String renderList(Model model) {
@@ -117,7 +125,8 @@ public class GroupController {
         return "group/group";
     }
 
-    private static String atGroup(long id) {
-        return "redirect:" + Addresses.GROUPS + "/" + id;
+    /** Страница Группы с тем же возвратом (ADR-0060): самостоятельная остаётся самостоятельной. */
+    private static String atGroup(long id, String from) {
+        return "redirect:" + ReturnTo.carried(Addresses.GROUPS + "/" + id, from);
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 import ru.locus.Addresses;
 import ru.locus.ReturnTo;
+import ru.locus.Sections;
 import ru.locus.student.GroupId;
 import ru.locus.student.GroupService;
 import ru.locus.student.StudentId;
@@ -149,6 +150,9 @@ public class ScheduleController {
         LessonId lessonId = new LessonId(id);
         LocalDate firstDate = lessons.lesson(lessonId).lesson().timing().firstDate();
         lessons.delete(lessonId);
+        if (Sections.isSolo(LESSONS + "/" + id, null, from)) {
+            return "redirect:" + Sections.afterRemoval(LESSONS + "/" + id, from, Addresses.SCHEDULE);
+        }
         return redirect(UriComponentsBuilder.fromPath(Addresses.SCHEDULE), week == null ? firstDate : week, from);
     }
 

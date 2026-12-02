@@ -279,10 +279,11 @@ up-progress-bar {
     flex: none; width: 1.5rem; height: 1.5rem;
     fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-/* Текущий раздел: сервер ставит aria-current, Unpoly после подмены — up-current. */
-.raillink[aria-current="page"], .raillink.up-current { background: var(--surface-2); color: var(--text); }
-.navgroup--shared .raillink[aria-current="page"], .navgroup--shared .raillink.up-current { background: var(--shared-soft); color: var(--shared); }
-.navgroup--personal .raillink[aria-current="page"], .navgroup--personal .raillink.up-current { background: var(--personal-soft); color: var(--personal); }
+/* Текущий раздел: сервер ставит aria-current, после подмены <main> его
+   переносит locus.js по data-section (ADR-0068). */
+.raillink[aria-current="page"] { background: var(--surface-2); color: var(--text); }
+.navgroup--shared .raillink[aria-current="page"] { background: var(--shared-soft); color: var(--shared); }
+.navgroup--personal .raillink[aria-current="page"] { background: var(--personal-soft); color: var(--personal); }
 .rail-foot {
     margin-top: auto; padding-top: 0.35rem; border-top: 1px solid var(--border);
     display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem;
@@ -342,9 +343,11 @@ up-progress-bar {
     }
     .to-list { display: none; }
 }
-.to-list { margin: 0 0 0.75rem; font-size: 0.92rem; }
-.to-list a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; }
-.to-list a:hover { color: var(--text); text-decoration: underline; }
+/* «← Назад» самостоятельной карточки (ADR-0068) — как «К списку», но видна
+   в обеих раскладках: списка рядом нет, возврат только этой ссылкой. */
+.to-list, .solo-back { margin: 0 0 0.75rem; font-size: 0.92rem; }
+.to-list a, .solo-back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; }
+.to-list a:hover, .solo-back a:hover { color: var(--text); text-decoration: underline; }
 .pane-empty { color: var(--muted); text-align: center; padding: 3rem 1rem; }
 
 /* Список выбора в левой панели: строка — цель для пальца, выбранная
