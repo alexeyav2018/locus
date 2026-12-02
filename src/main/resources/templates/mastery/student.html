@@ -26,10 +26,11 @@
 <th:block th:replace="~{fragments/shell :: rail}"/>
 <main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{student/list :: pane(${overview.student.id}, 'mastery')}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{student/list :: pane(${overview.student.id}, 'mastery')}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body" th:with="student=${overview.student}">
-<p class="to-list"><a th:href="@{${shell.carried(query.link('/students'))}}"
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{${shell.carried(query.link('/students'))}}"
                       up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
@@ -82,7 +83,7 @@
 </div>
 
 <th:block th:with="next=${pane.nextOrNull(student.id)}">
-<p class="next" th:if="${next != null}">
+<p class="next" th:if="${next != null and !shell.solo}">
     <a class="btn" th:href="@{${shell.carried(query.link('/mastery?student=' + next.id.value))}}"
        up-target="#card" up-history="true"
        th:text="'Следующий Ученик: ' + ${next.name} + ' →'">Следующий Ученик: Смирнова Анна →</a>

@@ -26,10 +26,11 @@
 <th:block th:replace="~{fragments/shell :: rail}"/>
 <main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{group/list :: pane(${group.id})}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{group/list :: pane(${group.id})}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body" th:with="base='/groups/' + ${group.id.value}">
-<p class="to-list"><a th:href="@{/groups}" up-target="#card" up-history="true">← К списку</a></p>
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{/groups}" up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <h1 th:text="${group.name}">9Б</h1>
 </div>

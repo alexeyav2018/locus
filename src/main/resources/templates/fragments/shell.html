@@ -185,6 +185,15 @@
     <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
     <span class="raillabel" th:text="${label}">Задания</span>
 </a>
+<!--/*
+    «← Назад» самостоятельной карточки (ADR-0068, design.md foreign-object-card,
+    Р2): объект, открытый из другого раздела, рисуется в разделе пришедшего
+    без списка своего раздела, и вместо «← К списку» стоит возврат туда,
+    откуда пришли. Видна в обеих раскладках (.solo-back, не .to-list).
+    Карточка берёт его при shell.solo — тогда shell.back всегда есть:
+        <th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+*/-->
+<p th:fragment="solo-back" class="solo-back"><a th:href="@{${shell.back}}" up-target="main" up-history="true">← Назад</a></p>
 <th:block th:fragment="footer">
     <footer class="buildinfo" th:if="${build != null and build.version != null}">
         <span>Locus <span class="buildinfo-version" th:text="${build.version}">1.0.0</span></span>

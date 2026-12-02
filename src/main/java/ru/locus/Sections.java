@@ -34,7 +34,7 @@ public final class Sections {
     static final Set<String> NAVIGATORS = Set.of("home", "go");
 
     /** Обрыв цепочки — сверх предела {@link ReturnTo#MAX_LENGTH}, для верности. */
-    static final int MAX_DEPTH = 10;
+    static final int MAX_CHAIN = 10;
 
     private Sections() {
     }
@@ -128,7 +128,7 @@ public final class Sections {
     }
 
     private static String hostVia(String path, String own, String sent, int depth) {
-        if (ENTRIES.contains(path) || NAVIGATORS.contains(own) || depth >= MAX_DEPTH) {
+        if (ENTRIES.contains(path) || NAVIGATORS.contains(own) || depth >= MAX_CHAIN) {
             return own;
         }
         String from = ReturnTo.safe(sent).orElse(null);

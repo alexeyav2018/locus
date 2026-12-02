@@ -35,10 +35,11 @@
 <th:block th:replace="~{fragments/shell :: rail}"/>
 <main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
 <div class="panes">
-<section th:replace="~{student/list :: pane(${student.id}, 'card')}"></section>
+<th:block th:unless="${shell.solo}"><section th:replace="~{student/list :: pane(${student.id}, 'card')}"></section></th:block>
 <section class="pane pane--card" id="card">
 <div class="card-body" th:with="base='/students/' + ${student.id.value}">
-<p class="to-list"><a th:href="@{${shell.carried(query.link('/students'))}}"
+<th:block th:if="${shell.solo}"><th:block th:replace="~{fragments/shell :: solo-back}"/></th:block>
+<p class="to-list" th:unless="${shell.solo}"><a th:href="@{${shell.carried(query.link('/students'))}}"
                       up-target="#card" up-history="true">← К списку</a></p>
 <div class="page-head">
     <div>
@@ -72,7 +73,7 @@
 <p class="empty" th:if="${#lists.isEmpty(groups)}">Ни в одной Группе не состоит.</p>
 <ul class="items">
     <li class="item" th:each="group : ${groups}">
-        <a th:href="@{/groups/{id}(id=${group.id.value})}" th:text="${group.name}"
+        <a th:href="@{/groups/{id}(id=${group.id.value},from=${shell.here})}" th:text="${group.name}"
            up-target="main" up-history="true">9Б</a>
     </li>
 </ul>
@@ -121,7 +122,7 @@
 </div>
 
 <th:block th:with="next=${pane.nextOrNull(student.id)}">
-<p class="next" th:if="${next != null}">
+<p class="next" th:if="${next != null and !shell.solo}">
     <a class="btn" th:href="@{${shell.carried(query.link('/students/' + next.id.value))}}"
        up-target="#card" up-history="true"
        th:text="'Следующий Ученик: ' + ${next.name} + ' →'">Следующий Ученик: Смирнова Анна →</a>

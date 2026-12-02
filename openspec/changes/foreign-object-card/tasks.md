@@ -8,9 +8,9 @@
 
 ## 2. Самостоятельный вид карточек
 
-- [ ] 2.1 `ForeignObjectCardTest` (MockMvc): по каждому переходу таблицы Context — раздел пришедшего на полосе, нет списка раздела, «← Назад» на `from`; вход в раздел и объект с главной — в своём разделе (Р2, Р3, Р7)
-- [ ] 2.2 Фрагмент `shell :: solo-back` и класс `.solo-back` в `locus.css`; самостоятельный вид в `student/student.html`, `mastery/student.html`, `group/group.html`, `assignment/assignment.html`, `warmup/warmup.html`, `schedule/lesson.html`, `schedule/meeting.html`; подпись «← Назад» у `problem/problem.html` и `theory/material.html`; ссылки на себя и «Карточка | Владение» несут `from` (Р2)
-- [ ] 2.3 Ссылки переходов к объекту: `from=${shell.here}`, `up-target="main"`, `up-history="true"` у всех строк таблицы Context (Р6)
+- [x] 2.1 `ForeignObjectCardTest` (MockMvc): по каждому переходу таблицы Context — раздел пришедшего на полосе, нет списка раздела, «← Назад» на `from`; вход в раздел и объект с главной — в своём разделе (Р2, Р3, Р7)
+- [x] 2.2 Фрагмент `shell :: solo-back` и класс `.solo-back` в `locus.css`; самостоятельный вид в `student/student.html`, `mastery/student.html`, `group/group.html`, `assignment/assignment.html`, `warmup/warmup.html`, `schedule/lesson.html`, `schedule/meeting.html`; подпись «← Назад» у `problem/problem.html` и `theory/material.html`; ссылки на себя и «Карточка | Владение» несут `from` (Р2)
+- [x] 2.3 Ссылки переходов к объекту: `from=${shell.here}`, `up-target="main"`, `up-history="true"` у всех строк таблицы Context (Р6)
 
 ## 3. Действия и удаление
 

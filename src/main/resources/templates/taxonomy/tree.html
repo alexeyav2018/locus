@@ -69,7 +69,7 @@
         <p class="empty" th:if="${#lists.isEmpty(problems)}">Задач на этой Теме нет.</p>
         <ul class="items" th:unless="${#lists.isEmpty(problems)}">
             <li class="item" th:each="problem : ${problems}">
-                <a class="grow" th:href="@{/problems/{id}(id=${problem.id.value},from=${shell.here})}"
+                <a class="grow" th:href="@{/problems/{id}(id=${problem.id.value},from=${shell.here})}" up-target="main" up-history="true"
                    th:text="'№ ' + ${problem.number}">№ 12</a>
                 <span class="badge" th:text="${problem.part.title}">вторая часть</span>
                 <span class="badge badge--warn" th:unless="${problem.hasText()}">без текста</span>
@@ -103,7 +103,7 @@
         <p class="empty" th:if="${#lists.isEmpty(materials)}">Материалов на этом узле нет.</p>
         <ul class="items" th:unless="${#lists.isEmpty(materials)}">
             <li class="item" th:each="item : ${materials}">
-                <a th:href="@{/theory/{id}(id=${item.material.id.value},from=${shell.here})}"
+                <a th:href="@{/theory/{id}(id=${item.material.id.value},from=${shell.here})}" up-target="main" up-history="true"
                    th:text="${item.material.title}">Тригонометрические тождества</a>
                 <span class="badge" th:text="${item.material.hasFile} ? 'файл' : 'ссылка'">файл</span>
                 <span class="badge badge--info" th:unless="${item.own}"

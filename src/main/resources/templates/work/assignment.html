@@ -110,7 +110,7 @@
     <div class="page-head">
         <div>
             <h2>
-                <a th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+                <a th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}" up-target="main" up-history="true"
                    th:text="'№ ' + ${problem.number}">№ 12</a>
             </h2>
             <!--/* Темы и Методы одной фразой: на узком экране каждая строка дорога. */-->

@@ -39,7 +39,7 @@
 <p class="muted" th:if="${#lists.isEmpty(problems)}">Задачи не отмечены.</p>
 <ul class="items problems" th:unless="${#lists.isEmpty(problems)}">
     <li class="item" th:each="problem : ${problems}">
-        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}"
+        <a class="grow" th:href="@{/problems/{id}(id=${problem.problem.id.value},from=${shell.here})}" up-target="main" up-history="true"
            th:text="'№ ' + ${problem.number}">№ 12</a>
         <span class="badge" th:text="${problem.problem.part.title}">вторая часть</span>
         <p class="marks"
