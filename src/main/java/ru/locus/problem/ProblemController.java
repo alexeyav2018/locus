@@ -249,13 +249,9 @@ public class ProblemController {
         return filePages.shownImage(shown(new ProblemId(id)).conditionFile(), page, request);
     }
 
-    /** Задача для показа ученику; нет такой — 404, как у чужой страницы просмотра. */
+    /** Задача для показа ученику; нет такой — 404 ({@link ProblemNotFoundException}). */
     private Problem shown(ProblemId id) {
-        try {
-            return problems.problem(id);
-        } catch (IllegalArgumentException missing) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        return problems.problem(id);
     }
 
     /** Картинка страницы условия для страницы просмотра (ADR-0052). */

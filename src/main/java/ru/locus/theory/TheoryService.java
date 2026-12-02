@@ -291,7 +291,6 @@ public class TheoryService {
     }
 
     private TheoryMaterial existing(TheoryMaterialId id) {
-        return materials.findById(id).orElseThrow(() -> new IllegalArgumentException(
-                "Теоретического материала № " + id.value() + " не существует"));
+        return materials.findById(id).orElseThrow(() -> new TheoryMaterialNotFoundException(id));
     }
 }

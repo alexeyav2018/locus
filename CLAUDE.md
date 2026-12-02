@@ -652,6 +652,12 @@ native`: заголовкам `X-Forwarded-*` верят только от пр�
 `TabletForeignCardBrowserTest`. Строка бэклога — «построено» до сеанса
 владельца на планшете.
 
+Затем `library-not-found-404` — дефект: несуществующая Задача, её
+страницы и файлы и несуществующий теоретический материал отвечали 500.
+`ProblemNotFoundException` и `TheoryMaterialNotFoundException`
+с `@ResponseStatus(NOT_FOUND)` — наследники `IllegalArgumentException`,
+поэтому отказы форм и инструментов Помощника прежние (`LibraryNotFoundTest`).
+
 **Не считай, что что-то из описанного реализовано.** Документы контекста
 описывают замысел; что система действительно умеет — только `openspec/specs/`,
 а там пока двадцать две возможности: `application-startup`, `users-and-roles`,
