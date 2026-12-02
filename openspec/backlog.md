@@ -124,7 +124,7 @@
 | `show-trim-fit` | Т | — | — | M | нет | общее | на стенде |
 | `foreign-object-card` | Т | — | — | M | нет | общее и личное | на стенде |
 | `library-not-found-404` | Т | — | — | S | нет | общее | ✅ |
-| `playwright-image-offline` | Т | — | — | S | нет | не затрагивает | |
+| `playwright-image-offline` | Т | — | — | S | нет | не затрагивает | ✅ |
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
 | `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | ✅ |
@@ -3543,6 +3543,12 @@ Unpoly — отсюда «первые несколько раз»: пока с�
 ---
 
 ### `playwright-image-offline` · Т · S · не ломает
+
+> ✅ Выполнено 02.12.2026, версия 3.41.1. Change:
+> [2026-12-02-playwright-image-offline](changes/archive/2026-12-02-playwright-image-offline/).
+> Подход предпочтительный; сверх карточки — таймаут старта контейнера
+> сокращён до минуты (design.md, Р3). Проверено: повторная сборка образа
+> берёт его из кеша, контейнер с `--network none` поднимает сервер.
 
 **Симптом.** Выкатка 3.41.0 на стенд 02.12.2026 первой попыткой не прошла:
 сборка `mvn clean package` в `locus-deploy` упала на `TabletRestBrowserTest`
