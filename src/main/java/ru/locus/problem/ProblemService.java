@@ -875,7 +875,6 @@ public class ProblemService {
     }
 
     private Problem existing(ProblemId id) {
-        return problems.findById(id).orElseThrow(() -> new IllegalArgumentException(
-                "Задачи с номером " + id.value() + " не существует"));
+        return problems.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
     }
 }
