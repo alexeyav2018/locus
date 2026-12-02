@@ -135,7 +135,7 @@
 | `tablet-rest` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
 | `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
 | `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | на стенде |
-| `mastery-judged-only` | — | — | — | S | нет | личное | |
+| `mastery-judged-only` | — | — | — | S | нет | личное | построено |
 
 ## 4. Карточки
 
