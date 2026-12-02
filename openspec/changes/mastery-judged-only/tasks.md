@@ -15,6 +15,6 @@
 
 ## 3. Документы и версия
 
-- [ ] 3.1 `openspec/context/ux-concept.md`, раздел 6 — только строки с суждением, скрытое названо числом
-- [ ] 3.2 `mvn clean package` зелёный
-- [ ] 3.3 Версия 3.41.0 в `pom.xml`, строка в `CHANGELOG.md` из proposal.md
+- [x] 3.1 `openspec/context/ux-concept.md`, раздел 6 — только строки с суждением, скрытое названо числом
+- [x] 3.2 `mvn clean package` зелёный
+- [x] 3.3 Версия 3.41.0 в `pom.xml`, строка в `CHANGELOG.md` из proposal.md
