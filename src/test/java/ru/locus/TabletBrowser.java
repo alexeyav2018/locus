@@ -10,11 +10,20 @@ import java.time.Duration;
 import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.images.builder.ImageFromDockerfile;
 
 /**
  * Планшет для тестов каркаса: настоящий Chromium в контейнере
  * {@code mcr.microsoft.com/playwright}, к которому клиент Playwright
  * подключается по сети (design.md tablet-shell, Р8).
+ *
+ * Контейнер — свой образ {@code locus-playwright:<версия>} поверх
+ * официального, с установленным npm-пакетом {@code playwright}
+ * ({@code src/test/resources/playwright/Dockerfile}): сервер браузера
+ * стартует без {@code npx} и без сети. Образ собирается Testcontainers
+ * и остаётся в Docker между запусками, повторная сборка берёт слои
+ * из кеша; в сеть ходит только первая сборка на машине и подъём версии
+ * (design.md playwright-image-offline).
  *
  * Браузер на машину не ставится: клиенту запрещено его скачивать
  * ({@code PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD} в surefire), он живёт
@@ -39,7 +48,7 @@ public final class TabletBrowser implements AutoCloseable {
     public static final Orientation PORTRAIT = new Orientation("portrait", 800, 1280);
 
     private static final int SERVER_PORT = 3000;
-    private static final Duration STARTUP = Duration.ofMinutes(3);
+    private static final Duration STARTUP = Duration.ofMinutes(1);
     private static final Path SHOTS = Paths.get("target", "tablet");
 
     public record Orientation(String name, int width, int height) {
@@ -65,15 +74,16 @@ public final class TabletBrowser implements AutoCloseable {
                     "Нет системного свойства playwright.version — тест запущен не через surefire из pom.xml");
         }
         Testcontainers.exposeHostPorts(localPort);
-        GenericContainer<?> container = new GenericContainer<>("mcr.microsoft.com/playwright:v" + version + "-noble")
+        ImageFromDockerfile image = new ImageFromDockerfile("locus-playwright:" + version, false)
+                .withFileFromClasspath("Dockerfile", "playwright/Dockerfile")
+                .withBuildArg("PLAYWRIGHT_VERSION", version);
+        GenericContainer<?> container = new GenericContainer<>(image)
                 .withAccessToHost(true)
                 .withWorkingDirectory("/home/pwuser")
                 .withCreateContainerCmdModifier(cmd -> cmd.withUser("pwuser"))
                 .withCommand("/bin/sh", "-c",
-                        "npx -y playwright@" + version + " run-server --port " + SERVER_PORT + " --host 0.0.0.0")
+                        "playwright run-server --port " + SERVER_PORT + " --host 0.0.0.0")
                 .withExposedPorts(SERVER_PORT)
-                // npx качает пакет playwright при каждом запуске контейнера: обычно
-                // секунды, но при медленном реестре npm — дольше минуты по умолчанию.
                 .waitingFor(Wait.forLogMessage(".*Listening on.*", 1).withStartupTimeout(STARTUP));
         container.start();
         Playwright playwright = Playwright.create();

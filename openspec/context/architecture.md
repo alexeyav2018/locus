@@ -430,14 +430,16 @@ Tomcat — loopback и частные диапазоны): схема перен
 на каждый прогон.
 
 Раскладку под планшет проверяет **Playwright для Java** тоже через
-Testcontainers: браузер — контейнер из образа `mcr.microsoft.com/playwright`
-той же версии, что клиент (одно свойство `playwright.version` в `pom.xml`),
-с `npx playwright run-server`; клиент подключается к нему, сам браузеров
-не скачивает (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` в surefire), Локус
-открыт контейнеру через `Testcontainers.exposeHostPorts`
+Testcontainers: браузер — контейнер из своего образа `locus-playwright:<версия>`,
+собранного поверх `mcr.microsoft.com/playwright` той же версии, что клиент
+(одно свойство `playwright.version` в `pom.xml`), с установленным npm-пакетом
+`playwright` (`src/test/resources/playwright/Dockerfile`), так что
+`playwright run-server` стартует без `npx` и без сети; клиент подключается
+к нему, сам браузеров не скачивает (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`
+в surefire), Локус открыт контейнеру через `Testcontainers.exposeHostPorts`
 (`TabletBrowser`, `TabletShellBrowserTest`). Новой зависимости среды,
-кроме Docker, нет; образ около гигабайта, первая загрузка долгая,
-дальше — из кеша.
+кроме Docker, нет; образ около гигабайта, в сеть ходят только первая загрузка
+и сборка образа на машине и подъём версии, дальше — из кеша Docker.
 
 В бою всё это не возникает: экземпляр приложения один ([ADR-0020](adr/0020-stek.md)),
 и на этом же стоит порядок обновления с остановкой.
