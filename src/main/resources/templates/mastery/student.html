@@ -12,9 +12,10 @@
         «действующие / выбывшие» несут ссылки (query.link).
 
         Только чтение (ADR-0011): суждение ставит человек на экране приёма
-        Работы или на Разминке, здесь — ни одной формы. У каждого узла
-        с ячейками — все четыре числа распределения; узел без ячеек в своём
-        поддереве показывает «ячеек нет», а не скрывается. Единого значения
+        Работы или на Разминке, здесь — ни одной формы. Показаны только
+        строки с суждением (mastery-judged-only): Темы с отметкой, Разделы
+        с отметкой в поддереве, Методы с отметкой — у каждой все четыре числа
+        распределения; скрытое названо числом строкой «Без отметок». Единого значения
         владения нет и не будет (ADR-0013): доли, балла или одного статуса
         на узел, Раздел или Метод здесь не появится, только четыре числа рядом.
 
@@ -54,6 +55,9 @@
     <span class="m">владеет</span><span class="u">неуверенно</span><span class="n">не владеет</span><span>неизвестно</span>
 </p>
 
+<p class="empty" th:unless="${overview.hasJudgements()}">Суждений пока нет: отметки ставятся на экране приёма Работы и на Разминке.</p>
+
+<th:block th:if="${overview.hasJudgements()}" th:with="unjudged=${overview.unjudged()}">
 <h2>Пробелы</h2>
 <p class="empty" th:if="${#lists.isEmpty(overview.gaps)}">Пробелов нет.</p>
 <ul class="items gaps" th:unless="${#lists.isEmpty(overview.gaps)}">
@@ -66,13 +70,15 @@
 
 <h2>Дерево</h2>
 <div class="card tree">
-    <ul th:replace="~{mastery/parts :: branches(${overview.tree})}"></ul>
+    <ul th:replace="~{mastery/parts :: branches(${overview.judgedTree()})}"></ul>
 </div>
+<p class="muted small unjudged" th:unless="${#strings.isEmpty(unjudged.treeLine())}"
+   th:text="${unjudged.treeLine()}">Без отметок: 4 Темы, 1 Раздел</p>
 
 <h2>По Методу</h2>
-<p class="empty" th:if="${#lists.isEmpty(overview.methods)}">Методов с ячейками нет.</p>
-<div class="card" th:unless="${#lists.isEmpty(overview.methods)}">
-    <div class="mastery-row" th:each="row : ${overview.methods}">
+<p class="empty" th:if="${#lists.isEmpty(overview.judgedMethods())}">Методов с отметками нет.</p>
+<div class="card" th:unless="${#lists.isEmpty(overview.judgedMethods())}">
+    <div class="mastery-row" th:each="row : ${overview.judgedMethods()}">
         <span class="name" th:text="${row.method.name}">Замена переменной</span>
         <span th:replace="~{mastery/parts :: bar(${row.distribution})}"></span>
         <span class="legend" th:text="${#strings.concat('владеет ', row.distribution.mastered,
@@ -81,6 +87,9 @@
                        ' · неизвестно ', row.distribution.unknown)}">владеет 1 · владеет неуверенно 0 · не владеет 1 · неизвестно 2</span>
     </div>
 </div>
+<p class="muted small unjudged" th:unless="${#strings.isEmpty(unjudged.methodLine())}"
+   th:text="${unjudged.methodLine()}">Без отметок: 3 Метода</p>
+</th:block>
 
 <th:block th:with="next=${pane.nextOrNull(student.id)}">
 <p class="next" th:if="${next != null and !shell.solo}">
