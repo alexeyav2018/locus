@@ -112,17 +112,17 @@
 | `assistant-availability-recheck` | Б | — | — | S | нет | не затрагивает | ✅ |
 | `issue-button-label` | Т | — | — | XS | нет | не затрагивает | ✅ |
 | `problem-search-by-numbers` | Т | `library-search` | — | M | нет | общее | ✅ |
-| `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | построено |
+| `https-redirect-behind-proxy` | Б | — | — | XS | нет | не затрагивает | на стенде |
 | `double-confirm` | Т | — | — | XS | нет | не затрагивает | ✅ |
-| `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | построено |
-| `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | построено |
-| `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | построено |
-| `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | построено |
-| `issue-without-problems` | Т | — | — | S | нет | не затрагивает | построено |
-| `scope-color-heading` | Т | — | — | S | нет | общее и личное | построено |
-| `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | построено |
-| `show-trim-fit` | Т | — | — | M | нет | общее | построено |
-| `foreign-object-card` | Т | — | — | M | нет | общее и личное | построено |
+| `panes-slide-on-select` | Т | — | — | XS | нет | не затрагивает | на стенде |
+| `rail-scroll-chaining` | Т | — | — | XS | нет | не затрагивает | на стенде |
+| `search-results-right` | Т | — | `search-issue-bar-overflow` | M | нет | общее и личное | на стенде |
+| `search-issue-bar-overflow` | Т | — | — | S | нет | не затрагивает | на стенде |
+| `issue-without-problems` | Т | — | — | S | нет | не затрагивает | на стенде |
+| `scope-color-heading` | Т | — | — | S | нет | общее и личное | на стенде |
+| `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | на стенде |
+| `show-trim-fit` | Т | — | — | M | нет | общее | на стенде |
+| `foreign-object-card` | Т | — | — | M | нет | общее и личное | на стенде |
 | `library-not-found-404` | Т | — | — | S | нет | общее | ✅ |
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
@@ -135,7 +135,7 @@
 | `tablet-rest` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
 | `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | на стенде |
 | `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | на стенде |
-| `mastery-judged-only` | — | — | — | S | нет | личное | построено |
+| `mastery-judged-only` | — | — | — | S | нет | личное | на стенде |
 
 ## 4. Карточки
 
