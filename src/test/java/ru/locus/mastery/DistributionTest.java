@@ -57,4 +57,10 @@ class DistributionTest {
         assertThatThrownBy(() -> new Distribution(-1, 0, 0, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void judgedCountsEveryStatusButUnknown() {
+        assertThat(new Distribution(1, 2, 3, 4).judged()).isEqualTo(6);
+        assertThat(new Distribution(0, 0, 0, 5).judged()).isZero();
+    }
 }
