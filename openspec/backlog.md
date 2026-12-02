@@ -122,7 +122,7 @@
 | `scope-color-heading` | Т | — | — | S | нет | общее и личное | построено |
 | `search-blocks-remember` | Т | — | — | S | нет | не затрагивает | построено |
 | `show-trim-fit` | Т | — | — | M | нет | общее | построено |
-| `foreign-object-card` | Т | — | — | M | нет | общее и личное | |
+| `foreign-object-card` | Т | — | — | M | нет | общее и личное | построено |
 | `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
 | `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | ✅ |
