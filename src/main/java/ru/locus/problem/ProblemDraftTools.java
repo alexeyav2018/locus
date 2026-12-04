@@ -66,13 +66,14 @@ public class ProblemDraftTools implements Tools {
 
     @Override
     public List<Tool> tools() {
-        return List.of(listProblemDrafts(), createProblemDraft(), getProblemDraft(),
+        return List.of(listProblemDrafts(), createProblemDraft(), createBackfillDraft(), getProblemDraft(),
                 updateProblemDraft(), saveProblemDraft(), deleteProblemDraft());
     }
 
     private Tool listProblemDrafts() {
         return new Tool("list_problem_drafts",
-                "Свои Черновики Задачи (только Администратор): идентификатор, версия, кто правил "
+                "Свои Черновики Задачи (только Администратор): идентификатор, версия, problem — номер "
+                        + "Задачи у черновика дораспознавания (иначе null), кто правил "
                         + "последним — assistant или teacher — и когда, адрес страницы вычитки. "
                         + "Черновик целиком — get_problem_draft.",
                 Schema.object().build(),
@@ -98,6 +99,43 @@ public class ProblemDraftTools implements Tools {
                         methodIds(arguments),
                         characteristicIds(arguments),
                         arguments.strings("new_methods")), ProblemDraft.Editor.ASSISTANT))));
+    }
+
+    /**
+     * Дораспознавание — отдельным инструментом, а не аргументом
+     * {@code create_problem_draft} (backfill-skill, design.md, Р7): у привязанного
+     * черновика только тексты и сомнения, и общий инструмент с аргументом,
+     * отменяющим половину прочих, модель путала бы.
+     */
+    private Tool createBackfillDraft() {
+        return new Tool("create_backfill_draft",
+                "Завести черновик дораспознавания (только Администратор): Черновик Задачи, "
+                        + "привязанный к Задаче библиотеки без текста, — тексты условия и решения, "
+                        + "набранные по её PDF, и сомнительные места. Разметки, Части и строк сборки "
+                        + "у него нет: Задача их уже имеет, а её нынешние PDF станут Уликами. Задача "
+                        + "с текстом или уже выданная — отказ. Вычитка, запись и удаление — прежними "
+                        + "инструментами черновика; save_problem_draft записывает текст той же Задаче. "
+                        + "Ответ — черновик целиком: идентификатор, версия и адрес страницы вычитки.",
+                Schema.object()
+                        .property("number", Schema.integer("номер Задачи без текста"))
+                        .property("condition_text", conditionText())
+                        .property("solution_text", solutionText())
+                        .property("doubts", doubts())
+                        .required("number")
+                        .build(),
+                arguments -> {
+                    ProblemId problem = new ProblemId(arguments.requireLong("number"));
+                    ProblemDraftContent content = new ProblemDraftContent(
+                            null,
+                            arguments.optionalText("condition_text").orElse(""),
+                            arguments.optionalText("solution_text").orElse(""),
+                            new PdfAssemblyOrder(List.of()),
+                            new PdfAssemblyOrder(List.of()),
+                            arguments.strings("doubts"),
+                            List.of(), List.of(), List.of(), List.of());
+                    return ToolResult.json(detail(intake.createBackfill(problem, content,
+                            ProblemDraft.Editor.ASSISTANT)));
+                });
     }
 
     private Tool getProblemDraft() {
@@ -146,7 +184,9 @@ public class ProblemDraftTools implements Tools {
                         + "с версией прочитанного: тексты без пометок сомнений, PDF отрисованы "
                         + "Локусом, строки сборки — Улики. Проверки те же, что у формы Задачи: Часть, "
                         + "хотя бы одна Тема и один Метод, формулы разбираются. Черновик удаляется. "
-                        + "Ответ — номер заведённой Задачи.",
+                        + "Черновик дораспознавания (problem не null) не заводит новую Задачу, а записывает "
+                        + "текст своей Задаче — проверяются только формулы, Часть и разметка у неё прежние. "
+                        + "Ответ — номер заведённой либо дораспознанной Задачи.",
                 Schema.object()
                         .property("id", id())
                         .property("version", version())
@@ -174,15 +214,12 @@ public class ProblemDraftTools implements Tools {
     /** Части содержимого — одни у заведения и у записи. */
     private static Schema.ObjectSchema content(Schema.ObjectSchema schema) {
         return schema
-                .property("condition_text", Schema.string(
-                        "текст условия: Markdown, формулы LaTeX $…$ и $$…$$; сомнительное место "
-                                + "обводится пометкой ⟦…⟧"))
-                .property("solution_text", Schema.string("текст решения, как условие"))
+                .property("condition_text", conditionText())
+                .property("solution_text", solutionText())
                 .property("condition", Schema.array(
                         "строки сборки Улики условия — снимка, с которого набран текст", ProblemTools.line()))
                 .property("solution", Schema.array("строки сборки Улики решения", ProblemTools.line()))
-                .property("doubts", Schema.array("причины сомнений, по строке на пометку ⟦…⟧ в порядке текста",
-                        Schema.string("причина сомнения")))
+                .property("doubts", doubts())
                 .property("part", Schema.oneOf(
                         "Часть ЕГЭ: FIRST — первая, SECOND — вторая; пустая строка — Часть не предложена",
                         "FIRST", "SECOND", ""))
@@ -197,6 +234,20 @@ public class ProblemDraftTools implements Tools {
                         "имена Методов, которых в словаре нет, — предложение учителю; в словарь "
                                 + "они не попадают",
                         Schema.string("имя Метода")));
+    }
+
+    private static Map<String, Object> conditionText() {
+        return Schema.string("текст условия: Markdown, формулы LaTeX $…$ и $$…$$; сомнительное место "
+                + "обводится пометкой ⟦…⟧");
+    }
+
+    private static Map<String, Object> solutionText() {
+        return Schema.string("текст решения, как условие");
+    }
+
+    private static Map<String, Object> doubts() {
+        return Schema.array("причины сомнений, по строке на пометку ⟦…⟧ в порядке текста",
+                Schema.string("причина сомнения"));
     }
 
     private static Map<String, Object> id() {
@@ -224,8 +275,8 @@ public class ProblemDraftTools implements Tools {
     }
 
     private static Summary summary(ProblemDraft draft) {
-        return new Summary(draft.id().value(), draft.version(), editor(draft), draft.changedAt().toString(),
-                link(draft));
+        return new Summary(draft.id().value(), draft.version(), problem(draft), editor(draft),
+                draft.changedAt().toString(), link(draft));
     }
 
     private Detail detail(ProblemDraft draft) {
@@ -234,7 +285,8 @@ public class ProblemDraftTools implements Tools {
         Map<SolutionMethodId, String> methodNames = names(methods.all(), SolutionMethod::id, SolutionMethod::name);
         Map<CharacteristicId, String> characteristicNames =
                 names(characteristics.all(), Characteristic::id, Characteristic::name);
-        return new Detail(draft.id().value(), draft.version(), editor(draft), draft.changedAt().toString(),
+        return new Detail(draft.id().value(), draft.version(), problem(draft), editor(draft),
+                draft.changedAt().toString(),
                 content.conditionText(), content.solutionText(),
                 lines(content.condition()), lines(content.solution()),
                 content.doubts(),
@@ -261,6 +313,11 @@ public class ProblemDraftTools implements Tools {
                 .toList();
     }
 
+    /** Номер привязанной Задачи у черновика дораспознавания, у прочих {@code null} (Р7). */
+    private static Long problem(ProblemDraft draft) {
+        return draft.problem().map(ProblemId::value).orElse(null);
+    }
+
     /** Кто правил, как его называет модель. */
     private static String editor(ProblemDraft draft) {
         return draft.changedBy() == ProblemDraft.Editor.ASSISTANT ? "assistant" : "teacher";
@@ -271,12 +328,13 @@ public class ProblemDraftTools implements Tools {
     }
 
     /** Строка списка черновиков. */
-    public record Summary(long id, long version, String changedBy, String changedAt, String link) {
+    public record Summary(long id, long version, Long problem, String changedBy, String changedAt, String link) {
     }
 
     /** Черновик целиком. */
     public record Detail(long id,
                          long version,
+                         Long problem,
                          String changedBy,
                          String changedAt,
                          String conditionText,

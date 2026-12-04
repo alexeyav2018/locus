@@ -83,9 +83,9 @@ class ToolRegistryTest {
 
     /**
      * Реестр приложения (спека {@code assistant-tools}, «Инструментов личного
-     * контура и глаголов человека нет»): ровно семнадцать инструментов —
+     * контура и глаголов человека нет»): ровно восемнадцать инструментов —
      * библиотеки, Черновиков сборки, Черновиков Задачи и заведения Метода.
-     * Восемнадцатый — не ошибка сборки, а решение: инструменты личного
+     * Девятнадцатый — не ошибка сборки, а решение: инструменты личного
      * контура идут отдельными элементами бэклога (ADR-0054), и этот список
      * правится вместе со спекой.
      */
@@ -98,12 +98,12 @@ class ToolRegistryTest {
         private List<Tools> areas;
 
         @Test
-        void registryIsExactlySeventeenNamedTools() {
+        void registryIsExactlyEighteenNamedTools() {
             assertThat(registry.names()).containsExactlyInAnyOrder(
                     "list_topics", "list_methods", "create_method", "list_characteristics",
                     "find_problems", "get_problem", "get_problem_page", "create_problem",
                     "list_assembly_drafts", "get_assembly_draft_page", "crop_assembly_draft_page",
-                    "list_problem_drafts", "create_problem_draft", "get_problem_draft",
+                    "list_problem_drafts", "create_problem_draft", "create_backfill_draft", "get_problem_draft",
                     "update_problem_draft", "save_problem_draft", "delete_problem_draft");
         }
 

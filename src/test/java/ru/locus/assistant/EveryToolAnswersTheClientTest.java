@@ -82,8 +82,11 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
         ProblemDraft kept = draft(administrator, topic, method);
         ProblemDraft saved = draft(administrator, topic, method);
         ProblemDraft deleted = draft(administrator, topic, method);
+        ProblemId textless = library.renderableProblem(topic);
         Map<String, Map<String, Object>> calls = calls(section, topic, method, problem, book);
         calls.putAll(draftCalls(book, kept, saved, deleted));
+        calls.put("create_backfill_draft", Map.of("number", textless.value(),
+                "condition_text", "Найдите $x$, если $x^2 = ⟦4⟧$.", "doubts", List.of("четвёрка или девятка")));
         calls.put("create_problem", calls.remove("create_problem"));
 
         TurnToken token = tokens.issue(administrator.id(), Duration.ofMinutes(5));

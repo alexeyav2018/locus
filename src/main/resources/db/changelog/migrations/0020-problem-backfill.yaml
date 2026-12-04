@@ -1,0 +1,36 @@
+# Черновик дораспознавания (backfill-skill, design.md Р1, Р8).
+#
+# problem_id — Задача без текста, которой черновик запишет текст при
+# сохранении; пусто — черновик новой Задачи, как прежде. Ставится при
+# заведении и не меняется: запись содержимого колонку не трогает.
+#
+# Личное (черновик загрузившего) ссылается на общее (Задачу библиотеки),
+# как Задание. Удаляется только неиспользованная Задача (ADR-0030), и её
+# черновики дораспознавания уходят каскадом: без Задачи они бессмысленны.
+# Черновик Задачу не замораживает.
+databaseChangeLog:
+  - changeSet:
+      id: 0020-problem-draft-problem
+      author: locus
+      comment: Привязка Черновика Задачи к дораспознаваемой Задаче без текста
+      changes:
+        - addColumn:
+            tableName: problem_draft
+            columns:
+              - column:
+                  name: problem_id
+                  type: BIGINT
+                  remarks: Задача без текста, которой черновик запишет текст; пусто — черновик новой Задачи
+        - addForeignKeyConstraint:
+            baseTableName: problem_draft
+            baseColumnNames: problem_id
+            constraintName: fk_problem_draft_problem
+            referencedTableName: problem
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: problem_draft
+            indexName: ix_problem_draft_problem
+            columns:
+              - column:
+                  name: problem_id

@@ -32,6 +32,13 @@
 
         Черновик личный, хоть из него и заводится Задача общей библиотеки:
         метка — «Мой кабинет».
+
+        Черновик дораспознавания (backfill-skill, design.md, Р5, Р6) — ${problem}
+        не пуст: шапка называет Задачу ссылкой с возвратом на черновик, Улика —
+        нынешние PDF Задачи без строк сборки, поля файла и подсказки про Рамки,
+        закладки Разметка и кнопки снимка нет, утверждение — «Записать текст
+        Задаче». Пустые поля разметки и строк форма не шлёт, и сервис
+        принимает такое содержимое.
     */-->
 </head>
 <body>
@@ -43,6 +50,9 @@
         <h1 th:text="'Черновик Задачи № ' + ${draft.id.value}">Черновик Задачи № 3</h1>
         <p class="lead" th:text="(${draft.changedBy.name() == 'ASSISTANT'} ? 'изменён Помощником' : 'изменён вами')
                 + ', ' + ${#temporals.format(changedAt, 'dd.MM.yyyy HH:mm')}">изменён Помощником, 24.10.2026 18:40</p>
+        <p class="lead" th:if="${problem != null}"><a
+                th:href="@{/problems/{id}(id=${problem.number()},from=${shell.carried('/problems/intake/' + draft.id.value)})}"
+                th:text="'Текст Задачи № ' + ${problem.number()}">Текст Задачи № 417</a></p>
     </div>
 </div>
 
@@ -59,7 +69,9 @@
 
         <section class="tab-panel" id="tab-evidence" data-tab="evidence">
             <h2>Улика</h2>
-            <p class="hint">Куски листа, с которых распознан текст. Строки можно двигать, убирать
+            <p class="hint" th:if="${problem != null}">Нынешние PDF Задачи, с которых распознан текст.
+                При записи текста они станут Уликами Задачи.</p>
+            <p class="hint" th:if="${problem == null}">Куски листа, с которых распознан текст. Строки можно двигать, убирать
                 и обводить заново; добавить файл можно при работающем скрипте.
                 Смена Рамки текст не меняет: чтобы переписать текст по новой Улике, попросите
                 Помощника в чате — <span th:text="'«перечитай Улику черновика № ' + ${draft.id.value} + '»'">«перечитай Улику черновика № 3»</span>.</p>
@@ -73,12 +85,14 @@
                     </div>
                     <p class="muted" th:if="${#lists.isEmpty(evidence.condition)}">Улики нет.</p>
                 </th:block>
+                <th:block th:if="${problem == null}">
                 <label>Добавить файл
                     <input type="file" data-assembly-source="condition" th:data-assembly-url="@{/problems/drafts}"
                            accept="application/pdf,image/jpeg,image/png"></label>
                 <ol class="assembly" data-slot="condition">
                     <th:block th:each="row : ${conditionRows}"><li th:replace="~{problem/assembly :: row('condition', ${row})}"></li></th:block>
                 </ol>
+                </th:block>
             </div>
             <div class="intake-slot">
                 <h3>Решение</h3>
@@ -89,12 +103,14 @@
                     </div>
                     <p class="muted" th:if="${#lists.isEmpty(evidence.solution)}">Улики нет.</p>
                 </th:block>
+                <th:block th:if="${problem == null}">
                 <label>Добавить файл
                     <input type="file" data-assembly-source="solution" th:data-assembly-url="@{/problems/drafts}"
                            accept="application/pdf,image/jpeg,image/png"></label>
                 <ol class="assembly" data-slot="solution">
                     <th:block th:each="row : ${solutionRows}"><li th:replace="~{problem/assembly :: row('solution', ${row})}"></li></th:block>
                 </ol>
+                </th:block>
             </div>
         </section>
 
@@ -183,7 +199,7 @@
         <!--/* Возврат ссылок — на этот черновик, на закладку Разметка, с его
                собственным возвратом: и на GET, и после перерисовки на POST,
                где shell.here пуст (Р5, Р6). */-->
-        <section class="tab-panel" id="tab-markup" data-tab="markup"
+        <section class="tab-panel" id="tab-markup" data-tab="markup" th:if="${problem == null}"
                  th:with="markupReturn=${shell.carried(here + '?tab=markup')}">
             <h2>Разметка</h2>
             <section class="new-methods" aria-label="Новые Методы" th:unless="${#lists.isEmpty(newMethods)}">
@@ -204,12 +220,16 @@
                а Задачу случайным нажатием заводить нельзя. */-->
         <button type="submit">Сохранить черновик</button>
         <button type="submit" class="btn-primary"
-                th:formaction="@{/problems/intake/{id}/problem(id=${draft.id.value},from=${shell.back})}">Сохранить как Задачу</button>
-        <button type="submit"
+                th:formaction="@{/problems/intake/{id}/problem(id=${draft.id.value},from=${shell.back})}"
+                th:text="${problem != null} ? 'Записать текст Задаче' : 'Сохранить как Задачу'">Сохранить как Задачу</button>
+        <button type="submit" th:if="${problem == null}"
                 th:formaction="@{/problems/intake/{id}/snapshot(id=${draft.id.value},from=${shell.back})}">Сохранить снимком, без текста</button>
         <a class="btn" th:href="@{${shell.backOr('/problems/intake')}}">Отмена</a>
     </div>
-    <p class="hint">«Сохранить как Задачу» заводит Задачу с текстом, Улики — из строк. «Сохранить снимком,
+    <p class="hint" th:if="${problem != null}" th:text="'«Записать текст Задаче» записывает текст Задаче № '
+            + ${problem.number()} + ': её PDF отрисовываются из текста, прежние становятся Уликами, номер и разметка остаются. Сначала сохраняет введённое.'">
+        «Записать текст Задаче» записывает текст Задаче № 417.</p>
+    <p class="hint" th:if="${problem == null}">«Сохранить как Задачу» заводит Задачу с текстом, Улики — из строк. «Сохранить снимком,
         без текста» заводит Задачу без текста: PDF условия и решения собираются из тех же строк, набранный
         текст в Задачу не попадает. Обе сначала сохраняют введённое.</p>
 </form>
@@ -218,7 +238,8 @@
     <details class="more" th:attr="open=${shell.opened('/delete')} ? 'open'">
         <summary>Удалить черновик</summary>
         <div class="more-body">
-            <p class="hint">Задача не заводится; Черновики сборки уйдут своей уборкой.</p>
+            <p class="hint" th:if="${problem != null}">Текст Задаче не записывается, Задача остаётся без текста.</p>
+            <p class="hint" th:if="${problem == null}">Задача не заводится; Черновики сборки уйдут своей уборкой.</p>
             <form method="post" th:action="@{/problems/intake/{id}/delete(id=${draft.id.value},from=${shell.back})}">
                 <input type="hidden" name="version" th:value="${draft.version}">
                 <div class="form-actions">

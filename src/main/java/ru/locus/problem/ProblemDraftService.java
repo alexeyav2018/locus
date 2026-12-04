@@ -77,7 +77,30 @@ public class ProblemDraftService {
         sweep();
         check(content);
         UserId owner = currentUser.id();
-        ProblemDraftId id = drafts.create(owner, content, editor, clock.instant());
+        ProblemDraftId id = drafts.create(owner, null, content, editor, clock.instant());
+        return own(owner, id);
+    }
+
+    /**
+     * Заводит черновик дораспознавания — привязанный к Задаче {@code problem}
+     * без текста (backfill-skill, design.md, Р1–Р3). Задача проверяется
+     * сразу теми же отказами, что запись текста: распознавать то, что
+     * записать нельзя, — потраченная реплика. Содержимое — только тексты
+     * и сомнения (Р2).
+     *
+     * @throws ProblemNotFoundException Задачи нет
+     * @throws ProblemInUseException    Задача заморожена
+     * @throws IllegalArgumentException текст у Задачи уже есть или в содержимом
+     *                                  есть разметка или строки сборки
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    @Transactional
+    public ProblemDraft createBackfill(ProblemId problem, ProblemDraftContent content, ProblemDraft.Editor editor) {
+        sweep();
+        Problem target = problems.requireTextWritable(problem);
+        checkBackfill(target.id(), content);
+        UserId owner = currentUser.id();
+        ProblemDraftId id = drafts.create(owner, target.id(), content, editor, clock.instant());
         return own(owner, id);
     }
 
@@ -128,7 +151,11 @@ public class ProblemDraftService {
         UserId owner = currentUser.id();
         ProblemDraft current = current(owner, id, version);
         ProblemDraftContent content = change.applyTo(current.content());
-        check(content);
+        if (current.problem().isPresent()) {
+            checkBackfill(current.problem().get(), content);
+        } else {
+            check(content);
+        }
         OptionalLong written = drafts.write(owner, id, version, content, editor, clock.instant());
         if (written.isEmpty()) {
             throw refusal(owner, id);
@@ -145,11 +172,17 @@ public class ProblemDraftService {
      * уже нет — последний черновик листа забирает исходник, а другие его
      * держат. Отказ заведения откатывает и удаление черновика.
      *
+     * <p>Черновик дораспознавания (backfill-skill, design.md, Р4) не заводит
+     * Задачу, а записывает тексты своей — {@link ProblemService#writeText}
+     * в той же транзакции и после того же удаления: отказ записи (заморозка,
+     * появившийся текст, формула) откатывает удаление. Снимком он
+     * не сохраняется — Задача уже снимок.
+     *
      * <p>Введённое на странице сюда не приходит: страница записывает его
      * отдельным вызовом {@link #write} прежде, чтобы отказ заведения его
      * не откатил.
      *
-     * @return номер заведённой Задачи
+     * @return заведённая Задача либо Задача черновика дораспознавания
      * @throws ProblemDraftNotFoundException черновика нет или он чужой
      * @throws ProblemDraftChangedException  хранимая версия другая
      */
@@ -157,9 +190,21 @@ public class ProblemDraftService {
     @Transactional
     public ProblemId save(ProblemDraftId id, long version, Kind kind) {
         UserId owner = currentUser.id();
-        ProblemDraftContent content = current(owner, id, version).content();
+        ProblemDraft draft = current(owner, id, version);
+        ProblemDraftContent content = draft.content();
+        if (draft.isBackfill() && kind == Kind.SNAPSHOT) {
+            throw new IllegalArgumentException("Черновик дораспознавания снимком не сохраняется: Задача № "
+                    + problems.problem(draft.problem().get()).number()
+                    + " уже без текста — удалите черновик, если текст не нужен");
+        }
         if (!drafts.delete(owner, id, version)) {
             throw refusal(owner, id);
+        }
+        if (draft.isBackfill()) {
+            ProblemId problem = draft.problem().get();
+            problems.writeText(problem, DoubtMarks.strip(content.conditionText()),
+                    DoubtMarks.strip(content.solutionText()));
+            return problem;
         }
         return switch (kind) {
             case TEXT -> problems.create(content.part(), content.topics(), content.methods(),
@@ -189,11 +234,15 @@ public class ProblemDraftService {
 
     /**
      * Улики слотов для страницы вычитки — PDF, собранные из строк сборки,
-     * картинками страниц (Р6). Слот без строк — без картинок. Отказ сборки
+     * картинками страниц (Р6). У черновика дораспознавания — нынешние PDF
+     * его Задачи из хранилища (backfill-skill, design.md, Р5). Слот без строк — без картинок. Отказ сборки
      * показывается на месте Улики, а не роняет страницу.
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public TextPreview evidence(ProblemDraft draft) {
+        if (draft.isBackfill()) {
+            return TextPreview.of(problems.files(draft.problem().get()));
+        }
         try {
             return TextPreview.of(new RenderedText(assembled(draft.content().condition()),
                     assembled(draft.content().solution())));
@@ -241,6 +290,26 @@ public class ProblemDraftService {
         problems.requireDraftMarkup(content.topics(), content.methods(), content.characteristics());
         assemblyDrafts.check(content.condition());
         assemblyDrafts.check(content.solution());
+    }
+
+    /**
+     * У черновика дораспознавания только тексты и сомнения (Р2): разметка,
+     * Часть, строки сборки и новые Методы отклоняются, а не отбрасываются
+     * молча — иначе вычитанное пропало бы при сохранении.
+     */
+    private void checkBackfill(ProblemId problem, ProblemDraftContent content) {
+        boolean markup = content.part() != null
+                || !content.topics().isEmpty()
+                || !content.methods().isEmpty()
+                || !content.characteristics().isEmpty()
+                || !content.newMethods().isEmpty()
+                || !content.condition().isEmpty()
+                || !content.solution().isEmpty();
+        if (markup) {
+            throw new IllegalArgumentException("В черновике дораспознавания только тексты и сомнения:"
+                    + " разметка и Улики — у Задачи № " + problems.problem(problem).number()
+                    + ", правьте разметку на странице Задачи");
+        }
     }
 
     private byte[] assembled(PdfAssemblyOrder order) {

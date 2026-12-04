@@ -71,7 +71,7 @@ public class ProblemTools implements Tools {
                         + "без условий — вся библиотека. По номерам: аргумент numbers — ровно Задачи "
                         + "с этими номерами; при нём условия разметки не действуют. Ответ — объект: "
                         + "problems — Задачи по убыванию номера (номер, Часть, Темы полными путями, "
-                        + "имена Методов и Характеристик), missing — номера из numbers, которых "
+                        + "имена Методов и Характеристик, has_text — есть ли у Задачи текст), missing — номера из numbers, которых "
                         + "в библиотеке нет (без numbers пуст). Подробности одной Задачи — get_problem.",
                 Schema.object()
                         .property("numbers", Schema.array(
@@ -117,8 +117,9 @@ public class ProblemTools implements Tools {
     private Tool getProblem() {
         return new Tool("get_problem",
                 "Задача по номеру: Часть, Темы с идентификаторами и путями, Методы "
-                        + "и Характеристики с идентификаторами и именами, число страниц PDF условия "
-                        + "и PDF решения. Сами страницы — get_problem_page.",
+                        + "и Характеристики с идентификаторами и именами, has_text — есть ли у Задачи "
+                        + "текст условия и решения, число страниц PDF условия и PDF решения. "
+                        + "Сами страницы — get_problem_page.",
                 Schema.object()
                         .property("number", Schema.integer("номер Задачи"))
                         .required("number")
@@ -127,7 +128,7 @@ public class ProblemTools implements Tools {
                     ProblemId id = new ProblemId(arguments.requireLong("number"));
                     FoundProblem found = problems.problems(List.of(id)).getFirst();
                     Problem problem = found.problem();
-                    return ToolResult.json(new Detail(problem.number(), problem.part().name(),
+                    return ToolResult.json(new Detail(problem.number(), problem.part().name(), problem.hasText(),
                             zip(problem.topics(), found.topicPaths(),
                                     (topic, path) -> new TopicRef(topic.value(), path)),
                             zip(problem.methods(), found.methodNames(),
@@ -242,7 +243,7 @@ public class ProblemTools implements Tools {
     }
 
     private static Found found(FoundProblem found) {
-        return new Found(found.number(), found.problem().part().name(),
+        return new Found(found.number(), found.problem().part().name(), found.hasText(),
                 found.topicPaths(), found.methodNames(), found.characteristicNames());
     }
 
@@ -274,6 +275,7 @@ public class ProblemTools implements Tools {
     /** Строка результата поиска: номер, Часть и разметка именами. */
     public record Found(long number,
                         String part,
+                        boolean hasText,
                         List<String> topics,
                         List<String> methods,
                         List<String> characteristics) {
@@ -282,6 +284,7 @@ public class ProblemTools implements Tools {
     /** Задача целиком: разметка с идентификаторами и число страниц обоих PDF. */
     public record Detail(long number,
                          String part,
+                         boolean hasText,
                          List<TopicRef> topics,
                          List<EntryRef> methods,
                          List<EntryRef> characteristics,
