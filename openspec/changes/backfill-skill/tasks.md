@@ -76,11 +76,11 @@
 
 ## 5. Навык Помощника
 
-- [ ] 5.1 `agent/.claude/skills/problem-text-backfill/SKILL.md` (Р9):
+- [x] 5.1 `agent/.claude/skills/problem-text-backfill/SKILL.md` (Р9):
       условие срабатывания, по одной Задаче с подтверждением, отбор
       `has_text: false` по Теме, отказы пересказать и остановиться,
       ссылка на вычитку Markdown-ссылкой, условия в чат не переписывать
-- [ ] 5.2 `agent/CLAUDE.md`: импорт навыка в разделе «Навыки», строка
+- [x] 5.2 `agent/CLAUDE.md`: импорт навыка в разделе «Навыки», строка
       про дораспознавание в «Разметке Задачи»;
       `AgentSkillsNameRegisteredToolsTest` зелёный
 
