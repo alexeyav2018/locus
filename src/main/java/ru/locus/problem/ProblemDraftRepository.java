@@ -40,7 +40,7 @@ import ru.locus.user.UserId;
 public class ProblemDraftRepository {
 
     private static final String COLUMNS =
-            "id, user_id, exam_part, condition_text, solution_text, version, changed_by, changed_at, created_at";
+            "id, user_id, problem_id, exam_part, condition_text, solution_text, version, changed_by, changed_at, created_at";
 
     /** Какой из двух списков строк лежит в {@code problem_draft_note}. */
     private enum NoteKind {
@@ -54,16 +54,24 @@ public class ProblemDraftRepository {
         this.database = database;
     }
 
-    /** Заводит черновик у владельца с версией ноль и возвращает его идентификатор. */
-    public ProblemDraftId create(UserId owner, ProblemDraftContent content, ProblemDraft.Editor editor, Instant now) {
+    /**
+     * Заводит черновик у владельца с версией ноль и возвращает его
+     * идентификатор. {@code problem} — Задача черновика дораспознавания
+     * либо {@code null} у черновика новой Задачи; дальше она не меняется.
+     */
+    public ProblemDraftId create(UserId owner,
+                                 ProblemId problem,
+                                 ProblemDraftContent content,
+                                 ProblemDraft.Editor editor,
+                                 Instant now) {
         Long id = database.sql("""
                         insert into problem_draft
-                            (user_id, exam_part, condition_text, solution_text, version, changed_by,
+                            (user_id, problem_id, exam_part, condition_text, solution_text, version, changed_by,
                              changed_at, created_at)
-                        values (?, ?, ?, ?, 0, ?, ?, ?)
+                        values (?, ?, ?, ?, ?, 0, ?, ?, ?)
                         returning id
                         """)
-                .params(owner.value(), partOrNull(content.part()), content.conditionText(), content.solutionText(),
+                .params(owner.value(), problem == null ? null : problem.value(), partOrNull(content.part()), content.conditionText(), content.solutionText(),
                         editor.name(), Timestamp.from(now), Timestamp.from(now))
                 .query(Long.class)
                 .single();
@@ -242,7 +250,7 @@ public class ProblemDraftRepository {
                         .query((rs, n) -> new CharacteristicId(rs.getLong(1)))
                         .list(),
                 notesOf(id, NoteKind.NEW_METHOD));
-        return new ProblemDraft(row.id(), row.owner(), content, row.version(), row.changedBy(), row.changedAt(),
+        return new ProblemDraft(row.id(), row.owner(), Optional.ofNullable(row.problem()), content, row.version(), row.changedBy(), row.changedAt(),
                 row.createdAt());
     }
 
@@ -277,6 +285,7 @@ public class ProblemDraftRepository {
         return new Row(
                 new ProblemDraftId(rs.getLong("id")),
                 new UserId(rs.getLong("user_id")),
+                rs.getObject("problem_id") == null ? null : new ProblemId(rs.getLong("problem_id")),
                 part == null ? null : ExamPart.valueOf(part),
                 rs.getString("condition_text"),
                 rs.getString("solution_text"),
@@ -289,6 +298,7 @@ public class ProblemDraftRepository {
     /** Строка {@code problem_draft} без дочерних — до того, как они прочитаны. */
     private record Row(ProblemDraftId id,
                        UserId owner,
+                       ProblemId problem,
                        ExamPart part,
                        String conditionText,
                        String solutionText,

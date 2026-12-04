@@ -363,7 +363,7 @@ public class ProblemDraftController {
      * страницей, если показанное от неё (Р3). Открыта закладка {@code tab}.
      */
     private String page(ProblemDraft stored, ProblemDraftContent shown, long version, Tab tab, Model model) {
-        ProblemDraft draft = new ProblemDraft(stored.id(), stored.owner(), shown, version,
+        ProblemDraft draft = new ProblemDraft(stored.id(), stored.owner(), stored.problem(), shown, version,
                 stored.changedBy(), stored.changedAt(), stored.createdAt());
         ProblemForm form = ProblemForm.sent(shown.part(),
                 shown.topics().stream().map(TaxonomyNodeId::value).toList(),

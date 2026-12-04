@@ -131,7 +131,7 @@ class AssemblyDraftHeldByProblemDraftTest extends IntegrationTest {
     }
 
     private ProblemDraftId holdBy(AssemblyDraft photo) {
-        return problemDrafts.create(administrator.id(), new ProblemDraftContent(null, "", "",
+        return problemDrafts.create(administrator.id(), null, new ProblemDraftContent(null, "", "",
                         new PdfAssemblyOrder(List.of(new PdfAssemblyOrder.Line(photo.id(), 1, 1))),
                         null, null, null, null, null, null),
                 ProblemDraft.Editor.ASSISTANT, clock.instant());

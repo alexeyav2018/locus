@@ -77,7 +77,7 @@ public class ProblemDraftService {
         sweep();
         check(content);
         UserId owner = currentUser.id();
-        ProblemDraftId id = drafts.create(owner, content, editor, clock.instant());
+        ProblemDraftId id = drafts.create(owner, null, content, editor, clock.instant());
         return own(owner, id);
     }
 

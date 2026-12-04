@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,9 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
 
     @Autowired
     private AssemblyDraftRepository assemblyDrafts;
+
+    @Autowired
+    private ProblemRepository problems;
 
     @Autowired
     private TestAccounts accounts;
@@ -82,17 +86,17 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
                 List.of(characteristic),
                 List.of("Метод рационализации", "Замена переменной"));
 
-        ProblemDraftId id = drafts.create(alice, content, ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId id = drafts.create(alice, null, content, ProblemDraft.Editor.ASSISTANT, NOW);
 
         assertThat(drafts.find(alice, id)).hasValue(
-                new ProblemDraft(id, alice, content, 0, ProblemDraft.Editor.ASSISTANT, NOW, NOW));
+                new ProblemDraft(id, alice, Optional.empty(), content, 0, ProblemDraft.Editor.ASSISTANT, NOW, NOW));
     }
 
     @Test
     void emptyDraftReadsBackEmpty() {
         ProblemDraftContent empty = empty();
 
-        ProblemDraftId id = drafts.create(alice, empty, ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId id = drafts.create(alice, null, empty, ProblemDraft.Editor.ASSISTANT, NOW);
 
         assertThat(drafts.find(alice, id)).get().extracting(ProblemDraft::content).isEqualTo(empty);
     }
@@ -100,7 +104,7 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
     @Test
     void writeWithTheReadVersionReplacesTheContentAndRaisesTheVersion() {
         AssemblyDraftId photo = photo(alice);
-        ProblemDraftId id = drafts.create(alice, withLine(photo, "старое"), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId id = drafts.create(alice, null, withLine(photo, "старое"), ProblemDraft.Editor.ASSISTANT, NOW);
         Instant later = NOW.plus(1, ChronoUnit.HOURS);
         ProblemDraftContent next = new ProblemDraftContent(ExamPart.FIRST, "новое", "", null, null, null,
                 List.of(library.topic()), null, null, null);
@@ -109,13 +113,35 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
 
         assertThat(version).hasValue(1);
         assertThat(drafts.find(alice, id)).hasValue(
-                new ProblemDraft(id, alice, next, 1, ProblemDraft.Editor.OWNER, later, NOW));
+                new ProblemDraft(id, alice, Optional.empty(), next, 1, ProblemDraft.Editor.OWNER, later, NOW));
         assertThat(drafts.write(alice, id, 1, next, ProblemDraft.Editor.ASSISTANT, later)).hasValue(2);
     }
 
     @Test
+    void backfillDraftKeepsItsProblemThroughWrites() {
+        ProblemId problem = library.problem(library.topic());
+        ProblemDraftId id = drafts.create(alice, problem, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
+
+        drafts.write(alice, id, 0, withLine(photo(alice), "текст"), ProblemDraft.Editor.OWNER, NOW);
+
+        assertThat(drafts.find(alice, id).orElseThrow().problem()).hasValue(problem);
+        assertThat(drafts.create(alice, null, empty(), ProblemDraft.Editor.ASSISTANT, NOW))
+                .satisfies(plain -> assertThat(drafts.find(alice, plain).orElseThrow().problem()).isEmpty());
+    }
+
+    @Test
+    void deletedProblemTakesItsBackfillDrafts() {
+        ProblemId problem = library.problem(library.topic());
+        ProblemDraftId id = drafts.create(alice, problem, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
+
+        problems.delete(problem);
+
+        assertThat(drafts.find(alice, id)).isEmpty();
+    }
+
+    @Test
     void writeWithAnOldVersionChangesNothing() {
-        ProblemDraftId id = drafts.create(alice, withLine(photo(alice), "первое"), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId id = drafts.create(alice, null, withLine(photo(alice), "первое"), ProblemDraft.Editor.ASSISTANT, NOW);
         drafts.write(alice, id, 0, withLine(photo(alice), "учитель"), ProblemDraft.Editor.OWNER, NOW);
         ProblemDraft written = drafts.find(alice, id).orElseThrow();
 
@@ -127,7 +153,7 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
 
     @Test
     void anotherOwnersDraftIsNeitherFoundNorWrittenNorDeleted() {
-        ProblemDraftId alices = drafts.create(alice, withLine(photo(alice), "А"), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId alices = drafts.create(alice, null, withLine(photo(alice), "А"), ProblemDraft.Editor.ASSISTANT, NOW);
         ProblemDraft before = drafts.find(alice, alices).orElseThrow();
 
         assertThat(drafts.find(bob, alices)).isEmpty();
@@ -139,16 +165,16 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
 
     @Test
     void ownerListsOwnDraftsInCreationOrder() {
-        ProblemDraftId later = drafts.create(alice, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
-        ProblemDraftId earlier = drafts.create(alice, empty(), ProblemDraft.Editor.ASSISTANT, NOW.minusSeconds(60));
-        drafts.create(bob, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId later = drafts.create(alice, null, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId earlier = drafts.create(alice, null, empty(), ProblemDraft.Editor.ASSISTANT, NOW.minusSeconds(60));
+        drafts.create(bob, null, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
 
         assertThat(drafts.findByOwner(alice)).extracting(ProblemDraft::id).containsExactly(earlier, later);
     }
 
     @Test
     void deleteNeedsTheReadVersion() {
-        ProblemDraftId id = drafts.create(alice, withLine(photo(alice), "у"), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId id = drafts.create(alice, null, withLine(photo(alice), "у"), ProblemDraft.Editor.ASSISTANT, NOW);
         drafts.write(alice, id, 0, empty(), ProblemDraft.Editor.OWNER, NOW);
 
         assertThat(drafts.delete(alice, id, 0)).as("старая версия не удаляет").isFalse();
@@ -159,9 +185,9 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
     @Test
     void sweepByAgeTakesEveryOwnerButCountsFromTheLastChange() {
         Instant old = NOW.minus(10, ChronoUnit.DAYS);
-        ProblemDraftId alicesOld = drafts.create(alice, empty(), ProblemDraft.Editor.ASSISTANT, old);
-        ProblemDraftId bobsOld = drafts.create(bob, empty(), ProblemDraft.Editor.ASSISTANT, old);
-        ProblemDraftId returnedTo = drafts.create(alice, empty(), ProblemDraft.Editor.ASSISTANT, old);
+        ProblemDraftId alicesOld = drafts.create(alice, null, empty(), ProblemDraft.Editor.ASSISTANT, old);
+        ProblemDraftId bobsOld = drafts.create(bob, null, empty(), ProblemDraft.Editor.ASSISTANT, old);
+        ProblemDraftId returnedTo = drafts.create(alice, null, empty(), ProblemDraft.Editor.ASSISTANT, old);
         drafts.write(alice, returnedTo, 0, empty(), ProblemDraft.Editor.OWNER, NOW);
 
         assertThat(drafts.deleteChangedBefore(NOW.minus(7, ChronoUnit.DAYS))).isGreaterThanOrEqualTo(2);
@@ -173,8 +199,8 @@ class ProblemDraftRepositoryTest extends IntegrationTest {
 
     @Test
     void sweepOfEverythingLeavesNothing() {
-        ProblemDraftId alices = drafts.create(alice, withLine(photo(alice), "у"), ProblemDraft.Editor.ASSISTANT, NOW);
-        ProblemDraftId bobs = drafts.create(bob, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId alices = drafts.create(alice, null, withLine(photo(alice), "у"), ProblemDraft.Editor.ASSISTANT, NOW);
+        ProblemDraftId bobs = drafts.create(bob, null, empty(), ProblemDraft.Editor.ASSISTANT, NOW);
 
         assertThat(drafts.deleteAll()).isGreaterThanOrEqualTo(2);
 

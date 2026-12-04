@@ -1,6 +1,7 @@
 package ru.locus.problem;
 
 import java.time.Instant;
+import java.util.Optional;
 import ru.locus.user.UserId;
 
 /**
@@ -12,6 +13,13 @@ import ru.locus.user.UserId;
  * есть версия, растущая с каждой записью, и отметка, кто правил последним
  * (ADR-0056). Утверждённый черновик становится Задачей и удаляется.
  *
+ * <p>Черновик бывает привязан к существующей Задаче без текста —
+ * <b>черновик дораспознавания</b> (backfill-skill, design.md Р1): его
+ * сохранение записывает текст этой Задаче, а не заводит новую. Привязка
+ * ставится при заведении и не меняется.
+ *
+ * @param problem   Задача, которой черновик запишет текст; пусто — черновик
+ *                  новой Задачи
  * @param version   растёт с каждой записью; правка по старой отклоняется
  * @param changedBy кто записал последним
  * @param changedAt когда записан последним — от этого момента считается
@@ -19,6 +27,7 @@ import ru.locus.user.UserId;
  */
 public record ProblemDraft(ProblemDraftId id,
                            UserId owner,
+                           Optional<ProblemId> problem,
                            ProblemDraftContent content,
                            long version,
                            Editor changedBy,
@@ -35,5 +44,10 @@ public record ProblemDraft(ProblemDraftId id,
         OWNER,
         /** Помощник инструментом под личностью учителя. */
         ASSISTANT
+    }
+
+    /** Черновик дораспознавания — привязан к существующей Задаче. */
+    public boolean isBackfill() {
+        return problem.isPresent();
     }
 }

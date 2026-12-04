@@ -148,7 +148,7 @@ class AssemblyDraftRepositoryTest extends IntegrationTest {
     }
 
     private void holdBy(UserId owner, AssemblyDraftId draft) {
-        problemDrafts.create(owner, new ProblemDraftContent(null, "", "",
+        problemDrafts.create(owner, null, new ProblemDraftContent(null, "", "",
                         new PdfAssemblyOrder(List.of(new PdfAssemblyOrder.Line(draft, 1, 1))),
                         null, null, null, null, null, null),
                 ProblemDraft.Editor.ASSISTANT, NOW);

@@ -129,7 +129,7 @@ class OwnerIsRequiredByProblemDraftsTest extends IntegrationTest {
         ProblemDraftContent onAlicesPhoto = new ProblemDraftContent(null, "", "", new PdfAssemblyOrder(List.of(
                 new PdfAssemblyOrder.Line(alicesPhoto, 1, 1))), null, null, null, null, null, null);
 
-        assertThatThrownBy(() -> drafts.create(bob, onAlicesPhoto, ProblemDraft.Editor.ASSISTANT, Instant.now()))
+        assertThatThrownBy(() -> drafts.create(bob, null, onAlicesPhoto, ProblemDraft.Editor.ASSISTANT, Instant.now()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

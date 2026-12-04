@@ -14,15 +14,15 @@
 
 ## 1. Схема, запись и репозиторий
 
-- [ ] 1.1 Миграция `0020-problem-backfill.yaml` (подключить в
+- [x] 1.1 Миграция `0020-problem-backfill.yaml` (подключить в
       `db.changelog-master`): `problem_draft.problem_id bigint null`,
       внешний ключ на `problem(id)` с `on delete cascade`, индекс;
       комментарий колонки (design.md Р1, Р8); проверка —
       `MigrationsOnStartupTest` зелёный
-- [ ] 1.2 `ProblemDraft` — поле `Optional<ProblemId> problem`
+- [x] 1.2 `ProblemDraft` — поле `Optional<ProblemId> problem`
       (привязка); все места, строящие запись, — через
       `find_referencing_symbols`
-- [ ] 1.3 `ProblemDraftRepository`: `create` принимает привязку
+- [x] 1.3 `ProblemDraftRepository`: `create` принимает привязку
       (`ProblemId` или `null`), `COLUMNS` и `row` читают её; `write`
       её не трогает; тест в `ProblemDraftRepositoryTest` — привязка
       записана и читается, запись содержимого её не меняет, удаление
