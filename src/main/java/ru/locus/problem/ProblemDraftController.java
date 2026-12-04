@@ -76,12 +76,18 @@ public class ProblemDraftController {
 
     /** Свои черновики; открытие списка попутно убирает брошенные (Р4). */
     @GetMapping(Addresses.PROBLEM_INTAKE)
-    public String list(@RequestParam(required = false) Long created, Model model) {
+    public String list(@RequestParam(required = false) Long created,
+                       @RequestParam(required = false) Long written,
+                       Model model) {
         if (created != null) {
             created(new ProblemId(created)).ifPresent(problem -> model.addAttribute("created", problem));
         }
+        if (written != null) {
+            created(new ProblemId(written)).ifPresent(problem -> model.addAttribute("written", problem));
+        }
         model.addAttribute("drafts", intake.drafts().stream()
-                .map(draft -> new Listed(draft, local(draft), title(draft.content())))
+                .map(draft -> new Listed(draft, local(draft), title(draft.content()),
+                        draft.problem().map(ProblemId::value).orElse(null)))
                 .toList());
         return "problem/intake-list";
     }
@@ -258,8 +264,8 @@ public class ProblemDraftController {
             return refusedSent(id, sent, refusal, tab, model);
         }
         try {
-            ProblemId created = intake.save(id, written.version(), kind);
-            return away(from, created);
+            ProblemId saved = intake.save(id, written.version(), kind);
+            return away(from, (written.isBackfill() ? "written=" : "created=") + saved.value());
         } catch (ProblemDraftChangedException | NotATopicException | IllegalArgumentException refusal) {
             return refusedStored(id, refusal, tab, model);
         }
@@ -272,19 +278,22 @@ public class ProblemDraftController {
      * ссылка «назад» списка. Открытая из списка страница несёт возвратом
      * сам список; тогда возврат списка — его собственный {@code from},
      * и список строится заново с ним, без вложения списка в список
-     * (прежний {@code created} при этом заменяется).
+     * (прежняя надпись {@code created} или {@code written} при этом заменяется).
      *
-     * @param created заведённая Задача — список назовёт её; {@code null} у удаления
+     * @param notice параметр надписи списка: {@code created=N} — заведённая
+     *               Задача, {@code written=N} — Задача, получившая текст
+     *               черновиком дораспознавания (backfill-skill, Р6);
+     *               {@code null} у удаления
      */
-    private String away(String from, ProblemId created) {
+    private String away(String from, String notice) {
         String back = ReturnTo.safe(from).orElse(null);
         String listBack = back != null && pathOf(back).equals(Addresses.PROBLEM_INTAKE) ? fromOf(back) : back;
         if (intake.count() == 0) {
             return "redirect:" + ReturnTo.safe(listBack).map(ReturnTo::location).orElse(Addresses.ASSISTANT);
         }
-        String list = created == null
+        String list = notice == null
                 ? Addresses.PROBLEM_INTAKE
-                : Addresses.PROBLEM_INTAKE + "?created=" + created.value();
+                : Addresses.PROBLEM_INTAKE + "?" + notice;
         return "redirect:" + ReturnTo.carried(list, listBack);
     }
 
@@ -306,7 +315,8 @@ public class ProblemDraftController {
     }
 
     /**
-     * Заведённая Задача для надписи списка (Р5). Номер приходит из адреса:
+     * Задача для надписи списка — заведённая (Р5) или получившая текст
+     * (backfill-skill, Р6). Номер приходит из адреса:
      * нет такой Задачи — нет и надписи, отказа нет — это подсказка, а не данные.
      */
     private Optional<Problem> created(ProblemId id) {
@@ -372,6 +382,9 @@ public class ProblemDraftController {
                 ProblemForm.Kind.TEXT, shown.conditionText(), shown.solutionText());
         Long topic = form.firstTopic();
         model.addAttribute("draft", draft);
+        // Задача черновика дораспознавания (backfill-skill, Р6): шапка называет
+        // её ссылкой, закладки Разметка и строк сборки нет.
+        model.addAttribute("problem", stored.problem().map(problems::problem).orElse(null));
         model.addAttribute("changedAt", local(stored));
         model.addAttribute("form", form);
         model.addAttribute("evidence", intake.evidence(draft));
@@ -424,8 +437,13 @@ public class ProblemDraftController {
         return first.length() > TITLE_LENGTH ? first.substring(0, TITLE_LENGTH) + "…" : first;
     }
 
-    /** Строка списка черновиков. */
-    public record Listed(ProblemDraft draft, LocalDateTime changedAt, String title) {
+    /**
+     * Строка списка черновиков.
+     *
+     * @param problem номер Задачи черновика дораспознавания; {@code null} —
+     *                черновик новой Задачи
+     */
+    public record Listed(ProblemDraft draft, LocalDateTime changedAt, String title, Long problem) {
     }
 
     /**

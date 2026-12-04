@@ -8,7 +8,9 @@
         очередь вычитки, а не раздел: пункта в шапке нет, сюда ведут страница
         Помощника и ссылки из его ответов. Список уже отфильтрован
         по владельцу, а открытие его попутно убирает брошенные черновики
-        (ADR-0059) — шаблон ни о том, ни о другом не знает.
+        (ADR-0059) — шаблон ни о том, ни о другом не знает. Черновик
+        дораспознавания назван номером своей Задачи, надпись после записи
+        текста — ${written} (backfill-skill, Р6).
     */-->
 </head>
 <body>
@@ -28,6 +30,11 @@
        th:text="'Заведена Задача № ' + ${created.id.value}">Заведена Задача № 12</a>
 </p>
 
+<p class="alert alert--notice" role="status" th:if="${written != null}">
+    <a th:href="@{/problems/{id}(id=${written.number()},from=${shell.here})}"
+       th:text="'Записан текст Задаче № ' + ${written.number()}">Записан текст Задаче № 417</a>
+</p>
+
 <div class="empty" th:if="${#lists.isEmpty(drafts)}">
     <p>Черновиков нет. Их заводит Помощник по присланному листу.</p>
 </div>
@@ -45,7 +52,8 @@
     <tr th:each="listed : ${drafts}" th:id="'draft-' + ${listed.draft.id.value}">
         <td><a th:href="@{/problems/intake/{id}(id=${listed.draft.id.value},from=${shell.here})}"
                th:text="'№ ' + ${listed.draft.id.value}">№ 3</a></td>
-        <td th:text="${#strings.isEmpty(listed.title)} ? 'текста нет' : ${listed.title}">Решите уравнение</td>
+        <td th:text="(${listed.problem != null} ? 'Текст Задачи № ' + ${listed.problem} + ': ' : '')
+                     + (${#strings.isEmpty(listed.title)} ? 'текста нет' : ${listed.title})">Решите уравнение</td>
         <td th:text="(${listed.draft.changedBy.name() == 'ASSISTANT'} ? 'Помощником' : 'вами') + ', '
                      + ${#temporals.format(listed.changedAt, 'dd.MM.yyyy HH:mm')}">Помощником, 24.10.2026 18:40</td>
     </tr>
