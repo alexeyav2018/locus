@@ -65,11 +65,11 @@
 
 ## 4. Инструменты Помощника
 
-- [ ] 4.1 `ProblemDraftTools`: `create_backfill_draft(number,
+- [x] 4.1 `ProblemDraftTools`: `create_backfill_draft(number,
       condition_text, solution_text, doubts)`; `problem` (номер или
       `null`) в `Summary` и `Detail` (Р7)
-- [ ] 4.2 `ProblemTools`: `has_text` в `Found` и `Detail`
-- [ ] 4.3 Тесты инструментов: дораспознавание инструментом
+- [x] 4.2 `ProblemTools`: `has_text` в `Found` и `Detail`
+- [x] 4.3 Тесты инструментов: дораспознавание инструментом
       и сохранение, отказ «текст уже есть», отказ в правах Учителю,
       `has_text` в поиске; `EveryToolAnswersTheClientTest` зелёный
       с новым инструментом

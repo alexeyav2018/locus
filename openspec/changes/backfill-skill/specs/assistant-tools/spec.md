@@ -43,3 +43,33 @@
 - **WHEN** Помощник зовёт `find_problems` по Теме, где Задача № 3 с текстом,
   а Задача № 5 без текста
 - **THEN** у Задачи № 3 `has_text` — истина, у Задачи № 5 — ложь
+
+## MODIFIED Requirements
+
+### Requirement: Реестр инструментов — единственный список умений Помощника
+
+Приложение SHALL вести реестр инструментов: имя латиницей в `snake_case`,
+описание и схему аргументов каждого. Сервер MCP MUST предлагать клиенту
+ровно инструменты реестра; имя в реестре неповторимо. Реестр — то, с чем
+сверяются навыки Помощника
+([ADR-0056](../../context/adr/0056-pomoshchnik-vtoroj-klient-servisnogo-sloya.md),
+[ADR-0057](../../context/adr/0057-lichnost-i-kletka-pomoshchnika-navyki-dokumenty.md)).
+
+#### Scenario: Список сервера равен реестру
+
+- **WHEN** клиент MCP запрашивает список инструментов
+- **THEN** имена в ответе совпадают с именами реестра, без лишних
+  и без пропущенных
+
+#### Scenario: Инструментов личного контура и глаголов человека нет
+
+- **WHEN** читается реестр
+- **THEN** в нём ровно восемнадцать инструментов: `list_topics`,
+  `list_methods`, `create_method`, `list_characteristics`,
+  `find_problems`, `get_problem`, `get_problem_page`, `create_problem`,
+  `list_assembly_drafts`, `get_assembly_draft_page`,
+  `crop_assembly_draft_page`, `list_problem_drafts`,
+  `create_problem_draft`, `create_backfill_draft`, `get_problem_draft`,
+  `update_problem_draft`, `save_problem_draft`, `delete_problem_draft`
+- **AND** ни один не читает Учеников, Группы, Задания, Работы, отметки
+  Владения или Занятия и не ставит вердикта или отметки

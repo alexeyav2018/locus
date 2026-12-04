@@ -20,12 +20,14 @@ import ru.locus.dictionary.SolutionMethodService;
 import ru.locus.problem.AssemblyDraft;
 import ru.locus.problem.AssemblyDraftService;
 import ru.locus.problem.ExamPart;
+import ru.locus.problem.FoundProblem;
 import ru.locus.problem.Problem;
 import ru.locus.problem.ProblemDraft;
 import ru.locus.problem.ProblemDraftChange;
 import ru.locus.problem.ProblemDraftContent;
 import ru.locus.problem.ProblemDraftRepository;
 import ru.locus.problem.ProblemDraftService;
+import ru.locus.problem.ProblemFilter;
 import ru.locus.problem.ProblemId;
 import ru.locus.problem.ProblemService;
 import ru.locus.taxonomy.TaxonomyNodeId;
@@ -288,6 +290,80 @@ class ProblemDraftToolsTest extends IntegrationTest {
         String body = browser.get("/problems/intake/" + read.id().value()).body();
 
         assertThat(body).contains("изменён Помощником").contains("Решение Помощника");
+    }
+
+    /**
+     * Сценарий «Дораспознавание инструментом»: черновик привязан к Задаче без
+     * текста, список и чтение называют её номер, сохранение записывает текст
+     * той же Задаче, новой не заводит (backfill-skill, design.md, Р7).
+     */
+    @Test
+    void backfillDraftByToolIsSavedAsTheTextOfTheSameProblem() {
+        ProblemId problem = library.renderableProblem(topic);
+
+        JsonNode created = tools.json(tools.call(administrator, "create_backfill_draft", Map.of(
+                "number", problem.value(),
+                "condition_text", CONDITION,
+                "solution_text", SOLUTION,
+                "doubts", List.of("8 похоже на 9"))));
+        long id = created.get("id").asLong();
+        JsonNode listed = tools.json(tools.call(administrator, "list_problem_drafts", Map.of()));
+        JsonNode read = tools.json(tools.call(administrator, "get_problem_draft", Map.of("id", id)));
+
+        assertThat(created.get("problem").asLong()).isEqualTo(problem.value());
+        assertThat(created.get("link").asString()).isEqualTo("/problems/intake/" + id);
+        assertThat(listed.get(0).get("problem").asLong()).isEqualTo(problem.value());
+        assertThat(read.get("changed_by").asString()).isEqualTo("assistant");
+        assertThat(read.get("topics")).as("разметки у черновика дораспознавания нет").isEmpty();
+
+        JsonNode saved = tools.json(tools.call(administrator, "save_problem_draft",
+                Map.of("id", id, "version", read.get("version").asLong())));
+
+        assertThat(saved.get("number").asLong()).isEqualTo(problem.value());
+        Problem written = problems.problem(problem);
+        assertThat(written.hasText()).isTrue();
+        assertThat(written.text().condition()).as("пометка снята").isEqualTo("Найдите $x$, если $\\log_2 8 = x$.");
+        assertThat(written.topics()).containsExactly(topic);
+        assertThat(onTopic()).as("новой Задачи нет").containsExactly(problem.value());
+        assertThat(repository.findByOwner(administrator.id())).isEmpty();
+    }
+
+    /** Сценарий «Текст уже есть»: отказ текстом сервиса, черновик не заводится. */
+    @Test
+    void backfillOfAProblemWithTextIsRefused() {
+        ProblemId problem = library.renderableProblem(topic);
+        LoggedIn.as(administrator);
+        problems.writeText(problem, "Условие.", "Решение.");
+        LoggedIn.nobody();
+
+        String refusal = ToolCalls.refusal(tools.call(administrator, "create_backfill_draft", Map.of(
+                "number", problem.value(), "condition_text", CONDITION)));
+
+        assertThat(refusal).contains("текст уже есть");
+        assertThat(repository.findByOwner(administrator.id())).isEmpty();
+    }
+
+    /** Учитель без роли Администратора дораспознавать не может. */
+    @Test
+    void teacherWithoutAdministratorRoleCannotBackfill() {
+        ProblemId problem = library.renderableProblem(topic);
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+
+        assertThat(ToolCalls.refusal(tools.call(teacher, "create_backfill_draft", Map.of(
+                "number", problem.value(), "condition_text", CONDITION))))
+                .isEqualTo(ToolAdapter.NO_RIGHTS);
+        assertThat(repository.findByOwner(teacher.id())).isEmpty();
+    }
+
+    /** Номера Задач на Теме обстановки. */
+    private List<Long> onTopic() {
+        LoggedIn.as(administrator);
+        try {
+            return problems.search(new ProblemFilter(topic, List.of(), null, List.of(), null, null)).stream()
+                    .map(FoundProblem::number).toList();
+        } finally {
+            LoggedIn.nobody();
+        }
     }
 
     /** Черновик учителя с текстами и разметкой — заведён страницей, без строк сборки. */

@@ -22,6 +22,7 @@ import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.dictionary.SolutionMethodService;
 import ru.locus.problem.ExamPart;
 import ru.locus.problem.ProblemId;
+import ru.locus.problem.ProblemService;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.taxonomy.TaxonomyService;
 import ru.locus.user.Role;
@@ -56,6 +57,8 @@ class LibraryToolsTest extends IntegrationTest {
     private SolutionMethodService methods;
     @Autowired
     private CharacteristicService characteristics;
+    @Autowired
+    private ProblemService problems;
 
     private ToolCalls tools;
     private TestAccounts.Account teacher;
@@ -100,6 +103,34 @@ class LibraryToolsTest extends IntegrationTest {
         assertThat(listedCharacteristics.size()).isEqualTo(characteristics.all().size());
         assertThat(byId(listedCharacteristics, characteristic.value()).orElseThrow().get("name").asString())
                 .isEqualTo(characteristics.characteristic(characteristic).name());
+    }
+
+    /**
+     * Сценарий «Признак текста в поиске и в Задаче»: {@code has_text} — по нему
+     * навык дораспознавания отбирает Задачи без текста (backfill-skill, Р7).
+     */
+    @Test
+    void hasTextTellsProblemsWithTextFromTextlessInSearchAndInGetProblem() {
+        TaxonomyNodeId topic = library.topic();
+        ProblemId withText = library.renderableProblem(topic);
+        ProblemId textless = library.renderableProblem(topic);
+        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+        problems.writeText(withText, "Найдите $x$.", "$x = 1$.");
+        LoggedIn.nobody();
+
+        JsonNode found = tools.json(tools.call(teacher, "find_problems", Map.of("node", topic.value())))
+                .get("problems");
+
+        assertThat(byNumber(found, withText.value()).get("has_text").asBoolean()).isTrue();
+        assertThat(byNumber(found, textless.value()).get("has_text").asBoolean()).isFalse();
+        assertThat(tools.json(tools.call(teacher, "get_problem", Map.of("number", withText.value())))
+                .get("has_text").asBoolean()).isTrue();
+        assertThat(tools.json(tools.call(teacher, "get_problem", Map.of("number", textless.value())))
+                .get("has_text").asBoolean()).isFalse();
+    }
+
+    private static JsonNode byNumber(JsonNode found, long number) {
+        return found.valueStream().filter(row -> row.get("number").asLong() == number).findFirst().orElseThrow();
     }
 
     /** Сценарий «Поиск по узлу и Методу». */
