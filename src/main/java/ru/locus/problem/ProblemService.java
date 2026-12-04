@@ -461,12 +461,7 @@ public class ProblemService {
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     @Transactional
     public void writeText(ProblemId id, String conditionText, String solutionText) {
-        Problem problem = existing(id);
-        refuseTextUnlessUnused(problem);
-        if (problem.hasText()) {
-            throw new IllegalArgumentException("У Задачи № " + problem.number()
-                    + " текст уже есть — правьте его по слотам");
-        }
+        Problem problem = requireTextWritable(id);
         ProblemText.requireTexts(conditionText, solutionText);
         byte[] conditionRendered = ProblemTextRendering.render(conditionText);
         byte[] solutionRendered = ProblemTextRendering.render(solutionText);
@@ -479,6 +474,41 @@ public class ProblemService {
             put.forEach(this::discard);
             throw failure;
         }
+    }
+
+    /**
+     * Проверяет, что Задаче можно записать текст, — те же отказы, что
+     * у {@link #writeText}, и в том же порядке: Задача есть, не заморожена,
+     * текста у неё нет (backfill-skill, design.md, Р3). Черновик
+     * дораспознавания проверяет Задачу этим методом при заведении, чтобы
+     * не распознавать то, что записать нельзя; запись проверяет снова.
+     *
+     * @return проверенная Задача
+     * @throws ProblemNotFoundException Задачи нет
+     * @throws ProblemInUseException    Задача заморожена
+     * @throws IllegalArgumentException текст у Задачи уже есть
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public Problem requireTextWritable(ProblemId id) {
+        Problem problem = existing(id);
+        refuseTextUnlessUnused(problem);
+        if (problem.hasText()) {
+            throw new IllegalArgumentException("У Задачи № " + problem.number()
+                    + " текст уже есть — правьте его по слотам");
+        }
+        return problem;
+    }
+
+    /**
+     * Нынешние PDF условия и решения Задачи из хранилища — Улика черновика
+     * дораспознавания (backfill-skill, design.md, Р5). Пакетный: зовёт его
+     * только {@link ProblemDraftService}, права проверяет он. Файла, которого
+     * нет в хранилище, нет и здесь — {@code null} на месте слота.
+     */
+    RenderedText files(ProblemId id) {
+        Problem problem = existing(id);
+        return new RenderedText(storage.read(problem.conditionFile()).orElse(null),
+                storage.read(problem.solutionFile()).orElse(null));
     }
 
     /**

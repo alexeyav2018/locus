@@ -30,19 +30,19 @@
 
 ## 2. Сервис
 
-- [ ] 2.1 `ProblemService.requireTextWritable(ProblemId)` — начало
+- [x] 2.1 `ProblemService.requireTextWritable(ProblemId)` — начало
       `writeText` (есть, не заморожена, текста нет), вынесенное
       и вызываемое из `writeText` (Р3)
-- [ ] 2.2 `ProblemDraftService.createBackfill(ProblemId, content,
+- [x] 2.2 `ProblemDraftService.createBackfill(ProblemId, content,
       editor)` — `requireTextWritable`, содержимое только тексты
       и сомнения; `check` у привязанного черновика отклоняет разметку,
       Часть, строки и новые Методы (Р2) — и при заведении, и в `write`
-- [ ] 2.3 `save` у привязанного: `TEXT` — удалить черновик и
+- [x] 2.3 `save` у привязанного: `TEXT` — удалить черновик и
       `writeText(problem, strip, strip)`, вернуть номер той же Задачи;
       `SNAPSHOT` — отказ (Р4)
-- [ ] 2.4 `evidence` у привязанного — картинки нынешних PDF Задачи
+- [x] 2.4 `evidence` у привязанного — картинки нынешних PDF Задачи
       из хранилища (Р5)
-- [ ] 2.5 Тесты сервиса (`ProblemBackfillDraftTest`): заведение
+- [x] 2.5 Тесты сервиса (`ProblemBackfillDraftTest`): заведение
       у Задачи без текста; отказы — текст есть, заморожена, Учитель
       без роли Администратора; разметка в черновике отклоняется;
       сохранение пишет текст, прежние PDF — Улики байт в байт, номер
