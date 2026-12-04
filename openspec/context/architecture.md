@@ -208,7 +208,10 @@ MCP помощника (`locus-mcp`,
 (`problem-intake`) правят оба клиента одним методом сервиса
 `ProblemDraftService.write` с версией: страница вычитки шлёт все поля,
 инструмент `update_problem_draft` — только названные, а кто правил,
-передаёт вызывающий константой.
+передаёт вызывающий константой. Черновик дораспознавания
+(`backfill-skill`) заводит отдельный инструмент `create_backfill_draft`,
+а не аргумент `create_problem_draft`: модель выбирает действие по имени
+и описанию; чтение, правка и сохранение — прежними инструментами.
 
 ## Хранение данных
 
@@ -457,7 +460,9 @@ Testcontainers: браузер — контейнер из своего обра
 ([ADR-0051](adr/0051-ekspluataciya-stenda-vne-repozitoriya.md)); рабочее
 место, разрешения и навыки помощника — папка `agent/` в репозитории,
 выкладывается с версией Локуса. Первый навык построен `intake-skill` —
-разбор листа (`agent/.claude/skills/problem-intake/SKILL.md`). Навык
+разбор листа (`agent/.claude/skills/problem-intake/SKILL.md`), второй —
+`backfill-skill`, дораспознавание Задачи без текста по одной
+(`agent/.claude/skills/problem-text-backfill/SKILL.md`). Навык
 доходит до процесса **импортом** строкой `@.claude/skills/<имя>/SKILL.md`
 в `agent/CLAUDE.md`, а не инструментом `Skill`: клетка `--tools ""`
 убирает и его, так что навык, лежащий только в папке, модель не видит.

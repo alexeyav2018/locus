@@ -86,10 +86,10 @@
 
 ## 6. Документы, версия и приёмка
 
-- [ ] 6.1 `glossary.md`, `domain-model.md`, `architecture.md` — по списку
+- [x] 6.1 `glossary.md`, `domain-model.md`, `architecture.md` — по списку
       в начале файла
-- [ ] 6.2 `mvn clean package` зелёный
-- [ ] 6.3 Поднять версию в `pom.xml` до 3.42.0 и дописать в
+- [x] 6.2 `mvn clean package` зелёный
+- [x] 6.3 Поднять версию в `pom.xml` до 3.42.0 и дописать в
       `CHANGELOG.md` строку из proposal.md, раздел «Версия»
 
 ## Workflow follow-up
