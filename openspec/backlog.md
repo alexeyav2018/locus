@@ -139,7 +139,7 @@
 | `mastery-judged-only` | — | — | — | S | нет | личное | ✅ |
 | `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | на стенде |
 | `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | на стенде |
-| `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | построено |
+| `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | на стенде |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки
