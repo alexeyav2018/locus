@@ -10,6 +10,7 @@ import ru.locus.Addresses;
 import ru.locus.Browser;
 import ru.locus.IntegrationTest;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestClock;
 import ru.locus.user.Role;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +48,8 @@ class TurnTokenGuardsTheServerTest extends IntegrationTest {
     @Autowired
     private TestAccounts accounts;
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private TestClock clock;
     @Autowired
     private ToolRegistry registry;
@@ -73,7 +76,8 @@ class TurnTokenGuardsTheServerTest extends IntegrationTest {
     /** Сценарий «Отозванный токен». */
     @Test
     void revokedTokenIsRefusedLikeAnUnknownOne() {
-        TurnToken token = tokens.issue(accounts.settled(Role.TEACHER).id(), Duration.ofMinutes(5));
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TurnToken token = tokens.issue(teacher.id(), conversations.of(teacher), Duration.ofMinutes(5));
         tokens.revoke(token);
 
         HttpResponse<String> revoked = post(token.value());
@@ -87,7 +91,8 @@ class TurnTokenGuardsTheServerTest extends IntegrationTest {
     /** Сценарий «Истёкший токен». */
     @Test
     void expiredTokenIsRefused() {
-        TurnToken token = tokens.issue(accounts.settled(Role.TEACHER).id(), Duration.ofMinutes(1));
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TurnToken token = tokens.issue(teacher.id(), conversations.of(teacher), Duration.ofMinutes(1));
         clock.shift(Duration.ofMinutes(2));
 
         assertThat(post(token.value()).statusCode()).isEqualTo(401);
@@ -96,7 +101,8 @@ class TurnTokenGuardsTheServerTest extends IntegrationTest {
     /** Сценарии «Живой токен» и «Клиент MCP подключается к работающему приложению». */
     @Test
     void liveTokenOfATeacherOpensTheToolsOfTheRegistry() {
-        TurnToken token = tokens.issue(accounts.settled(Role.TEACHER).id(), Duration.ofMinutes(5));
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        TurnToken token = tokens.issue(teacher.id(), conversations.of(teacher), Duration.ofMinutes(5));
         try (McpSyncClient client = client(token)) {
             McpSchema.InitializeResult initialized = client.initialize();
 

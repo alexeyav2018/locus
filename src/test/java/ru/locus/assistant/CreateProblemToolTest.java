@@ -13,12 +13,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestLibrary;
 import ru.locus.file.FilePages;
 import ru.locus.file.PdfOutline;
 import ru.locus.problem.AssemblyDraft;
 import ru.locus.problem.AssemblyDraftRepository;
 import ru.locus.problem.AssemblyDraftService;
+import ru.locus.problem.ConversationScope;
 import ru.locus.problem.ExamPart;
 import ru.locus.problem.Problem;
 import ru.locus.problem.ProblemId;
@@ -45,6 +47,8 @@ class CreateProblemToolTest extends IntegrationTest {
     private static final double A4_HEIGHT = 841.89;
 
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private ToolRegistry registry;
     @Autowired
     private JsonMapper jsonMapper;
@@ -66,7 +70,7 @@ class CreateProblemToolTest extends IntegrationTest {
 
     @BeforeEach
     void administratorWithTools() {
-        tools = new ToolCalls(registry, jsonMapper);
+        tools = new ToolCalls(registry, jsonMapper, conversations);
         administrator = accounts.settled(Role.ADMINISTRATOR);
     }
 
@@ -100,8 +104,8 @@ class CreateProblemToolTest extends IntegrationTest {
                 .isCloseTo(0.5 * A4_WIDTH / (0.25 * A4_HEIGHT), within(0.03));
         assertThat(filePages.outline(problem.solutionFile()).orElseThrow().pages())
                 .as("решение — одна целая страница").isEqualTo(1);
-        assertThat(draftRepository.findByIds(administrator.id(), List.of(book.id())))
-                .as("черновик удалён, как после сохранения формы").isEmpty();
+        assertThat(draftRepository.findByIds(administrator.id(), ConversationScope.all(), List.of(book.id())))
+                .as("файл Разговора остаётся после сборки Задачи (ADR-0070)").hasSize(1);
     }
 
     /** Сценарий «Разметка нарушена»: без Метода и с Разделом вместо Темы — отказ сервиса. */
@@ -124,7 +128,7 @@ class CreateProblemToolTest extends IntegrationTest {
                 .contains("Метод");
         assertThat(ToolCalls.refusal(tools.call(administrator, "create_problem", onASection)))
                 .contains("Раздел");
-        assertThat(draftRepository.findByIds(administrator.id(), List.of(sheet.id())))
+        assertThat(draftRepository.findByIds(administrator.id(), ConversationScope.all(), List.of(sheet.id())))
                 .as("отказ оставляет черновик, как у формы").hasSize(1);
     }
 
@@ -146,7 +150,8 @@ class CreateProblemToolTest extends IntegrationTest {
     private AssemblyDraft upload(String name, byte[] content) {
         LoggedIn.as(administrator);
         try {
-            return drafts.upload(name, new ByteArrayInputStream(content));
+            return drafts.attach(tools.conversation(administrator),
+                    List.of(new AssemblyDraftService.Source(name, new ByteArrayInputStream(content)))).getFirst();
         } finally {
             LoggedIn.nobody();
         }

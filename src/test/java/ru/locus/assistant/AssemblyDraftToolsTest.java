@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestLibrary;
 import ru.locus.problem.AssemblyDraft;
 import ru.locus.problem.AssemblyDraftService;
@@ -46,6 +47,8 @@ class AssemblyDraftToolsTest extends IntegrationTest {
             Map.of("left", 0.0, "top", 0.0, "width", 0.5, "height", 0.5);
 
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private ToolRegistry registry;
     @Autowired
     private JsonMapper jsonMapper;
@@ -62,7 +65,7 @@ class AssemblyDraftToolsTest extends IntegrationTest {
 
     @BeforeEach
     void twoAdministratorsWithADraftEach() {
-        tools = new ToolCalls(registry, jsonMapper);
+        tools = new ToolCalls(registry, jsonMapper, conversations);
         alice = accounts.settled(Role.ADMINISTRATOR);
         bob = accounts.settled(Role.ADMINISTRATOR);
         alicesBook = upload(alice, "сборник.pdf", TestLibrary.renderablePdf(3));
@@ -118,6 +121,46 @@ class AssemblyDraftToolsTest extends IntegrationTest {
         assertThat(foreignPage).doesNotContain(String.valueOf(alicesBook.id().value()));
     }
 
+    /**
+     * Сценарий «Файл другого Разговора» (ADR-0070): в другом Разговоре того же
+     * учителя файла нет в списке, а чтение страницы — тот же отказ, что
+     * на несуществующий черновик.
+     */
+    @Test
+    void fileOfAnotherConversationIsNeitherListedNorRead() {
+        AssistantConversationId elsewhere = conversations.of(alice);
+        Map<String, Object> missing = page(alicesBook.id().value() + 1_000_000, 1);
+
+        JsonNode list = tools.json(tools.call(alice, elsewhere, "list_assembly_drafts", Map.of()));
+        String otherPage = ToolCalls.refusal(tools.call(alice, elsewhere, "get_assembly_draft_page",
+                page(alicesBook, 1)));
+        String missingPage = ToolCalls.refusal(tools.call(alice, elsewhere, "get_assembly_draft_page", missing));
+
+        assertThat(ids(list)).doesNotContain(alicesBook.id().value());
+        assertThat(otherPage).isEqualTo(missingPage);
+        assertThat(ToolCalls.refusal(tools.call(alice, elsewhere, "crop_assembly_draft_page",
+                framed(page(alicesBook, 1))))).isEqualTo(otherPage);
+    }
+
+    /** Черновик формы Задачи Помощнику не виден: он не файл Разговора. */
+    @Test
+    void formDraftIsNotAConversationFile() {
+        LoggedIn.as(alice);
+        AssemblyDraft form;
+        try {
+            form = drafts.upload("форма.pdf", new ByteArrayInputStream(TestLibrary.renderablePdf(1)));
+        } finally {
+            LoggedIn.nobody();
+        }
+
+        JsonNode list = tools.json(tools.call(alice, "list_assembly_drafts", Map.of()));
+
+        assertThat(ids(list)).contains(alicesBook.id().value()).doesNotContain(form.id().value());
+        assertThat(ToolCalls.refusal(tools.call(alice, "get_assembly_draft_page", page(form, 1))))
+                .isEqualTo(ToolCalls.refusal(tools.call(alice, "get_assembly_draft_page",
+                        page(alicesBook.id().value() + 1_000_000, 1))));
+    }
+
     /** Сценарий «Кусок страницы по Рамке». */
     @Test
     void pieceByTheUpperLeftQuarterHasTheFrameProportions() throws IOException {
@@ -155,7 +198,8 @@ class AssemblyDraftToolsTest extends IntegrationTest {
     private AssemblyDraft upload(TestAccounts.Account owner, String name, byte[] content) {
         LoggedIn.as(owner);
         try {
-            return drafts.upload(name, new ByteArrayInputStream(content));
+            return drafts.attach(tools.conversation(owner),
+                    List.of(new AssemblyDraftService.Source(name, new ByteArrayInputStream(content)))).getFirst();
         } finally {
             LoggedIn.nobody();
         }

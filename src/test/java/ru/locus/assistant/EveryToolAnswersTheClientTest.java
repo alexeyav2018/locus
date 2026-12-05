@@ -16,6 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestLibrary;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.problem.AssemblyDraft;
@@ -62,6 +63,8 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
     @Autowired
     private TestAccounts accounts;
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private TestLibrary library;
     @Autowired
     private AssemblyDraftService drafts;
@@ -75,14 +78,15 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
     @Test
     void everyToolOfTheRegistryAnswersTheClientWithoutAnError() {
         TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+        AssistantConversationId conversation = conversations.of(administrator);
         TaxonomyNodeId section = library.topic();
         TaxonomyNodeId topic = library.topic(section);
         SolutionMethodId method = library.method();
         ProblemId problem = library.renderableProblem(topic);
-        AssemblyDraft book = upload(administrator, "сборник.pdf", TestLibrary.renderablePdf(2));
-        ProblemDraft kept = draft(administrator, topic, method);
-        ProblemDraft saved = draft(administrator, topic, method);
-        ProblemDraft deleted = draft(administrator, topic, method);
+        AssemblyDraft book = upload(administrator, conversation, "сборник.pdf", TestLibrary.renderablePdf(2));
+        ProblemDraft kept = draft(administrator, conversation, topic, method);
+        ProblemDraft saved = draft(administrator, conversation, topic, method);
+        ProblemDraft deleted = draft(administrator, conversation, topic, method);
         ProblemId textless = library.renderableProblem(topic);
         Map<String, Map<String, Object>> calls = calls(section, topic, method, problem, book);
         calls.putAll(draftCalls(book, kept, saved, deleted));
@@ -90,7 +94,7 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
                 "condition_text", "Найдите $x$, если $x^2 = ⟦4⟧$.", "doubts", List.of("четвёрка или девятка")));
         calls.put("create_problem", calls.remove("create_problem"));
 
-        TurnToken token = tokens.issue(administrator.id(), Duration.ofMinutes(5));
+        TurnToken token = tokens.issue(administrator.id(), conversation, Duration.ofMinutes(5));
         try (McpSyncClient client = McpClients.withToken(port, token, jsonMapper)) {
             client.initialize();
             List<String> offered = client.listTools().tools().stream().map(McpSchema.Tool::name).toList();
@@ -150,9 +154,8 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
     /**
      * Годные аргументы инструментов Черновика Задачи: у каждого действия
      * с версией свой черновик, заведённый заранее, — ответ заведения
-     * инструментом здесь не читается. Перед {@code create_problem}: строка
-     * {@code create_problem_draft} держит черновик сборки, и заведение Задачи
-     * его не убирает.
+     * инструментом здесь не читается. Черновик сборки — файл Разговора,
+     * и заведение Задачи его не убирает (ADR-0070).
      */
     private static Map<String, Map<String, Object>> draftCalls(AssemblyDraft book, ProblemDraft kept,
                                                                ProblemDraft saved, ProblemDraft deleted) {
@@ -173,8 +176,9 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
         return calls;
     }
 
-    private ProblemDraft draft(TestAccounts.Account owner, TaxonomyNodeId topic, SolutionMethodId method) {
-        LoggedIn.as(owner);
+    private ProblemDraft draft(TestAccounts.Account owner, AssistantConversationId conversation,
+                               TaxonomyNodeId topic, SolutionMethodId method) {
+        LoggedIn.inConversation(owner, conversation);
         try {
             return intake.create(new ProblemDraftContent(ExamPart.SECOND, "Найдите $x$.", "$x = 1$.",
                     null, null, null, List.of(topic), List.of(method), null, null), ProblemDraft.Editor.OWNER);
@@ -183,10 +187,12 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
         }
     }
 
-    private AssemblyDraft upload(TestAccounts.Account owner, String name, byte[] content) {
+    private AssemblyDraft upload(TestAccounts.Account owner, AssistantConversationId conversation, String name,
+                                 byte[] content) {
         LoggedIn.as(owner);
         try {
-            return drafts.upload(name, new ByteArrayInputStream(content));
+            return drafts.attach(conversation, List.of(new AssemblyDraftService.Source(name,
+                    new ByteArrayInputStream(content)))).getFirst();
         } finally {
             LoggedIn.nobody();
         }

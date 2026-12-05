@@ -13,6 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.user.Role;
 
 /**
@@ -33,28 +36,37 @@ class ProblemDraftsAreFilteredByOwnerTest extends IntegrationTest {
     private ProblemDraftRepository repository;
 
     @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
+
+    @Autowired
     private AssemblyDraftService assemblyDrafts;
 
     @Autowired
     private TestAccounts accounts;
 
     private TestAccounts.Account alice;
+    private TestAccounts.Account bob;
     private AssemblyDraft alicesPhoto;
     private ProblemDraft alicesDraft;
 
     @BeforeEach
     void aliceDrafts() throws IOException {
         alice = accounts.settled(Role.ADMINISTRATOR);
-        LoggedIn.as(alice);
-        alicesPhoto = assemblyDrafts.upload("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png()));
+        AssistantConversationId talk = conversations.of(alice);
+        LoggedIn.inConversation(alice, talk);
+        alicesPhoto = photo(talk);
         alicesDraft = service.create(new ProblemDraftContent(null, "Условие А", "Решение А", whole(alicesPhoto),
                 null, null, null, null, null, null), ProblemDraft.Editor.ASSISTANT);
-        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+        bob = accounts.settled(Role.ADMINISTRATOR);
+        LoggedIn.as(bob);
     }
 
     @AfterEach
     void cleanUp() {
-        repository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -77,15 +89,83 @@ class ProblemDraftsAreFilteredByOwnerTest extends IntegrationTest {
         assertSameRefusal(() -> service.delete(alicesDraft.id(), alicesDraft.version()),
                 () -> service.delete(MISSING, 0));
 
-        assertThat(repository.find(alice.id(), alicesDraft.id())).contains(alicesDraft);
+        assertThat(repository.find(alice.id(), ConversationScope.all(), alicesDraft.id())).contains(alicesDraft);
     }
 
     @Test
     void bobsDraftCannotTakeALineFromAlicesAssemblyDraft() {
+        LoggedIn.inConversation(bob, conversations.of(bob));
+
         assertThatThrownBy(() -> service.create(new ProblemDraftContent(null, "Условие Б", "", whole(alicesPhoto),
                 null, null, null, null, null, null), ProblemDraft.Editor.ASSISTANT))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.drafts()).isEmpty();
+    }
+
+    /** ADR-0070: Помощник в другом Разговоре того же учителя не видит черновика — отказ как на несуществующий. */
+    @Test
+    void aliceInAnotherConversationDoesNotSeeHerDraft() {
+        LoggedIn.inConversation(alice, conversations.of(alice));
+        ProblemDraftChange change = new ProblemDraftChange(null, "Условие Б", null, null, null, null, null, null,
+                null, null);
+
+        assertThat(service.drafts()).isEmpty();
+        assertSameRefusal(() -> service.draft(alicesDraft.id()), () -> service.draft(MISSING));
+        assertSameRefusal(() -> service.write(alicesDraft.id(), alicesDraft.version(), change,
+                        ProblemDraft.Editor.ASSISTANT),
+                () -> service.write(MISSING, 0, change, ProblemDraft.Editor.ASSISTANT));
+        assertSameRefusal(() -> service.delete(alicesDraft.id(), alicesDraft.version()),
+                () -> service.delete(MISSING, 0));
+        assertThat(repository.find(alice.id(), ConversationScope.all(), alicesDraft.id())).contains(alicesDraft);
+    }
+
+    /** Спека problem-intake, «Строка по файлу другого Разговора». */
+    @Test
+    void lineOnAFileOfAnotherConversationIsRefusedAsAMissingOne() {
+        LoggedIn.inConversation(alice, conversations.of(alice));
+        ProblemDraftContent onOtherFile = new ProblemDraftContent(null, "Условие", "", whole(alicesPhoto),
+                null, null, null, null, null, null);
+        ProblemDraftContent onMissingFile = new ProblemDraftContent(null, "Условие", "", new PdfAssemblyOrder(
+                List.of(new PdfAssemblyOrder.Line(new AssemblyDraftId(Long.MAX_VALUE), 1, 1))),
+                null, null, null, null, null, null);
+
+        String missing = refusal(() -> service.create(onMissingFile, ProblemDraft.Editor.ASSISTANT));
+        assertThat(refusal(() -> service.create(onOtherFile, ProblemDraft.Editor.ASSISTANT))).isEqualTo(missing);
+        assertThat(service.drafts()).isEmpty();
+    }
+
+    /** Страница видит черновики всех Разговоров своего учителя. */
+    @Test
+    void pageSeesDraftsOfEveryConversation() {
+        LoggedIn.as(alice);
+
+        assertThat(service.drafts()).extracting(ProblemDraft::id).containsExactly(alicesDraft.id());
+        assertThat(service.draft(alicesDraft.id())).isEqualTo(alicesDraft);
+    }
+
+    /** Заводит черновик только Помощник в Разговоре. */
+    @Test
+    void pageCannotCreateADraft() {
+        LoggedIn.as(alice);
+
+        assertThatThrownBy(() -> service.create(new ProblemDraftContent(null, "Условие", "", null,
+                null, null, null, null, null, null), ProblemDraft.Editor.OWNER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Разговор");
+    }
+
+    private AssemblyDraft photo(AssistantConversationId talk) throws IOException {
+        return assemblyDrafts.attach(talk, List.of(new AssemblyDraftService.Source("лист.png",
+                new ByteArrayInputStream(AssemblyDraftServiceTest.png())))).getFirst();
+    }
+
+    private static String refusal(Runnable call) {
+        try {
+            call.run();
+        } catch (IllegalArgumentException refused) {
+            return refused.getMessage();
+        }
+        throw new AssertionError("вызов не отклонён");
     }
 
     private static PdfAssemblyOrder whole(AssemblyDraft photo) {

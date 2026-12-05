@@ -8,7 +8,6 @@ import java.lang.reflect.Modifier;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -17,36 +16,29 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import ru.locus.IntegrationTest;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.file.FileType;
 import ru.locus.user.Role;
 import ru.locus.user.UserId;
 
 /**
- * Черновик Задачи принадлежит загрузившему (ADR-0059): репозиторий знает,
- * чей черновик, — и не может не знать.
+ * Черновик Задачи принадлежит загрузившему и его Разговору (ADR-0070):
+ * репозиторий знает, чей черновик, — и не может не знать.
  *
  * По образцу {@link OwnerIsRequiredByDraftsTest}: у каждого публичного
  * метода {@link ProblemDraftRepository} среди параметров есть
- * {@link UserId}, кроме названных поимённо с причиной. Исключения —
- * уборки того же класса, что у Черновика сборки (ADR-0044): обе только
- * удаляют и наружу отдают одно число. Метод, отдающий черновики без
- * владельца, в этот список попасть не может.
+ * {@link UserId}. Исключений нет: срока и уборки при старте у Черновика
+ * Задачи больше нет — он уходит сохранением, удалением или с Разговором.
  *
- * Второй рубеж — база: строка сборки ссылается на Черновик сборки
- * составным ключом с владельцем, и чужой Черновик сборки она не примет,
- * даже если сервис проверку пропустит.
+ * Второй рубеж — база: строка сборки ссылается на Черновик сборки, а черновик
+ * на Разговор составным ключом с владельцем, и чужого она не примет, даже
+ * если сервис проверку пропустит; без Разговора черновика не бывает.
  */
 class OwnerIsRequiredByProblemDraftsTest extends IntegrationTest {
 
     private static final Class<?> REPOSITORY = ProblemDraftRepository.class;
-
-    private static final Map<String, String> WITHOUT_OWNER = Map.of(
-            "ProblemDraftRepository.deleteChangedBefore",
-            "уборка брошенных по сроку от последней правки — черновики всех Пользователей, наружу только "
-                    + "число удалённых (ADR-0059)",
-            "ProblemDraftRepository.deleteAll",
-            "уборка всех черновиков при старте приложения вместе с Черновиками сборки, наружу только "
-                    + "число удалённых (ADR-0059)");
 
     @Autowired
     private JdbcClient database;
@@ -60,13 +52,19 @@ class OwnerIsRequiredByProblemDraftsTest extends IntegrationTest {
     @Autowired
     private TestAccounts accounts;
 
+    @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
+
     @AfterEach
     void removeDrafts() {
-        drafts.deleteAll();
+        testDrafts.clearProblemDrafts();
     }
 
     @Test
-    void everyPublicMethodTakesTheOwnerUnlessNamedHere() {
+    void everyPublicMethodTakesTheOwner() {
         List<Method> exposed = Arrays.stream(REPOSITORY.getDeclaredMethods())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
                 .filter(method -> !method.isSynthetic())
@@ -74,33 +72,9 @@ class OwnerIsRequiredByProblemDraftsTest extends IntegrationTest {
         assertThat(exposed).isNotEmpty();
         for (Method method : exposed) {
             String name = REPOSITORY.getSimpleName() + "." + method.getName();
-            if (WITHOUT_OWNER.containsKey(name)) {
-                continue;
-            }
             assertThat(method.getParameterTypes())
-                    .as("метод %s обязан принимать владельца (ADR-0027) либо быть назван в списке уборок "
-                            + "с причиной (ADR-0059)", name)
+                    .as("метод %s обязан принимать владельца (ADR-0027)", name)
                     .contains(UserId.class);
-        }
-    }
-
-    /** Исключение не должно пережить метод и не должно принимать владельца. */
-    @Test
-    void everyNamedExceptionExistsAndIndeedTakesNoOwner() {
-        for (String name : WITHOUT_OWNER.keySet()) {
-            String methodName = name.substring(name.indexOf('.') + 1);
-            List<Method> named = Arrays.stream(REPOSITORY.getDeclaredMethods())
-                    .filter(method -> method.getName().equals(methodName))
-                    .toList();
-            assertThat(named).as("в списке исключений назван несуществующий метод: %s", name).isNotEmpty();
-            for (Method method : named) {
-                assertThat(method.getParameterTypes())
-                        .as("%s назван исключением, но владельца принимает — запись в списке лишняя", name)
-                        .doesNotContain(UserId.class);
-                assertThat(method.getReturnType())
-                        .as("%s — уборка: наружу только число удалённых, а не черновики", name)
-                        .isEqualTo(int.class);
-            }
         }
     }
 
@@ -122,14 +96,42 @@ class OwnerIsRequiredByProblemDraftsTest extends IntegrationTest {
 
     @Test
     void databaseRefusesALineOnAnotherOwnersAssemblyDraft() {
+        TestAccounts.Account bobAccount = accounts.settled(Role.ADMINISTRATOR);
         UserId alice = accounts.settled(Role.ADMINISTRATOR).id();
-        UserId bob = accounts.settled(Role.ADMINISTRATOR).id();
-        AssemblyDraftId alicesPhoto = assemblyDrafts.create(alice, "лист.jpg", AssemblyDraft.Kind.IMAGE,
+        UserId bob = bobAccount.id();
+        AssemblyDraftId alicesPhoto = assemblyDrafts.create(alice, null, "лист.jpg", AssemblyDraft.Kind.IMAGE,
                 FileType.JPEG, 1, UUID.randomUUID().toString(), Instant.now());
         ProblemDraftContent onAlicesPhoto = new ProblemDraftContent(null, "", "", new PdfAssemblyOrder(List.of(
                 new PdfAssemblyOrder.Line(alicesPhoto, 1, 1))), null, null, null, null, null, null);
+        AssistantConversationId bobsTalk = conversations.of(bobAccount);
 
-        assertThatThrownBy(() -> drafts.create(bob, null, onAlicesPhoto, ProblemDraft.Editor.ASSISTANT, Instant.now()))
+        assertThatThrownBy(() -> drafts.create(bob, bobsTalk, null, onAlicesPhoto, ProblemDraft.Editor.ASSISTANT,
+                Instant.now()))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRefusesADraftInAnotherOwnersConversation() {
+        TestAccounts.Account aliceAccount = accounts.settled(Role.ADMINISTRATOR);
+        UserId bob = accounts.settled(Role.ADMINISTRATOR).id();
+        AssistantConversationId alicesTalk = conversations.of(aliceAccount);
+        ProblemDraftContent empty = new ProblemDraftContent(null, "", "", null, null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> drafts.create(bob, alicesTalk, null, empty, ProblemDraft.Editor.ASSISTANT,
+                Instant.now()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void problemDraftCannotLiveOutsideAConversation() {
+        String nullable = database.sql("""
+                        select is_nullable
+                        from information_schema.columns
+                        where table_name = 'problem_draft' and column_name = 'conversation_id'
+                        """)
+                .query(String.class)
+                .single();
+
+        assertThat(nullable).isEqualTo("NO");
     }
 }

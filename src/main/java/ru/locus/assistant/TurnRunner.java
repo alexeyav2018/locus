@@ -94,7 +94,7 @@ public class TurnRunner {
         Report report = new Report();
         try {
             AgentWorkspaces.Workspace workspace = workspaces.prepare(job.owner());
-            token = tokens.issue(job.owner(), properties.timeLimit().plus(TOKEN_MARGIN));
+            token = tokens.issue(job.owner(), job.conversation(), properties.timeLimit().plus(TOKEN_MARGIN));
             ProcessBuilder builder = new ProcessBuilder(command(job)).directory(workspace.work().toFile());
             builder.environment().clear();
             builder.environment().putAll(environment.forTurn(workspace.config(), mcpUrl(), token));

@@ -71,7 +71,7 @@ class DraftsAreFilteredByOwnerTest extends IntegrationTest {
     void anotherAdministratorCannotDiscardIt() {
         service.discard(List.of(alicesDraft.id()));
 
-        assertThat(drafts.findByIds(alice.id(), List.of(alicesDraft.id()))).hasSize(1);
+        assertThat(drafts.findByIds(alice.id(), ConversationScope.all(), List.of(alicesDraft.id()))).hasSize(1);
         assertThat(Path.of(properties.directory().toString(), alicesDraft.fileName())).exists();
     }
 
@@ -123,6 +123,6 @@ class DraftsAreFilteredByOwnerTest extends IntegrationTest {
 
     @Test
     void anotherAdministratorDoesNotFindIt() {
-        assertThat(drafts.findByIds(bob.id(), List.of(alicesDraft.id()))).isEmpty();
+        assertThat(drafts.findByIds(bob.id(), ConversationScope.all(), List.of(alicesDraft.id()))).isEmpty();
     }
 }

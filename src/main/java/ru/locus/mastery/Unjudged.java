@@ -2,6 +2,7 @@ package ru.locus.mastery;
 
 import java.util.ArrayList;
 import java.util.List;
+import ru.locus.Counted;
 
 /**
  * Скрытое на экране Владения: сколько Тем, Разделов и Методов не показано,
@@ -40,18 +41,6 @@ public record Unjudged(int topics, int sections, int methods) {
 
     /** Число со словом в нужной форме: 1 Тема, 2 Темы, 5 Тем, 11 Тем, 21 Тема. */
     static String counted(int count, String one, String few, String many) {
-        int lastTwo = count % 100;
-        int last = count % 10;
-        String word;
-        if (lastTwo >= 11 && lastTwo <= 14) {
-            word = many;
-        } else if (last == 1) {
-            word = one;
-        } else if (last >= 2 && last <= 4) {
-            word = few;
-        } else {
-            word = many;
-        }
-        return count + " " + word;
+        return Counted.of(count, one, few, many);
     }
 }

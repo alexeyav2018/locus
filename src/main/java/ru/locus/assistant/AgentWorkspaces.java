@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -24,7 +26,7 @@ import ru.locus.user.UserId;
  * процесса Claude Code, куда перед каждой Репликой заново копируется
  * {@code classpath:agent/**} (правила, навыки, {@code .mcp.json}, разрешения),
  * и {@code <id>/config/} — его {@code CLAUDE_CONFIG_DIR} с сеансами, который
- * Локус только создаёт и не трогает. Очистка {@code work/} перед копированием
+ * Локус создаёт и не трогает, кроме удаления сеанса ({@link #forget}). Очистка {@code work/} перед копированием
  * убирает файлы, удалённые из {@code agent/} новой версией; путь при этом
  * не меняется, и сеанс прошлой Реплики возобновляется.
  *
@@ -69,6 +71,40 @@ public class AgentWorkspaces {
             throw new UncheckedIOException("Рабочее место Помощника не развернулось: " + home, e);
         }
         return new Workspace(work, config);
+    }
+
+    /**
+     * Удалить сеанс Claude Code из каталога настроек учителя — с его
+     * Разговором (ADR-0070; design.md conversation-owns-drafts, Р5): всё
+     * в {@code <id>/config/}, чьё имя начинается с идентификатора сеанса,
+     * — {@code projects/<путь>/<сеанс>.jsonl}, каталог {@code <сеанс>/}
+     * рядом, {@code todos/<сеанс>-*} и подобное. Вне каталога учителя
+     * ничего не трогает. Идентификатор — UUID, чужой сеанс по префиксу
+     * не совпадёт; пустой и не похожий на имя файла — ничего не удаляет.
+     */
+    public void forget(UserId user, String session) {
+        if (session == null || session.isBlank() || !session.matches("[A-Za-z0-9-]+")) {
+            return;
+        }
+        Path config = root.resolve(Long.toString(user.value())).resolve("config");
+        if (!Files.isDirectory(config)) {
+            return;
+        }
+        List<Path> found;
+        try (Stream<Path> paths = Files.walk(config)) {
+            found = paths.filter(path -> !path.equals(config))
+                    .filter(path -> path.getFileName().toString().startsWith(session))
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Сеанс Помощника не удалён: " + config, e);
+        }
+        for (Path path : found) {
+            try {
+                FileSystemUtils.deleteRecursively(path);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Сеанс Помощника не удалён: " + path, e);
+            }
+        }
     }
 
     private void copySourceInto(Path work) throws IOException {

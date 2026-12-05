@@ -98,7 +98,7 @@ class AssembledProblemTest extends IntegrationTest {
         ProblemId id = create(condition, solution);
 
         assertThat(problems.problem(id).id()).isEqualTo(id);
-        assertThat(drafts.findByIds(administrator.id(), List.of(book.id()))).as("строки нет").isEmpty();
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(book.id()))).as("строки нет").isEmpty();
         assertThat(properties.directory().resolve(book.fileName())).as("файла нет").doesNotExist();
     }
 
@@ -113,7 +113,7 @@ class AssembledProblemTest extends IntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("хотя бы один Метод");
 
-        assertThat(drafts.findByIds(administrator.id(), List.of(photo.id()))).hasSize(1);
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(photo.id()))).hasSize(1);
         assertThat(properties.directory().resolve(photo.fileName())).exists();
     }
 
@@ -131,7 +131,7 @@ class AssembledProblemTest extends IntegrationTest {
             assertThat(solution.getNumberOfPages()).isEqualTo(1);
         }
         assertThat(browser.getBytes(oldLink)).as("прежнее решение удалено").isEmpty();
-        assertThat(drafts.findByIds(administrator.id(), List.of(photo.id()))).isEmpty();
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(photo.id()))).isEmpty();
     }
 
     /**
@@ -179,7 +179,7 @@ class AssembledProblemTest extends IntegrationTest {
                 .contains("name=\"conditionFrom\" value=\"2\"")
                 .contains("name=\"conditionTo\" value=\"3\"")
                 .contains("name=\"conditionCrop\" value=\"0.1000;0.1000;0.5000;0.5000\"");
-        assertThat(drafts.findByIds(administrator.id(), List.of(book.id()))).hasSize(1);
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(book.id()))).hasSize(1);
     }
 
     @Test

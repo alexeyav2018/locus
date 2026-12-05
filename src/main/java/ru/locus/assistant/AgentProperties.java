@@ -18,6 +18,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxTurns   предел ходов Реплики
  * @param versionTimeout сколько ждать ответа команды на {@code --version}
  *                   при проверке доступности (design.md assistant-version-timeout, Р1, Р2)
+ * @param conversationTtl срок Разговора без Реплик: прошёл — Разговор уходит
+ *                   попутной уборкой (design.md conversation-owns-drafts, Р6)
  */
 @ConfigurationProperties(prefix = "locus.agent")
 public record AgentProperties(
@@ -27,7 +29,8 @@ public record AgentProperties(
         @DefaultValue("") String mcpUrl,
         @DefaultValue("180s") Duration timeLimit,
         @DefaultValue("10") int maxTurns,
-        @DefaultValue("30s") Duration versionTimeout) {
+        @DefaultValue("30s") Duration versionTimeout,
+        @DefaultValue("30d") Duration conversationTtl) {
 
     /**
      * Команда к запуску: путь с каталогом — абсолютным от каталога Локуса,

@@ -146,7 +146,7 @@
 | `latex-collection-check` | Т | — | — | XS | нет | общее | ✅ |
 | `turn-limits-whole-document` | — | — | — | S | нет | не затрагивает | построено |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
-| `conversation-owns-drafts` | — | — | — | L | **да** | личное | |
+| `conversation-owns-drafts` | — | — | — | L | **да** | личное | построено |
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |

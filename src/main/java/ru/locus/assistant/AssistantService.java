@@ -1,10 +1,17 @@
 package ru.locus.assistant;
 
+import java.io.UncheckedIOException;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,6 +39,8 @@ public class AssistantService {
     /** Сколько прежних Разговоров видно на странице (design.md assistant-chat, Р10). */
     public static final int CONVERSATIONS_SHOWN = 30;
 
+    private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
+
     private final AssistantRepository repository;
     private final TurnRunner runner;
     private final RunningTurns running;
@@ -41,11 +50,15 @@ public class AssistantService {
     private final ObjectProvider<TurnAttachments> attachments;
     private final ObjectProvider<AwaitingReview> reviews;
     private final AvailabilityCheck availability;
+    private final ObjectProvider<ConversationContent> contents;
+    private final AgentWorkspaces workspaces;
+    private final AgentProperties properties;
 
     public AssistantService(AssistantRepository repository, TurnRunner runner, RunningTurns running,
             CurrentUser currentUser, TransactionTemplate transactions, Clock clock,
             ObjectProvider<TurnAttachments> attachments, ObjectProvider<AwaitingReview> reviews,
-            AvailabilityCheck availability) {
+            AvailabilityCheck availability, ObjectProvider<ConversationContent> contents,
+            AgentWorkspaces workspaces, AgentProperties properties) {
         this.repository = repository;
         this.runner = runner;
         this.running = running;
@@ -55,6 +68,9 @@ public class AssistantService {
         this.attachments = attachments;
         this.reviews = reviews;
         this.availability = availability;
+        this.contents = contents;
+        this.workspaces = workspaces;
+        this.properties = properties;
     }
 
     /**
@@ -97,8 +113,13 @@ public class AssistantService {
      * по одной на файл, в порядке списка (design.md assistant-multiple-files,
      * Р3); запрос может состоять из одних файлов. Отказы, не требующие
      * файла, — недоступность, пустота, идущая Реплика — проверяются
-     * до приёма: отклонённая Реплика не оставляет черновика. Гонка двух отправок всё же может его оставить — его уберёт
-     * попутная уборка черновиков по сроку.
+     * до приёма: отклонённая Реплика не оставляет черновика.
+     *
+     * <p>Разговор находится или заводится отдельной транзакцией до приёма
+     * файлов: файлы ложатся в него (design.md conversation-owns-drafts, Р3).
+     * Новый Разговор, чья первая Реплика отклонена, остаётся пустым —
+     * в списке его нет, через срок его уберёт уборка Разговоров. Гонка двух
+     * отправок может оставить файлы Разговора — они уйдут вместе с ним.
      *
      * @param conversation Разговор, который Реплика продолжает; пусто — новый Разговор
      * @param files        файлы к запросу в порядке полей; пусто — без файлов
@@ -122,15 +143,20 @@ public class AssistantService {
             throw new IllegalArgumentException("Запрос Помощнику пуст");
         }
         UserId owner = currentUser.id();
+        if (!files.isEmpty() && repository.findRunningTurn(owner).isPresent()) {
+            throw new AssistantBusyException();
+        }
+        AssistantConversationId target = transactions.execute(status -> conversation
+                .map(id -> repository.findConversation(owner, id)
+                        .orElseThrow(() -> new AssistantConversationNotFoundException(id))
+                        .id())
+                .orElseGet(() -> repository.createConversation(owner, clock.instant())));
         if (!files.isEmpty()) {
-            if (repository.findRunningTurn(owner).isPresent()) {
-                throw new AssistantBusyException();
-            }
             TurnAttachments receiver = attachments.getIfUnique();
             if (receiver == null) {
                 throw new IllegalArgumentException("Файлы Помощнику не принимаются");
             }
-            String note = String.join("\n", receiver.attach(files));
+            String note = String.join("\n", receiver.attach(target, files));
             text = text.isEmpty() ? note : text + "\n\n" + note;
         }
         if (text.codePointCount(0, text.length()) > PROMPT_LIMIT) {
@@ -138,13 +164,16 @@ public class AssistantService {
         }
         String request = text;
         TurnRunner.Job job = transactions.execute(status -> {
-            AssistantConversation target = conversation
-                    .map(id -> repository.findConversation(owner, id)
-                            .orElseThrow(() -> new AssistantConversationNotFoundException(id)))
-                    .orElseGet(() -> repository.findConversation(owner,
-                            repository.createConversation(owner, clock.instant())).orElseThrow());
-            AssistantTurnId turn = repository.startTurn(owner, target.id(), request, clock.instant());
-            return new TurnRunner.Job(owner, turn, target.id(), request, target.session());
+            AssistantConversation found = repository.findConversation(owner, target)
+                    .orElseThrow(() -> new AssistantConversationNotFoundException(target));
+            AssistantTurnId turn;
+            try {
+                turn = repository.startTurn(owner, found.id(), request, clock.instant());
+            } catch (DataIntegrityViolationException deleted) {
+                // Разговор удалён, пока Реплика ждала его ключа (design.md conversation-owns-drafts, Р4).
+                throw new AssistantConversationNotFoundException(target);
+            }
+            return new TurnRunner.Job(owner, turn, found.id(), request, found.session());
         });
         runner.start(job);
         return turn(job.turn());
@@ -157,17 +186,18 @@ public class AssistantService {
     }
 
     /**
-     * Разговор, который показать на странице (design.md assistant-chat, Р3).
-     * Названный — он, чужой и несуществующий — отказ. Без названного:
-     * {@code fresh} — пусто (кнопка «Новый разговор»); иначе Разговор
-     * с идущей Репликой, иначе последний, если его последняя Реплика начата
-     * сегодня по часам приложения; иначе пусто — первая реплика нового дня
-     * начинает новый Разговор.
+     * Разговор, который показать на странице (design.md assistant-chat, Р3;
+     * conversation-owns-drafts, Р8). Сначала попутная уборка Разговоров
+     * по сроку ({@link #sweepStale()}, Р6). Названный — он, чужой
+     * и несуществующий — отказ. Без названного: {@code fresh} — пусто
+     * (кнопка «Новый разговор»); иначе Разговор с идущей Репликой, иначе
+     * последний с Репликами, сколько бы времени ни прошло; без них — пусто.
      *
      * @throws AssistantConversationNotFoundException названного Разговора у учителя нет
      */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
     public Optional<AssistantConversation> conversation(Optional<AssistantConversationId> named, boolean fresh) {
+        sweepStale();
         UserId owner = currentUser.id();
         if (named.isPresent()) {
             AssistantConversationId id = named.get();
@@ -179,10 +209,7 @@ public class AssistantService {
         }
         Optional<AssistantConversationId> shown = repository.findRunningTurn(owner)
                 .map(AssistantTurn::conversation)
-                .or(() -> repository.latestConversation(owner)
-                        .filter(latest -> LocalDate.ofInstant(latest.lastTurnAt(), clock.getZone())
-                                .equals(LocalDate.now(clock)))
-                        .map(ConversationSummary::id));
+                .or(() -> repository.latestConversation(owner).map(ConversationSummary::id));
         return shown.flatMap(id -> repository.findConversation(owner, id));
     }
 
@@ -192,10 +219,98 @@ public class AssistantService {
         return repository.conversationsOf(currentUser.id(), CONVERSATIONS_SHOWN);
     }
 
+    /**
+     * Сводки названных Разговоров вошедшего учителя — для списка вычитки,
+     * называющего Разговор каждого черновика (design.md
+     * conversation-owns-drafts, Р9). Чужих и Разговоров без Реплик в ответе нет.
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public Map<AssistantConversationId, ConversationSummary> summaries(Collection<AssistantConversationId> ids) {
+        return repository.summariesOf(currentUser.id(), Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(ConversationSummary::id, summary -> summary));
+    }
+
     /** Реплики Разговора вошедшего учителя в порядке начала; у чужого — пусто. */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
     public List<AssistantTurn> turns(AssistantConversationId conversation) {
         return repository.turnsOf(currentUser.id(), conversation);
+    }
+
+    /**
+     * Что пропадёт с Разговором вошедшего учителя — для подтверждения
+     * удаления: сумма ответов всех областей {@link ConversationContent}.
+     *
+     * @throws AssistantConversationNotFoundException Разговора у учителя нет — в том числе чужой
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public ConversationContent.Held held(AssistantConversationId id) {
+        UserId owner = currentUser.id();
+        repository.findConversation(owner, id).orElseThrow(() -> new AssistantConversationNotFoundException(id));
+        return contents.orderedStream()
+                .map(content -> content.held(owner, id))
+                .reduce(ConversationContent.Held.NONE, ConversationContent.Held::plus);
+    }
+
+    /**
+     * Удалить Разговор вошедшего учителя (ADR-0070; design.md
+     * conversation-owns-drafts, Р4): одной транзакцией — данные всех
+     * областей {@link ConversationContent}, затем Разговор с Репликами
+     * и ходом; после фиксации — его сеанс Claude Code в каталоге настроек
+     * учителя (Р5). Задачи, заведённые в Разговоре, остаются.
+     *
+     * <p>Строка Разговора берётся на запись: Реплика, начатая в нём
+     * одновременно, ждёт и после удаления получает отказ базы.
+     *
+     * @throws AssistantConversationNotFoundException Разговора у учителя нет — в том числе чужой
+     * @throws ConversationBusyException              в Разговоре идёт Реплика
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public void deleteConversation(AssistantConversationId id) {
+        remove(currentUser.id(), id);
+    }
+
+    /**
+     * Уборка Разговоров по сроку (ADR-0070; design.md conversation-owns-drafts,
+     * Р6): Разговор любого учителя, где {@code locus.agent.conversation-ttl}
+     * не начиналось Реплик (без Реплик — с заведения), удаляется тем же путём,
+     * что вручную. Зовут её открытие страницы Помощника и старт Локуса —
+     * без расписания (ADR-0014). Разговор, в котором Реплика началась или
+     * который удалили между выборкой и удалением, пропускается.
+     *
+     * @return сколько Разговоров удалено
+     */
+    public int sweepStale() {
+        int removed = 0;
+        for (AssistantConversation stale :
+                repository.staleConversations(clock.instant().minus(properties.conversationTtl()))) {
+            try {
+                remove(stale.owner(), stale.id());
+                removed++;
+            } catch (ConversationBusyException | AssistantConversationNotFoundException raced) {
+                // Реплика началась или Разговор удалили — уборке здесь делать нечего.
+            }
+        }
+        return removed;
+    }
+
+    /** Удаление Разговора владельца — вручную и по сроку одним путём. */
+    private void remove(UserId owner, AssistantConversationId id) {
+        String session = transactions.execute(status -> {
+            AssistantConversation found = repository.lockConversation(owner, id)
+                    .orElseThrow(() -> new AssistantConversationNotFoundException(id));
+            if (repository.hasRunningTurn(owner, id)) {
+                throw new ConversationBusyException();
+            }
+            contents.orderedStream().forEach(content -> content.remove(owner, id));
+            repository.deleteConversation(owner, id);
+            return found.session();
+        });
+        try {
+            workspaces.forget(owner, session);
+        } catch (UncheckedIOException e) {
+            // Разговор уже удалён; оставшийся файл сеанса никем не адресуется.
+            log.warn("Сеанс удалённого Разговора {} остался в каталоге настроек", id.value(), e);
+        }
     }
 
     /**

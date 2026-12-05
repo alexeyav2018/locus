@@ -57,4 +57,42 @@ class AgentWorkspacesTest {
         assertThat(after.work().resolve(".mcp.json")).content().contains("locus");
         assertThat(after.config().resolve("session.jsonl")).content().isEqualTo("сеанс");
     }
+
+    /** design.md conversation-owns-drafts, Р5: уходит только свой сеанс и только у этого учителя. */
+    @Test
+    void forgetRemovesOnlyThisSessionOfThisTeacher() throws Exception {
+        AgentWorkspaces workspaces = new AgentWorkspaces(root);
+        String gone = "11111111-2222-3333-4444-555555555555";
+        String kept = "66666666-7777-8888-9999-000000000000";
+        Path config = workspaces.prepare(new UserId(7)).config();
+        Path project = Files.createDirectories(config.resolve("projects").resolve("-work"));
+        Files.writeString(project.resolve(gone + ".jsonl"), "{}");
+        Files.createDirectories(project.resolve(gone).resolve("subagents"));
+        Files.writeString(project.resolve(kept + ".jsonl"), "{}");
+        Path todos = Files.createDirectories(config.resolve("todos"));
+        Files.writeString(todos.resolve(gone + "-agent-" + gone + ".json"), "[]");
+        Path neighbour = workspaces.prepare(new UserId(8)).config();
+        Files.writeString(neighbour.resolve(gone + ".jsonl"), "{}");
+
+        workspaces.forget(new UserId(7), gone);
+
+        assertThat(project.resolve(gone + ".jsonl")).doesNotExist();
+        assertThat(project.resolve(gone)).doesNotExist();
+        assertThat(todos.resolve(gone + "-agent-" + gone + ".json")).doesNotExist();
+        assertThat(project.resolve(kept + ".jsonl")).exists();
+        assertThat(neighbour.resolve(gone + ".jsonl")).as("у другого учителя не трогает").exists();
+    }
+
+    @Test
+    void forgetWithoutSessionOrWithAPathRemovesNothing() throws Exception {
+        AgentWorkspaces workspaces = new AgentWorkspaces(root);
+        Path config = workspaces.prepare(new UserId(7)).config();
+        Files.writeString(config.resolve("settings.json"), "{}");
+
+        workspaces.forget(new UserId(7), null);
+        workspaces.forget(new UserId(7), "");
+        workspaces.forget(new UserId(7), "../7");
+
+        assertThat(config.resolve("settings.json")).exists();
+    }
 }

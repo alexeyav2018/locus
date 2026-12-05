@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
@@ -70,6 +71,52 @@ public class AssistantRepository {
                         rs.getString("session_id"),
                         rs.getTimestamp("created_at").toInstant()))
                 .optional();
+    }
+
+    /**
+     * Разговор владельца, взятый на запись до конца транзакции, — перед
+     * удалением: Реплика, заводимая в него одновременно, ждёт ключа
+     * и после удаления получает отказ базы (design.md conversation-owns-drafts,
+     * Р4). Чужой и несуществующий — пусто.
+     */
+    public Optional<AssistantConversation> lockConversation(UserId owner, AssistantConversationId id) {
+        return database.sql("""
+                        select id, user_id, session_id, created_at
+                        from assistant_conversation
+                        where user_id = ? and id = ?
+                        for update
+                        """)
+                .params(owner.value(), id.value())
+                .query((rs, rowNum) -> new AssistantConversation(
+                        new AssistantConversationId(rs.getLong("id")),
+                        new UserId(rs.getLong("user_id")),
+                        rs.getString("session_id"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .optional();
+    }
+
+    /** Идёт ли Реплика в Разговоре владельца. */
+    public boolean hasRunningTurn(UserId owner, AssistantConversationId conversation) {
+        return database.sql("""
+                        select exists (select 1 from assistant_turn
+                                       where user_id = ? and conversation_id = ? and state = 'RUNNING')
+                        """)
+                .params(owner.value(), conversation.value())
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Удаляет Разговор владельца; Реплики и ход уходят каскадом. Данные
+     * областей ({@link ConversationContent}) вызывающий убирает раньше:
+     * их ключи на Разговор без каскада. Чужой не трогает.
+     *
+     * @return удалён ли Разговор
+     */
+    public boolean deleteConversation(UserId owner, AssistantConversationId id) {
+        return database.sql("delete from assistant_conversation where user_id = ? and id = ?")
+                .params(owner.value(), id.value())
+                .update() == 1;
     }
 
     /**
@@ -160,6 +207,34 @@ public class AssistantRepository {
                 .list();
     }
 
+    /**
+     * Сводки названных Разговоров владельца, у которых есть Реплики, — для
+     * списка вычитки (design.md conversation-owns-drafts, Р9). Чужих и пустых
+     * в ответе нет; порядок не задан.
+     */
+    public List<ConversationSummary> summariesOf(UserId owner, Collection<AssistantConversationId> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return database.sql("""
+                        select c.id, max(t.started_at) as last_turn_at,
+                               (select f.prompt from assistant_turn f
+                                where f.user_id = c.user_id and f.conversation_id = c.id
+                                order by f.id limit 1) as first_prompt
+                        from assistant_conversation c
+                        join assistant_turn t on t.conversation_id = c.id and t.user_id = c.user_id
+                        where c.user_id = :owner and c.id in (:ids)
+                        group by c.id, c.user_id
+                        """)
+                .param("owner", owner.value())
+                .param("ids", ids.stream().map(AssistantConversationId::value).toList())
+                .query((rs, rowNum) -> new ConversationSummary(
+                        new AssistantConversationId(rs.getLong("id")),
+                        rs.getTimestamp("last_turn_at").toInstant(),
+                        rs.getString("first_prompt")))
+                .list();
+    }
+
     /** Последний Разговор владельца с Репликами — тот, где говорили позже всего. */
     public Optional<ConversationSummary> latestConversation(UserId owner) {
         return conversationsOf(owner, 1).stream().findFirst();
@@ -228,6 +303,34 @@ public class AssistantRepository {
                         """)
                 .params(cause, Timestamp.from(at))
                 .update();
+    }
+
+    /**
+     * Уборка по сроку, без владельца (класс ADR-0036; design.md
+     * conversation-owns-drafts, Р6): Разговоры <b>всех</b> учителей, в которых
+     * последняя Реплика — а без Реплик заведение — раньше момента и нет идущей
+     * Реплики. Отдаёт только то, что нужно для удаления тем же путём, что
+     * вручную; наружу эти Разговоры не показывает никто.
+     */
+    public List<AssistantConversation> staleConversations(Instant before) {
+        return database.sql("""
+                        select c.id, c.user_id, c.session_id, c.created_at
+                        from assistant_conversation c
+                        where coalesce((select max(t.started_at) from assistant_turn t
+                                        where t.user_id = c.user_id and t.conversation_id = c.id),
+                                       c.created_at) < ?
+                          and not exists (select 1 from assistant_turn r
+                                          where r.user_id = c.user_id and r.conversation_id = c.id
+                                            and r.state = 'RUNNING')
+                        order by c.id
+                        """)
+                .param(Timestamp.from(before))
+                .query((rs, rowNum) -> new AssistantConversation(
+                        new AssistantConversationId(rs.getLong("id")),
+                        new UserId(rs.getLong("user_id")),
+                        rs.getString("session_id"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .list();
     }
 
     private static AssistantTurn turn(ResultSet rs, int rowNum) throws SQLException {

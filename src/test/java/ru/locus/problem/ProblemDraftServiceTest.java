@@ -14,7 +14,10 @@ import org.springframework.security.access.AccessDeniedException;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
 import ru.locus.TestLibrary;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.user.Role;
@@ -28,6 +31,12 @@ class ProblemDraftServiceTest extends IntegrationTest {
 
     private static final String CONDITION = "Найдите $x$, если $\\log_2 ⟦8⟧ = x$.";
     private static final String SOLUTION = "По определению $x = 3$.";
+
+    @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
 
     @Autowired
     private ProblemDraftService service;
@@ -51,16 +60,18 @@ class ProblemDraftServiceTest extends IntegrationTest {
     private TestAccounts accounts;
 
     private TestAccounts.Account administrator;
+    private AssistantConversationId conversation;
 
     @BeforeEach
     void administratorLoggedIn() {
         administrator = accounts.settled(Role.ADMINISTRATOR);
-        LoggedIn.as(administrator);
+        conversation = conversations.of(administrator);
+        LoggedIn.inConversation(administrator, conversation);
     }
 
     @AfterEach
     void cleanUp() {
-        repository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -112,8 +123,7 @@ class ProblemDraftServiceTest extends IntegrationTest {
 
     @Test
     void lineOutsideTheAssemblyDraftIsRefused() throws IOException {
-        AssemblyDraft book = assemblyDrafts.upload("сборник.pdf",
-                new ByteArrayInputStream(AssemblyDraftServiceTest.pdf(3)));
+        AssemblyDraft book = assemblyDrafts.attach(conversation, List.of(new AssemblyDraftService.Source("сборник.pdf", new ByteArrayInputStream(AssemblyDraftServiceTest.pdf(3))))).getFirst();
         PdfAssemblyOrder outside = new PdfAssemblyOrder(List.of(new PdfAssemblyOrder.Line(book.id(), 2, 5)));
 
         assertThatThrownBy(() -> service.create(new ProblemDraftContent(null, CONDITION, SOLUTION, outside,
@@ -155,8 +165,8 @@ class ProblemDraftServiceTest extends IntegrationTest {
         assertThat(problem.text().condition()).isEqualTo("Найдите $x$, если $\\log_2 8 = x$.");
         assertThat(problem.text().conditionEvidence()).as("Улика условия собрана из строк").isNotNull();
         assertThat(problem.text().solutionEvidence()).as("у решения строк нет — и Улики нет").isNull();
-        assertThat(repository.find(administrator.id(), draft.id())).as("черновик закрыт").isEmpty();
-        assertThat(exists(photo)).as("последний черновик забирает исходник").isFalse();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), draft.id())).as("черновик закрыт").isEmpty();
+        assertThat(exists(photo)).as("файл Разговора остаётся после сохранения (ADR-0070)").isTrue();
     }
 
     /** Сценарий «Снимок как есть». */
@@ -171,7 +181,7 @@ class ProblemDraftServiceTest extends IntegrationTest {
         ProblemId id = service.save(draft.id(), draft.version(), ProblemDraftService.Kind.SNAPSHOT);
 
         assertThat(problems.problem(id).hasText()).isFalse();
-        assertThat(repository.find(administrator.id(), draft.id())).isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), draft.id())).isEmpty();
     }
 
     /** Сценарий «Отказ разметкой» на уровне сервиса: отказ заведения откатывает удаление черновика. */
@@ -190,20 +200,23 @@ class ProblemDraftServiceTest extends IntegrationTest {
         assertThat(exists(photo)).isTrue();
     }
 
-    /** Сценарии «Вторая Задача с того же листа» и «Последняя Задача забирает исходник». */
+    /** Сценарии «Вторая Задача с того же листа» и «Последняя Задача не забирает исходник». */
     @Test
-    void twoDraftsOfOnePhotoBothBecomeProblemsAndTheLastTakesThePhoto() throws IOException {
+    void twoDraftsOfOnePhotoBothBecomeProblemsAndThePhotoStays() throws IOException {
         AssemblyDraft photo = photo();
         ProblemDraft first = service.create(content(photo), ProblemDraft.Editor.ASSISTANT);
         ProblemDraft second = service.create(content(photo), ProblemDraft.Editor.ASSISTANT);
 
         service.save(first.id(), first.version(), ProblemDraftService.Kind.TEXT);
 
-        assertThat(exists(photo)).as("второй черновик держит фото").isTrue();
+        assertThat(exists(photo)).as("фото Разговора на месте").isTrue();
         assertThat(service.evidence(service.draft(second.id())).condition()).hasSize(1);
         ProblemId secondProblem = service.save(second.id(), second.version(), ProblemDraftService.Kind.TEXT);
         assertThat(problems.problem(secondProblem).text().conditionEvidence()).isNotNull();
-        assertThat(exists(photo)).isFalse();
+        assertThat(exists(photo)).as("последняя Задача не забирает исходник").isTrue();
+        ProblemDraft third = service.create(content(photo), ProblemDraft.Editor.ASSISTANT);
+        assertThat(service.evidence(third).condition()).as("следующий черновик собирает Улику по тому же фото")
+                .hasSize(1);
     }
 
     @Test
@@ -264,10 +277,10 @@ class ProblemDraftServiceTest extends IntegrationTest {
     }
 
     private AssemblyDraft photo() throws IOException {
-        return assemblyDrafts.upload("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png()));
+        return assemblyDrafts.attach(conversation, List.of(new AssemblyDraftService.Source("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png())))).getFirst();
     }
 
     private boolean exists(AssemblyDraft draft) {
-        return !assemblyRepository.findByIds(administrator.id(), List.of(draft.id())).isEmpty();
+        return !assemblyRepository.findByIds(administrator.id(), ConversationScope.all(), List.of(draft.id())).isEmpty();
     }
 }

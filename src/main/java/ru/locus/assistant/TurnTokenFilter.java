@@ -79,20 +79,28 @@ public class TurnTokenFilter extends OncePerRequestFilter {
         }
         String value = header.substring(BEARER.length()).trim();
         try {
-            return tokens.resolve(value)
-                    .flatMap(users::findById)
+            Optional<TurnTokens.Grant> grant = tokens.resolve(value);
+            return grant
+                    .flatMap(found -> users.findById(found.user()))
                     .map(User::login)
                     .map(accounts::loadUserByUsername)
-                    .map(TurnTokenFilter::authentication);
+                    .map(details -> authentication(details, grant.get().conversation()));
         } catch (UsernameNotFoundException gone) {
             // Запись исчезла между выпуском токена и вызовом: токен мёртв.
             return Optional.empty();
         }
     }
 
-    private static Authentication authentication(UserDetails details) {
-        return UsernamePasswordAuthenticationToken.authenticated(
+    /**
+     * Та же личность, что у входа формой, и Разговор Реплики в подробностях
+     * входа — его читает {@link CurrentConversation} (ADR-0070, design.md
+     * conversation-owns-drafts, Р1).
+     */
+    private static Authentication authentication(UserDetails details, AssistantConversationId conversation) {
+        UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 details.getUsername(), null, details.getAuthorities());
+        authentication.setDetails(conversation);
+        return authentication;
     }
 
     /** Отказ без живого токена — один для отсутствующего, неизвестного, отозванного и истёкшего. */

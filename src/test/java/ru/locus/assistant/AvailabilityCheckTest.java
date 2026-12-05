@@ -114,7 +114,7 @@ class AvailabilityCheckTest {
 
     private static AvailabilityCheck check(Path command) {
         AgentProperties properties = new AgentProperties(command.toString(), PINNED, Path.of("unused"), "",
-                Duration.ofSeconds(1), 1, Duration.ofSeconds(10));
+                Duration.ofSeconds(1), 1, Duration.ofSeconds(10), Duration.ofDays(30));
         Map<String, String> variables = new HashMap<>(System.getenv());
         variables.put(AgentEnvironment.API_KEY, "ключ");
         return new AvailabilityCheck(properties, new AgentEnvironment(variables));

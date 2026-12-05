@@ -48,8 +48,28 @@ prompt="$(cat)"
 # целиком и разом: тест читает запись, пока процесс ещё идёт
 mv "../claude-double.txt.part" "../claude-double.txt"
 
-emit() { cat "$STREAM/$1.jsonl"; }
-call() { sed "s/mcp__spike__whoami/$1/" "$STREAM/tool-call.jsonl"; }
+# Сеанс: продолжаемый по --resume, иначе новый. Заготовки сняты с одного
+# сеанса — его идентификатор заменяется на этот. Файлы сеанса — в раскладке
+# каталога настроек настоящей команды: projects/<путь рабочего каталога,
+# не буквы и цифры — дефисы>/<сеанс>.jsonl, каталог <сеанс>/ рядом и
+# todos/<сеанс>-agent-<сеанс>.json (design.md conversation-owns-drafts, Р5).
+RECORDED="c7cb8d43-bb5a-4432-b82b-cfd10cbf76f1"
+SESSION=""
+previous=""
+for arg in "$@"; do
+  if [ "$previous" = "--resume" ]; then SESSION="$arg"; fi
+  previous="$arg"
+done
+if [ -z "$SESSION" ]; then SESSION="$(cat /proc/sys/kernel/random/uuid)"; fi
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+  project="$CLAUDE_CONFIG_DIR/projects/$(printf '%s' "$PWD" | sed 's/[^A-Za-z0-9]/-/g')"
+  mkdir -p "$project/$SESSION" "$CLAUDE_CONFIG_DIR/todos"
+  printf '%s\n' "$prompt" >> "$project/$SESSION.jsonl"
+  echo "[]" > "$CLAUDE_CONFIG_DIR/todos/$SESSION-agent-$SESSION.json"
+fi
+
+emit() { sed "s/$RECORDED/$SESSION/g" "$STREAM/$1.jsonl"; }
+call() { sed "s/mcp__spike__whoami/$1/; s/$RECORDED/$SESSION/g" "$STREAM/tool-call.jsonl"; }
 
 word="${prompt%%[[:space:]]*}"
 case "$word" in

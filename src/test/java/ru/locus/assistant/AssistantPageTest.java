@@ -3,6 +3,7 @@ package ru.locus.assistant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -238,6 +239,76 @@ class AssistantPageTest extends IntegrationTest {
                 .contains("ответ о дробях");
 
         assertThat(browser.get(first.page()).body()).contains("id=\"turn-" + first.id() + "\"");
+    }
+
+    /**
+     * Сценарий «Подтверждение называет несохранённое» и удаление со страницы
+     * (conversation-owns-drafts, Р8): после удаления — страница без названного
+     * Разговора, то есть последний из оставшихся.
+     */
+    @Test
+    void deletionConfirmsWhatIsLostAndLeadsToTheLastRemaining() throws IOException {
+        TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+        Browser browser = loggedIn(port, administrator);
+        Turn kept = send(browser, "ответ оставшийся");
+        finished(browser, kept);
+        browser.get(Addresses.ASSISTANT + "?new=true");
+        Turn other = send(browser, "ответ удаляемый");
+        finished(browser, other);
+        LoggedIn.as(administrator);
+        drafts.attach(new AssistantConversationId(other.conversation()),
+                List.of(new AssemblyDraftService.Source("лист.jpg", new ByteArrayInputStream(jpeg()))));
+
+        String page = browser.get(other.page()).body();
+        assertThat(page).contains("Удалить разговор")
+                .contains("data-locus-confirm=\"Удалить разговор? Пропадут несохранённые 1 файл. "
+                        + "Это действие необратимо.\"")
+                .contains("action=\"/assistant/conversations/" + other.conversation() + "/delete\"");
+
+        Browser.Page deleted = browser.postForm(Addresses.ASSISTANT + "/conversations/" + other.conversation()
+                + "/delete", Map.of());
+        assertThat(deleted.status()).isEqualTo(302);
+        assertThat(deleted.location()).endsWith(Addresses.ASSISTANT);
+        assertThat(browser.get(other.page()).status()).isEqualTo(404);
+        assertThat(drafts.own()).isEmpty();
+        assertThat(browser.get(Addresses.ASSISTANT).body())
+                .contains("id=\"turn-" + kept.id() + "\"")
+                .doesNotContain("ответ удаляемый");
+    }
+
+    /** Сценарии «Идёт Реплика» и «Чужой Разговор» удаления. */
+    @Test
+    void conversationWithARunningTurnIsNotDeletedAndAForeignOneIsNotFound() {
+        Browser alice = loggedIn(port, accounts.settled(Role.TEACHER));
+        Turn running = send(alice, "зависание");
+        String delete = Addresses.ASSISTANT + "/conversations/" + running.conversation() + "/delete";
+
+        assertThat(alice.get(running.page()).body()).as("при идущей Реплике кнопки нет")
+                .doesNotContain("Удалить разговор");
+        Browser bob = loggedIn(port, accounts.settled(Role.TEACHER));
+        assertThat(bob.postForm(delete, Map.of()).status()).isEqualTo(404);
+
+        Browser.Page refused = alice.postForm(delete, Map.of());
+        assertThat(refused.status()).isEqualTo(200);
+        assertThat(refused.body()).contains("дождитесь ответа или остановите её")
+                .contains("id=\"turn-" + running.id() + "\"");
+
+        alice.postForm(TURNS + "/" + running.id() + "/stop", Map.of());
+        assertThat(finished(alice, running)).contains("Удалить разговор");
+    }
+
+    /** Текст подтверждения — числа словами в нужной форме, без несохранённого — только «необратимо». */
+    @Test
+    void confirmationNamesDraftsAndFilesInWords() {
+        assertThat(AssistantController.confirmation(ConversationContent.Held.NONE))
+                .isEqualTo("Удалить разговор? Это действие необратимо.");
+        assertThat(AssistantController.confirmation(new ConversationContent.Held(2, 1)))
+                .isEqualTo("Удалить разговор? Пропадут несохранённые 2 черновика Задачи и 1 файл. "
+                        + "Это действие необратимо.");
+        assertThat(AssistantController.confirmation(new ConversationContent.Held(5, 0)))
+                .contains("5 черновиков Задачи.");
+        assertThat(AssistantController.confirmation(new ConversationContent.Held(0, 3)))
+                .contains("несохранённые 3 файла.");
     }
 
     /** Сценарий «Учитель без роли Администратора»: четыре поля и вставка — только у Администратора. */

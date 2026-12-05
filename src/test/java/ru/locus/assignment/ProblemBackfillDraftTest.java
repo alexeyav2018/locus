@@ -13,9 +13,13 @@ import org.springframework.security.access.AccessDeniedException;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
 import ru.locus.TestLibrary;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.file.FileKey;
 import ru.locus.file.FileStorage;
+import ru.locus.problem.ConversationScope;
 import ru.locus.problem.ExamPart;
 import ru.locus.problem.Problem;
 import ru.locus.problem.ProblemDraft;
@@ -46,6 +50,12 @@ class ProblemBackfillDraftTest extends IntegrationTest {
     private static final String SOLUTION = "Корни $x = \\pm 3$.";
 
     @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
+
+    @Autowired
     private ProblemDraftService service;
 
     @Autowired
@@ -70,20 +80,22 @@ class ProblemBackfillDraftTest extends IntegrationTest {
     private TestLibrary library;
 
     private TestAccounts.Account administrator;
+    private AssistantConversationId conversation;
     private TaxonomyNodeId topic;
     private StudentId student;
 
     @BeforeEach
     void logInAsATeacherWhoIsAlsoAnAdministrator() {
         administrator = accounts.settled(Role.TEACHER, Role.ADMINISTRATOR);
-        LoggedIn.as(administrator);
+        conversation = conversations.of(administrator);
+        LoggedIn.inConversation(administrator, conversation);
         topic = library.topic();
         student = students.create(TestLibrary.unique("Петров Пётр"));
     }
 
     @AfterEach
     void cleanUp() {
-        repository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -177,7 +189,7 @@ class ProblemBackfillDraftTest extends IntegrationTest {
         assertThat(after.topics()).isEqualTo(before.topics());
         assertThat(after.methods()).isEqualTo(before.methods());
         assertThat(problems.problemsOf(topic)).as("новой Задачи нет").hasSize(1);
-        assertThat(repository.find(administrator.id(), draft.id())).as("черновик закрыт").isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), draft.id())).as("черновик закрыт").isEmpty();
     }
 
     /** Сценарий «Задачу выдали после заведения черновика». */

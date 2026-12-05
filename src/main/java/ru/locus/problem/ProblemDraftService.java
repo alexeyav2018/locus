@@ -1,19 +1,20 @@
 package ru.locus.problem;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.locus.assistant.AssistantConversationId;
+import ru.locus.assistant.CurrentConversation;
 import ru.locus.file.PdfPages;
 import ru.locus.user.CurrentUser;
 import ru.locus.user.UserId;
 
 /**
  * Черновики Задачи: то, что распознал Помощник и вычитывает учитель,
- * до заведения Задачи (ADR-0059).
+ * до заведения Задачи (ADR-0070, заменяет ADR-0059).
  *
  * <p>Ведёт их только Администратор (problem-intake, design.md, Р2): строки
  * ссылаются на Черновики сборки, которые загружает только он, и Задачу
@@ -27,14 +28,13 @@ import ru.locus.user.UserId;
  * (Р3). Запись, сохранение Задачей и удаление несут прочитанную версию,
  * ушедшая вперёд хранимая отклоняет их ({@link ProblemDraftChangedException}).
  *
- * <p>Черновик держит Черновики сборки, на которые ссылаются его строки:
- * пока он жив, их не убирает ни сохранение Задачи по соседнему черновику,
- * ни срок (условие держания — в {@link AssemblyDraftRepository}). Поэтому
- * обе уборки идут в одном порядке — сначала Черновики Задачи, затем
- * Черновики сборки: освобождённые уходят той же уборкой.
- *
- * <p>Уборка идёт попутно, без расписания (ADR-0017): {@link #sweep()} —
- * по сроку от последней правки, {@link #clearAll()} — при старте.
+ * <p>Черновик принадлежит Разговору, в Реплике которого заведён (ADR-0070):
+ * заводит его только Помощник, и Разговор сервис берёт из
+ * {@link CurrentConversation}, как владельца. Помощник видит и правит только
+ * черновики своего Разговора, страница — все свои. Строки сборки ссылаются
+ * только на файлы Разговора черновика — область проверки и сборки Улики
+ * берётся у черновика, а не у вызова. Срока у черновика нет: он уходит
+ * сохранением, удалением или вместе с Разговором.
  */
 @Service
 public class ProblemDraftService {
@@ -51,34 +51,37 @@ public class ProblemDraftService {
     private final AssemblyDraftService assemblyDrafts;
     private final ProblemService problems;
     private final CurrentUser currentUser;
+    private final CurrentConversation currentConversation;
     private final Clock clock;
-    private final ProblemDraftProperties properties;
 
     public ProblemDraftService(ProblemDraftRepository drafts,
                                AssemblyDraftService assemblyDrafts,
                                ProblemService problems,
                                CurrentUser currentUser,
-                               Clock clock,
-                               ProblemDraftProperties properties) {
+                               CurrentConversation currentConversation,
+                               Clock clock) {
         this.drafts = drafts;
         this.assemblyDrafts = assemblyDrafts;
         this.problems = problems;
         this.currentUser = currentUser;
+        this.currentConversation = currentConversation;
         this.clock = clock;
-        this.properties = properties;
     }
 
     /**
-     * Заводит черновик у вошедшего, попутно убрав брошенные. Содержимое
-     * проверяется так же, как при записи.
+     * Заводит черновик у вошедшего в Разговоре вызова. Содержимое
+     * проверяется так же, как при записи, — строки только по файлам этого
+     * Разговора.
+     *
+     * @throws IllegalArgumentException вызов не из Разговора — со страницы
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     @Transactional
     public ProblemDraft create(ProblemDraftContent content, ProblemDraft.Editor editor) {
-        sweep();
-        check(content);
+        AssistantConversationId conversation = conversation();
+        check(ConversationScope.of(conversation), content);
         UserId owner = currentUser.id();
-        ProblemDraftId id = drafts.create(owner, null, content, editor, clock.instant());
+        ProblemDraftId id = drafts.create(owner, conversation, null, content, editor, clock.instant());
         return own(owner, id);
     }
 
@@ -91,43 +94,55 @@ public class ProblemDraftService {
      *
      * @throws ProblemNotFoundException Задачи нет
      * @throws ProblemInUseException    Задача заморожена
-     * @throws IllegalArgumentException текст у Задачи уже есть или в содержимом
-     *                                  есть разметка или строки сборки
+     * @throws IllegalArgumentException текст у Задачи уже есть, в содержимом
+     *                                  есть разметка или строки сборки либо
+     *                                  вызов не из Разговора
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     @Transactional
     public ProblemDraft createBackfill(ProblemId problem, ProblemDraftContent content, ProblemDraft.Editor editor) {
-        sweep();
+        AssistantConversationId conversation = conversation();
         Problem target = problems.requireTextWritable(problem);
         checkBackfill(target.id(), content);
         UserId owner = currentUser.id();
-        ProblemDraftId id = drafts.create(owner, target.id(), content, editor, clock.instant());
+        ProblemDraftId id = drafts.create(owner, conversation, target.id(), content, editor, clock.instant());
         return own(owner, id);
     }
 
-    /** Свои черновики в порядке заведения, попутно убрав брошенные. */
+    /**
+     * Свои черновики в порядке заведения: у Помощника — его Разговора,
+     * у страницы — всех Разговоров.
+     */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
-    @Transactional
     public List<ProblemDraft> drafts() {
-        sweep();
-        return drafts.findByOwner(currentUser.id());
+        return drafts.findByOwner(currentUser.id(), scope());
     }
 
     /**
-     * Сколько своих черновиков живо — для ссылки на очередь вычитки.
-     * Уборки здесь нет: ссылку показывает страница Помощника, а убирают
-     * список и заведение (Р4); брошенный, но ещё не убранный черновик
-     * не считается, чтобы число сошлось со списком.
+     * Свои черновики одного Разговора в порядке заведения — отбор списка
+     * вычитки (design.md conversation-owns-drafts, Р9). Чужой
+     * и несуществующий Разговор — пусто, как Разговор без черновиков;
+     * Помощнику, действующему в другом Разговоре, — тоже пусто.
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public List<ProblemDraft> drafts(AssistantConversationId conversation) {
+        if (currentConversation.id().filter(own -> !own.equals(conversation)).isPresent()) {
+            return List.of();
+        }
+        return drafts.findByOwner(currentUser.id(), ConversationScope.of(conversation));
+    }
+
+    /**
+     * Сколько своих черновиков во всех Разговорах — для ссылки на очередь
+     * вычитки на странице Помощника (по Разговору счёт поведёт
+     * {@code assistant-three-panes}).
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public int count() {
-        Instant alive = clock.instant().minus(properties.ttl());
-        return (int) drafts.findByOwner(currentUser.id()).stream()
-                .filter(draft -> !draft.changedAt().isBefore(alive))
-                .count();
+        return drafts.findByOwner(currentUser.id(), ConversationScope.all()).size();
     }
 
-    /** Свой черновик; чужой и несуществующий — один отказ. */
+    /** Свой черновик в области вызова; чужой, другого Разговора и несуществующий — один отказ. */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public ProblemDraft draft(ProblemDraftId id) {
         return own(currentUser.id(), id);
@@ -155,9 +170,9 @@ public class ProblemDraftService {
         if (current.problem().isPresent()) {
             checkBackfill(current.problem().get(), content);
         } else {
-            check(content);
+            check(ConversationScope.of(current.conversation()), content);
         }
-        OptionalLong written = drafts.write(owner, id, version, content, editor, clock.instant());
+        OptionalLong written = drafts.write(owner, scope(), id, version, content, editor, clock.instant());
         if (written.isEmpty()) {
             throw refusal(owner, id);
         }
@@ -198,7 +213,7 @@ public class ProblemDraftService {
                     + problems.problem(draft.problem().get()).number()
                     + " уже без текста — удалите черновик, если текст не нужен");
         }
-        if (!drafts.delete(owner, id, version)) {
+        if (!drafts.delete(owner, scope(), id, version)) {
             throw refusal(owner, id);
         }
         if (draft.isBackfill()) {
@@ -219,7 +234,7 @@ public class ProblemDraftService {
 
     /**
      * Удаляет черновик, прочитанный с версией {@code version}; Задачи
-     * удаление не заводит. Черновики сборки остаются до своей уборки.
+     * удаление не заводит. Файлы Разговора остаются.
      *
      * @throws ProblemDraftNotFoundException черновика нет или он чужой
      * @throws ProblemDraftChangedException  хранимая версия другая
@@ -228,7 +243,7 @@ public class ProblemDraftService {
     @Transactional
     public void delete(ProblemDraftId id, long version) {
         UserId owner = currentUser.id();
-        if (!drafts.delete(owner, id, version)) {
+        if (!drafts.delete(owner, scope(), id, version)) {
             throw refusal(owner, id);
         }
     }
@@ -245,8 +260,9 @@ public class ProblemDraftService {
             return TextPreview.of(problems.files(draft.problem().get()));
         }
         try {
-            return TextPreview.of(new RenderedText(assembled(draft.content().condition()),
-                    assembled(draft.content().solution())));
+            ConversationScope scope = ConversationScope.of(draft.conversation());
+            return TextPreview.of(new RenderedText(assembled(scope, draft.content().condition()),
+                    assembled(scope, draft.content().solution())));
         } catch (IllegalArgumentException refusal) {
             return TextPreview.refused(refusal.getMessage());
         }
@@ -298,31 +314,25 @@ public class ProblemDraftService {
         return ProblemTextRendering.renderDraft(text);
     }
 
-    /**
-     * Уборка по сроку: черновики <b>всех</b> Пользователей, не правленные
-     * дольше срока, а за ними — Черновики сборки старше своего срока,
-     * которые больше никто не держит. Черновик, к которому вернулись, жив.
-     */
-    @Transactional
-    public void sweep() {
-        drafts.deleteChangedBefore(clock.instant().minus(properties.ttl()));
-        assemblyDrafts.sweep();
-    }
-
-    /**
-     * Уборка при старте: все черновики Задачи и затем все Черновики сборки —
-     * в таком порядке, иначе строки сборки не дали бы удалить исходники.
-     */
-    @Transactional
-    public void clearAll() {
-        drafts.deleteAll();
-        assemblyDrafts.clearAll();
-    }
-
-    private void check(ProblemDraftContent content) {
+    /** Проверка содержимого черновика; строки — по файлам Разговора черновика. */
+    private void check(ConversationScope scope, ProblemDraftContent content) {
         problems.requireDraftMarkup(content.topics(), content.methods(), content.characteristics());
-        assemblyDrafts.check(content.condition());
-        assemblyDrafts.check(content.solution());
+        assemblyDrafts.check(scope, content.condition());
+        assemblyDrafts.check(scope, content.solution());
+    }
+
+    /** Область вызова: Разговор Реплики у Помощника, все — у страницы. */
+    private ConversationScope scope() {
+        return ConversationScope.current(currentConversation);
+    }
+
+    /**
+     * Разговор, в котором заводится черновик: черновик заводит Помощник
+     * в Реплике (ADR-0070); со страницы его не завести.
+     */
+    private AssistantConversationId conversation() {
+        return currentConversation.id().orElseThrow(() -> new IllegalArgumentException(
+                "Черновик Задачи заводит Помощник в Разговоре: вне Разговора его не завести"));
     }
 
     /**
@@ -345,8 +355,8 @@ public class ProblemDraftService {
         }
     }
 
-    private byte[] assembled(PdfAssemblyOrder order) {
-        return order.isEmpty() ? null : assemblyDrafts.assemble(order);
+    private byte[] assembled(ConversationScope scope, PdfAssemblyOrder order) {
+        return order.isEmpty() ? null : assemblyDrafts.assemble(scope, order);
     }
 
     /** Свой черновик с прочитанной версией; иначе отказ. */
@@ -359,7 +369,7 @@ public class ProblemDraftService {
     }
 
     private ProblemDraft own(UserId owner, ProblemDraftId id) {
-        return drafts.find(owner, id).orElseThrow(() -> new ProblemDraftNotFoundException(id));
+        return drafts.find(owner, scope(), id).orElseThrow(() -> new ProblemDraftNotFoundException(id));
     }
 
     /**
@@ -367,7 +377,7 @@ public class ProblemDraftService {
      * различает «нет такого или чужой» и «изменён» (Р3).
      */
     private RuntimeException refusal(UserId owner, ProblemDraftId id) {
-        return drafts.find(owner, id).isPresent()
+        return drafts.find(owner, scope(), id).isPresent()
                 ? new ProblemDraftChangedException()
                 : new ProblemDraftNotFoundException(id);
     }

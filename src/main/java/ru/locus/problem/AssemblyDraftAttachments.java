@@ -3,13 +3,15 @@ package ru.locus.problem;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.assistant.TurnAttachment;
 import ru.locus.assistant.TurnAttachments;
 
 /**
  * Ответ области Задач на вопрос {@link TurnAttachments}: файлы из реплики
- * становятся Черновиками сборки вошедшего — тем же
- * {@link AssemblyDraftService#upload}, что у формы Задачи, с его правами
+ * становятся файлами Разговора — Черновиками сборки вошедшего, которые
+ * живут, пока жив Разговор (ADR-0070), — тем же приёмом
+ * {@link AssemblyDraftService#attach}, что у формы Задачи, с его правами
  * (Администратор), распознаванием вида и отказами (design.md
  * assistant-chat, Р5).
  *
@@ -29,10 +31,10 @@ public class AssemblyDraftAttachments implements TurnAttachments {
     }
 
     @Override
-    public List<String> attach(List<TurnAttachment> files) {
+    public List<String> attach(AssistantConversationId conversation, List<TurnAttachment> files) {
         List<AssemblyDraft> created;
         try {
-            created = drafts.upload(files.stream()
+            created = drafts.attach(conversation, files.stream()
                     .map(file -> new AssemblyDraftService.Source(file.name(), file.content()))
                     .toList());
         } catch (SourceRefusedException refusal) {

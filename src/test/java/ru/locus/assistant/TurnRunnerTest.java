@@ -233,7 +233,7 @@ class TurnRunnerTest extends IntegrationTest {
         LoggedIn.as(teacher);
         AssistantTurn running = service.startTurn(Optional.empty(), "зависание");
         String token = awaitValue(teacher, "token");
-        assertThat(tokens.resolve(token)).contains(teacher.id());
+        assertThat(tokens.resolve(token)).contains(new TurnTokens.Grant(teacher.id(), running.conversation()));
 
         service.stop(running.id());
         finished(running);

@@ -26,7 +26,10 @@ import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
 import ru.locus.TestClock;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
 import ru.locus.TestLibrary;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.dictionary.SolutionMethodRepository;
 import ru.locus.user.Role;
 
@@ -48,6 +51,12 @@ class ProblemIntakeScreenTest extends IntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
 
     @Autowired
     private ProblemDraftService service;
@@ -74,16 +83,18 @@ class ProblemIntakeScreenTest extends IntegrationTest {
     private TestClock clock;
 
     private TestAccounts.Account administrator;
+    private AssistantConversationId conversation;
 
     @BeforeEach
     void administratorLoggedIn() {
         administrator = accounts.settled(Role.ADMINISTRATOR);
-        LoggedIn.as(administrator);
+        conversation = conversations.of(administrator);
+        LoggedIn.inConversation(administrator, conversation);
     }
 
     @AfterEach
     void cleanUp() {
-        repository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -182,7 +193,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
         assertThat(created.text().condition()).isEqualTo("Найдите $x$, если $\\log_2 8 = x$.");
         assertThat(created.text().conditionEvidence()).isNotNull();
         assertThat(created.text().solutionEvidence()).isNotNull();
-        assertThat(repository.find(administrator.id(), read.id())).as("черновик закрыт").isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), read.id())).as("черновик закрыт").isEmpty();
     }
 
     /** Сценарий «Снимок как есть». */
@@ -196,7 +207,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
 
         assertThat(saved.status()).isEqualTo(302);
         assertThat(problems.problem(created(saved)).hasText()).isFalse();
-        assertThat(repository.find(administrator.id(), draft.id())).isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), draft.id())).isEmpty();
     }
 
     /** Сценарий «Отказ разметкой»: Задачи нет, отказ на странице, правка текста сохранена. */
@@ -466,7 +477,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
                 Map.of("version", String.valueOf(draft.version())));
 
         assertThat(deleted.redirectsTo("/assistant")).as("черновиков не осталось").isTrue();
-        assertThat(repository.find(administrator.id(), draft.id())).isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), draft.id())).isEmpty();
     }
 
     /** Сценарий «Сохранение черновика не теряет возврата» (back-link-gaps, Р6). */
@@ -615,6 +626,57 @@ class ProblemIntakeScreenTest extends IntegrationTest {
         assertThat(admin.get("/assistant").body()).contains("Вычитать черновики: 1");
     }
 
+    /**
+     * Сценарии «Черновики двух Разговоров», «Отбор по Разговору» и «Чужой
+     * Разговор в параметре» (conversation-owns-drafts, Р9).
+     */
+    @Test
+    void listNamesTheConversationOfEachDraftAndFiltersByIt() throws IOException {
+        AssistantConversationId first = conversations.withTurn(administrator, "разбери первый лист");
+        conversation = first;
+        LoggedIn.inConversation(administrator, first);
+        ProblemDraft firsts = assistantDraft(photo(), photo());
+        AssistantConversationId second = conversations.withTurn(administrator, "разбери второй лист");
+        conversation = second;
+        LoggedIn.inConversation(administrator, second);
+        ProblemDraft seconds = assistantDraft(photo(), photo());
+        Browser admin = browser(administrator);
+
+        String all = admin.get("/problems/intake").body();
+        assertThat(all).contains("draft-" + firsts.id().value()).contains("draft-" + seconds.id().value())
+                .contains("href=\"/assistant?conversation=" + first.value() + "\"")
+                .contains("href=\"/assistant?conversation=" + second.value() + "\"")
+                .contains("«разбери первый лист»")
+                .contains("«разбери второй лист»")
+                .doesNotContain("Все черновики");
+
+        String filtered = admin.get("/problems/intake?conversation=" + first.value()).body();
+        assertThat(filtered).contains("draft-" + firsts.id().value())
+                .doesNotContain("draft-" + seconds.id().value())
+                .contains("Черновики разговора № " + first.value())
+                .contains("Все черновики");
+
+        TestAccounts.Account another = accounts.settled(Role.ADMINISTRATOR);
+        AssistantConversationId empty = conversations.withTurn(another, "пустой разговор");
+        Browser other = browser(another);
+        String foreign = other.get("/problems/intake?conversation=" + first.value()).body();
+        String own = other.get("/problems/intake?conversation=" + empty.value()).body();
+        assertThat(foreign).doesNotContain("draft-" + firsts.id().value())
+                .doesNotContain("разбери первый лист")
+                .contains("Черновики разговора № " + first.value())
+                .contains("Черновиков нет");
+        assertThat(mainOf(own, empty)).as("чужой Разговор неотличим от своего пустого")
+                .isEqualTo(mainOf(foreign, first));
+    }
+
+    /** Основная область страницы списка с номером Разговора отбора, заменённым на «N». */
+    private static String mainOf(String body, AssistantConversationId conversation) {
+        String main = body.substring(body.indexOf("<main"), body.indexOf("</main>"));
+        return main.replace("№ " + conversation.value(), "№ N")
+                .replace("conversation%3D" + conversation.value(), "conversation%3DN")
+                .replace("conversation=" + conversation.value(), "conversation=N");
+    }
+
     /** Номер заведённой Задачи из переадресации на список черновиков. */
     private static ProblemId created(Browser.Page page) {
         java.util.regex.Matcher number = Pattern.compile("created=(\\d+)").matcher(page.location());
@@ -690,7 +752,7 @@ class ProblemIntakeScreenTest extends IntegrationTest {
     }
 
     private AssemblyDraft photo() throws IOException {
-        return assemblyDrafts.upload("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png()));
+        return assemblyDrafts.attach(conversation, List.of(new AssemblyDraftService.Source("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png())))).getFirst();
     }
 
     private static String address(ProblemDraft draft) {

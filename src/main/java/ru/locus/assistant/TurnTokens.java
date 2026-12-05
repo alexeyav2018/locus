@@ -46,14 +46,25 @@ public class TurnTokens {
     }
 
     /**
-     * Выпустить токен на Пользователя: с этого момента и до истечения
-     * срока вызов с ним идёт от его имени.
+     * Кому выдан живой токен: Пользователь и Разговор его Реплики
+     * (ADR-0070, design.md conversation-owns-drafts, Р1).
+     */
+    public record Grant(UserId user, AssistantConversationId conversation) {
+    }
+
+    /**
+     * Выпустить токен на Пользователя и Разговор его Реплики: с этого
+     * момента и до истечения срока вызов с ним идёт от имени Пользователя
+     * и в пределах Разговора.
      *
      * @param lifetime срок жизни, положительный; задаёт выпускающий
      */
-    public TurnToken issue(UserId user, Duration lifetime) {
+    public TurnToken issue(UserId user, AssistantConversationId conversation, Duration lifetime) {
         if (user == null) {
             throw new IllegalArgumentException("Токен Реплики выпускается на Пользователя");
+        }
+        if (conversation == null) {
+            throw new IllegalArgumentException("Токен Реплики выпускается на Разговор");
         }
         if (lifetime == null || lifetime.isNegative() || lifetime.isZero()) {
             throw new IllegalArgumentException("Срок токена Реплики должен быть положительным");
@@ -61,16 +72,16 @@ public class TurnTokens {
         byte[] bytes = new byte[VALUE_BYTES];
         random.nextBytes(bytes);
         String value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        issued.put(value, new Issued(user, clock.instant().plus(lifetime)));
+        issued.put(value, new Issued(new Grant(user, conversation), clock.instant().plus(lifetime)));
         return new TurnToken(value);
     }
 
     /**
-     * Пользователь, на которого выпущен живой токен с таким значением;
-     * пусто для неизвестного, отозванного и истёкшего. Истёкший при этом
-     * удаляется: второго разрешения ему не понадобится.
+     * Пользователь и Разговор, на которые выпущен живой токен с таким
+     * значением; пусто для неизвестного, отозванного и истёкшего. Истёкший
+     * при этом удаляется: второго разрешения ему не понадобится.
      */
-    public Optional<UserId> resolve(String value) {
+    public Optional<Grant> resolve(String value) {
         if (value == null) {
             return Optional.empty();
         }
@@ -82,7 +93,7 @@ public class TurnTokens {
             issued.remove(value, found);
             return Optional.empty();
         }
-        return Optional.of(found.user());
+        return Optional.of(found.grant());
     }
 
     /** Отозвать токен — по концу Реплики. Неизвестный отзывается молча. */
@@ -90,6 +101,6 @@ public class TurnTokens {
         issued.remove(token.value());
     }
 
-    private record Issued(UserId user, Instant expiresAt) {
+    private record Issued(Grant grant, Instant expiresAt) {
     }
 }

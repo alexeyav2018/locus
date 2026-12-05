@@ -61,6 +61,14 @@ class AssistantIsFilteredByOwnerTest extends IntegrationTest {
                 .isEqualTo("свой-сеанс");
     }
 
+    /** Спека assistant-chat, «Чужой Разговор»: удаление не трогает, блокировка не видит. */
+    @Test
+    void foreignConversationIsNeitherLockedNorDeleted() {
+        assertThat(repository.lockConversation(bob, alicesConversation)).isEmpty();
+        assertThat(repository.deleteConversation(bob, alicesConversation)).isFalse();
+        assertThat(repository.findConversation(alice, alicesConversation)).isPresent();
+    }
+
     @Test
     void turnCannotBeStartedInAForeignConversation() {
         assertThatThrownBy(() -> repository.startTurn(bob, alicesConversation, "привет", NOW))

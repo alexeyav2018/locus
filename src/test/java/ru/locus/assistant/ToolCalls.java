@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.Map;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.user.UserId;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,18 +25,39 @@ final class ToolCalls {
     private final ToolRegistry registry;
     private final ToolAdapter adapter;
     private final JsonMapper json;
+    private final TestConversations conversations;
+    private final Map<UserId, AssistantConversationId> talks = new HashMap<>();
 
-    ToolCalls(ToolRegistry registry, JsonMapper json) {
+    ToolCalls(ToolRegistry registry, JsonMapper json, TestConversations conversations) {
         this.registry = registry;
         this.adapter = new ToolAdapter(json);
         this.json = json;
+        this.conversations = conversations;
     }
 
-    /** Вызов от имени учётной записи; после вызова вошедшего нет, как и после запроса по HTTP. */
+    /**
+     * Разговор, в котором учётная запись зовёт инструменты по умолчанию, —
+     * заводится при первом обращении (ADR-0070: Помощник действует только
+     * в Разговоре своей Реплики).
+     */
+    AssistantConversationId conversation(TestAccounts.Account caller) {
+        return talks.computeIfAbsent(caller.id(), id -> conversations.of(caller));
+    }
+
+    /**
+     * Вызов от имени учётной записи в её Разговоре по умолчанию; после вызова
+     * вошедшего нет, как и после запроса по HTTP.
+     */
     McpSchema.CallToolResult call(TestAccounts.Account caller, String tool, Map<String, Object> arguments) {
+        return call(caller, conversation(caller), tool, arguments);
+    }
+
+    /** Вызов от имени учётной записи в названном Разговоре — как с токеном Реплики этого Разговора. */
+    McpSchema.CallToolResult call(TestAccounts.Account caller, AssistantConversationId conversation, String tool,
+                                  Map<String, Object> arguments) {
         Tool found = registry.find(tool)
                 .orElseThrow(() -> new AssertionError("В реестре нет инструмента «" + tool + "»"));
-        LoggedIn.as(caller);
+        LoggedIn.inConversation(caller, conversation);
         try {
             // Перенос личности читает вошедшего из контекста потока; сам запрос ему не нужен.
             return adapter.call(found, adapter.carry(null),

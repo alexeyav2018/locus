@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 /**
  * Помощник при старте Локуса (design.md agent-runner, Р3, Р10): сначала
  * уборка — Реплики, оставшиеся в «работаю», становятся «прервано
- * перезапуском», их процессов больше нет; затем первая проверка доступности.
+ * перезапуском», их процессов больше нет; затем уборка Разговоров по сроку
+ * (design.md conversation-owns-drafts, Р6); затем первая проверка доступности.
  * Образец — уборка черновиков сборки ({@code AssemblyDraftConfiguration}).
  *
  * <p>Старт не прерывается ни при каком итоге: без Помощника Локус работает.
@@ -26,11 +27,14 @@ public class AgentStartup implements ApplicationRunner {
     private final AssistantRepository repository;
     private final AvailabilityCheck availability;
     private final Clock clock;
+    private final AssistantService assistant;
 
-    public AgentStartup(AssistantRepository repository, AvailabilityCheck availability, Clock clock) {
+    public AgentStartup(AssistantRepository repository, AvailabilityCheck availability, Clock clock,
+            AssistantService assistant) {
         this.repository = repository;
         this.availability = availability;
         this.clock = clock;
+        this.assistant = assistant;
     }
 
     @Override
@@ -38,6 +42,10 @@ public class AgentStartup implements ApplicationRunner {
         int interrupted = repository.interruptRunning(INTERRUPTED, clock.instant());
         if (interrupted > 0) {
             log.info("Реплик Помощника, прерванных перезапуском: {}", interrupted);
+        }
+        int stale = assistant.sweepStale();
+        if (stale > 0) {
+            log.info("Разговоров Помощника, удалённых по сроку: {}", stale);
         }
         availability.current();
     }

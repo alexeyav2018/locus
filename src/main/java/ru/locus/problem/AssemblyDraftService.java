@@ -9,9 +9,11 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import ru.locus.assistant.AssistantConversationId;
+import ru.locus.assistant.CurrentConversation;
 import ru.locus.file.FileType;
 import ru.locus.user.CurrentUser;
 import ru.locus.user.UserId;
@@ -41,9 +45,16 @@ import ru.locus.user.UserId;
  * удаления строк: откат оставляет черновик целым, чтобы форма могла
  * показать тот же порядок сборки.
  *
+ * <p>Черновик бывает черновиком формы Задачи и файлом Разговора
+ * (ADR-0070). Чтения ограничены областью вызова ({@link ConversationScope}):
+ * Помощник видит только файлы своего Разговора, страница — все свои
+ * черновики. Сборка Улики Черновика Задачи и проверка его строк идут
+ * областью черновика, а не вызова.
+ *
  * <p>Уборка идёт попутно, без расписания (ADR-0017): {@link #sweep()} при
- * открытии инструмента убирает черновики всех старше срока,
- * {@link #clearAll()} при старте — все до одного.
+ * открытии инструмента убирает черновики формы всех старше срока,
+ * {@link #clearOnStartup()} при старте — все черновики формы и файлы без
+ * строки. Файлы Разговора уходят только вместе с Разговором.
  */
 @Service
 public class AssemblyDraftService {
@@ -53,6 +64,7 @@ public class AssemblyDraftService {
     private final AssemblyDraftRepository drafts;
     private final PdfAssembly assembly;
     private final CurrentUser currentUser;
+    private final CurrentConversation currentConversation;
     private final Clock clock;
     private final AssemblyDraftProperties properties;
     private final TransactionTemplate transactions;
@@ -60,12 +72,14 @@ public class AssemblyDraftService {
     public AssemblyDraftService(AssemblyDraftRepository drafts,
                                 PdfAssembly assembly,
                                 CurrentUser currentUser,
+                                CurrentConversation currentConversation,
                                 Clock clock,
                                 AssemblyDraftProperties properties,
                                 TransactionTemplate transactions) {
         this.drafts = drafts;
         this.assembly = assembly;
         this.currentUser = currentUser;
+        this.currentConversation = currentConversation;
         this.clock = clock;
         this.properties = properties;
         this.transactions = transactions;
@@ -105,6 +119,25 @@ public class AssemblyDraftService {
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public List<AssemblyDraft> upload(List<Source> sources) {
+        return accept(null, sources);
+    }
+
+    /**
+     * Принимает файлы, приложенные к Реплике, — файлами Разговора
+     * {@code conversation} вошедшего (ADR-0070): они живут, пока жив
+     * Разговор, и их не уносит ни сборка Задачи, ни срок. Проверки и отказы —
+     * как у {@link #upload(List)}. Чужой Разговор база не примет: ключ
+     * на Разговор составной с владельцем.
+     *
+     * @return черновики в порядке исходников
+     * @throws SourceRefusedException исходник не подходит; позиция — его место в списке
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public List<AssemblyDraft> attach(AssistantConversationId conversation, List<Source> sources) {
+        return accept(conversation, sources);
+    }
+
+    private List<AssemblyDraft> accept(AssistantConversationId conversation, List<Source> sources) {
         sweep();
         UserId owner = currentUser.id();
         List<Received> received = new ArrayList<>();
@@ -121,10 +154,11 @@ public class AssemblyDraftService {
         }
         try {
             List<AssemblyDraftId> ids = transactions.execute(status -> received.stream()
-                    .map(accepted -> drafts.create(owner, accepted.name(), accepted.kind(), accepted.contentType(),
+                    .map(accepted -> drafts.create(owner, conversation, accepted.name(), accepted.kind(), accepted.contentType(),
                             accepted.pageCount(), accepted.fileName(), clock.instant()))
                     .toList());
-            Map<AssemblyDraftId, AssemblyDraft> created = drafts.findByIds(owner, ids).stream()
+            Map<AssemblyDraftId, AssemblyDraft> created = drafts.findByIds(owner, ConversationScope.all(), ids)
+                    .stream()
                     .collect(Collectors.toMap(AssemblyDraft::id, Function.identity()));
             return ids.stream().map(created::get).toList();
         } catch (RuntimeException failure) {
@@ -203,10 +237,21 @@ public class AssemblyDraftService {
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public byte[] assemble(PdfAssemblyOrder order) {
+        return assemble(scope(), order);
+    }
+
+    /**
+     * Собирает PDF, как {@link #assemble(PdfAssemblyOrder)}, из черовиков
+     * названной области — Улика Черновика Задачи собирается областью
+     * черновика, а не вызова (design.md conversation-owns-drafts, Р2).
+     * Владелец по-прежнему вошедший.
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public byte[] assemble(ConversationScope scope, PdfAssemblyOrder order) {
         if (order.lines().isEmpty()) {
             throw new IllegalArgumentException("Не указано ни одного источника: собирать нечего");
         }
-        Map<AssemblyDraftId, AssemblyDraft> own = own(order);
+        Map<AssemblyDraftId, AssemblyDraft> own = own(scope, order);
         Optional<AssemblyDraft> untouched = untouchedPdf(order, own);
         if (untouched.isPresent()) {
             return contentOf(untouched.get());
@@ -219,7 +264,9 @@ public class AssemblyDraftService {
      * не собирая: черновики свои и есть, страницы в пределах черновика,
      * рамка стоит на одной странице. Тексты отказов те же. Так запись
      * Черновика Задачи отклоняет негодную строку сразу, а не при его
-     * сохранении (problem-intake, design.md, Р3).
+     * сохранении (problem-intake, design.md, Р3). Область — Разговор
+     * черновика: строка по файлу другого Разговора отклоняется так же,
+     * как по несуществующему (ADR-0070).
      *
      * <p>Пустой порядок допустим: у черновика слот без Улики — обычное дело,
      * а собирать нечего проверяет уже сборка.
@@ -229,14 +276,14 @@ public class AssemblyDraftService {
      *                                  на нескольких страницах
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
-    public void check(PdfAssemblyOrder order) {
+    public void check(ConversationScope scope, PdfAssemblyOrder order) {
         if (!order.isEmpty()) {
-            parts(order, own(order));
+            parts(order, own(scope, order));
         }
     }
 
-    private Map<AssemblyDraftId, AssemblyDraft> own(PdfAssemblyOrder order) {
-        return drafts.findByIds(currentUser.id(), order.drafts()).stream()
+    private Map<AssemblyDraftId, AssemblyDraft> own(ConversationScope scope, PdfAssemblyOrder order) {
+        return drafts.findByIds(currentUser.id(), scope, order.drafts()).stream()
                 .collect(Collectors.toMap(AssemblyDraft::id, Function.identity()));
     }
 
@@ -312,7 +359,7 @@ public class AssemblyDraftService {
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public Optional<byte[]> preview(AssemblyDraftId id, int page, PdfAssembly.PreviewSize size) {
-        return drafts.findByIds(currentUser.id(), List.of(id)).stream()
+        return drafts.findByIds(currentUser.id(), scope(), List.of(id)).stream()
                 .findFirst()
                 .filter(draft -> page >= 1 && page <= draft.pageCount())
                 .map(draft -> assembly.preview(fileOf(draft.fileName()), draft.originalName(), draft.kind(), page, size));
@@ -326,7 +373,7 @@ public class AssemblyDraftService {
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public List<AssemblyDraft> own() {
         sweep();
-        return drafts.findByOwner(currentUser.id());
+        return drafts.findByOwner(currentUser.id(), scope());
     }
 
     /**
@@ -336,7 +383,7 @@ public class AssemblyDraftService {
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public Optional<byte[]> previewPiece(AssemblyDraftId id, int page, CropFrame frame) {
-        return drafts.findByIds(currentUser.id(), List.of(id)).stream()
+        return drafts.findByIds(currentUser.id(), scope(), List.of(id)).stream()
                 .findFirst()
                 .filter(draft -> page >= 1 && page <= draft.pageCount())
                 .map(draft -> assembly.previewPiece(fileOf(draft.fileName()), draft.originalName(), draft.kind(),
@@ -356,7 +403,8 @@ public class AssemblyDraftService {
         if (order.isEmpty()) {
             return List.of();
         }
-        Map<AssemblyDraftId, AssemblyDraft> own = drafts.findByIds(currentUser.id(), order.drafts()).stream()
+        Map<AssemblyDraftId, AssemblyDraft> own = drafts.findByIds(currentUser.id(), scope(), order.drafts())
+                .stream()
                 .collect(Collectors.toMap(AssemblyDraft::id, Function.identity()));
         return order.lines().stream()
                 .filter(line -> own.containsKey(line.draft()))
@@ -365,10 +413,10 @@ public class AssemblyDraftService {
     }
 
     /**
-     * Удаляет черновики вошедшего — после того, как собранный из них PDF
-     * лёг в Задачу. Строки удаляются в транзакции вызывающего, файлы —
+     * Удаляет черновики формы вошедшего — после того, как собранный из них
+     * PDF лёг в Задачу. Строки удаляются в транзакции вызывающего, файлы —
      * после её фиксации; откат оставляет и то и другое. Чужие черновики
-     * не трогаются.
+     * и файлы Разговора не трогаются (ADR-0070).
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     @Transactional
@@ -377,8 +425,8 @@ public class AssemblyDraftService {
     }
 
     /**
-     * Уборка при открытии инструмента: черновики <b>всех</b> Пользователей
-     * старше срока. Черновик моложе срока остаётся — его может ждать
+     * Уборка при открытии инструмента: черновики формы <b>всех</b>
+     * Пользователей старше срока; файлы Разговора не трогаются. Черновик моложе срока остаётся — его может ждать
      * незавершённая форма во второй вкладке (design.md, «Уборка»).
      */
     @Transactional
@@ -387,18 +435,24 @@ public class AssemblyDraftService {
     }
 
     /**
-     * Уборка при старте: все черновики и всё содержимое рабочей папки,
-     * включая файлы, которым строки не досталось (оборванная загрузка).
+     * Уборка при старте (design.md conversation-owns-drafts, Р7): все
+     * черновики формы — незавершённая форма перезапуска не переживает —
+     * и файлы рабочей папки, которым не соответствует ни одна строка
+     * (оборванная загрузка, черновики прежних версий). Файлы Разговоров
+     * остаются.
      */
     @Transactional
-    public void clearAll() {
-        drafts.deleteAll();
+    public void clearOnStartup() {
+        drafts.deleteFormDrafts();
+        Set<String> kept = new HashSet<>(drafts.fileNames());
         Path directory = properties.directory();
         try {
             Files.createDirectories(directory);
             try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, Files::isRegularFile)) {
                 for (Path file : files) {
-                    Files.delete(file);
+                    if (!kept.contains(file.getFileName().toString())) {
+                        Files.delete(file);
+                    }
                 }
             }
         } catch (IOException e) {
@@ -406,7 +460,11 @@ public class AssemblyDraftService {
         }
     }
 
-    private void removeAfterCommit(List<String> fileNames) {
+    /**
+     * Сносит файлы рабочей папки после фиксации текущей транзакции, без неё —
+     * сразу; откат оставляет файлы. Строки черновиков удаляет вызывающий.
+     */
+    void removeAfterCommit(List<String> fileNames) {
         if (fileNames.isEmpty()) {
             return;
         }
@@ -420,6 +478,11 @@ public class AssemblyDraftService {
                 fileNames.forEach(name -> removeQuietly(fileOf(name)));
             }
         });
+    }
+
+    /** Область вызова: Разговор Реплики у Помощника, все — у страницы. */
+    private ConversationScope scope() {
+        return ConversationScope.current(currentConversation);
     }
 
     private Path fileOf(String fileName) {
