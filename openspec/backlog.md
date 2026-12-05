@@ -148,7 +148,7 @@
 | `serena-guard` | Т | — | — | M | нет | не затрагивает | ✅ |
 | `serena-guard-measure` | Т | `serena-guard` | — | XS | нет | не затрагивает | ждёт условия |
 | `claude-md-slim` | Т | `serena-guard` | — | M | нет | не затрагивает | ✅ |
-| `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
+| `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | построено |
 | `conversation-owns-drafts` | — | — | — | L | **да** | личное | ✅ |
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | |
@@ -4750,6 +4750,10 @@ Code получает его целиком. Около 740 строк свер�
 ---
 
 ### `numberline-tiers` · M · не ломает
+
+> Построено 06.12.2026, версия 3.50.0. Change:
+> [2026-12-06-numberline-tiers](changes/archive/2026-12-06-numberline-tiers/).
+> Ждёт сеанса учителя: Помощник перерисовывает прямую с. 22 листа `7667d176.pdf`.
 
 **Зачем.** В решениях систем неравенств условия рисуют на одной прямой
 **ярусами**: каждое условие — своей рамкой или лучом на своей высоте,

@@ -97,6 +97,62 @@ class NumberLineTest {
                 .hasMessageContaining("пропуск");
     }
 
+    /** Система с. 22 листа 7667d176.pdf: две рамки на разных ярусах, штриховка под нижней (numberline-tiers). */
+    @Test
+    void systemDrawsItsConditionsOnDifferentTiers() throws IOException {
+        java.util.List<String> points = java.util.List.of(
+                "точка \\frac{1}{8} выколота", "точка \\frac{1}{2} закрашена", "точка 1 выколота");
+        java.util.List<String> system = new java.util.ArrayList<>(points);
+        system.addAll(java.util.List.of(
+                "рамка от \\frac{1}{8} до 1, ярус 2",
+                "рамка от \\frac{1}{2} до 1 ярус 1",
+                "штриховка от \\frac{1}{2} до 1"));
+        NumberLine tiered = NumberLine.parse(system, 1);
+        assertThat(tiered.bracketTiers()).containsExactly(2, 1);
+        assertThat(NumberLine.tierRise(1)).as("нижний ярус — на верхнем краю штриховки")
+                .isEqualTo(NumberLine.hatchRise());
+        assertThat(NumberLine.tierRise(2)).as("второй ярус выше первого").isGreaterThan(NumberLine.tierRise(1));
+
+        java.util.List<String> hatchedOnly = new java.util.ArrayList<>(points);
+        hatchedOnly.add("штриховка от \\frac{1}{2} до 1");
+        NumberLine flat = NumberLine.parse(hatchedOnly, 1);
+        assertThat(tiered.height()).as("второй ярус поднимает рисунок").isGreaterThan(flat.height());
+        assertThat(tiered.width()).as("ярусы ширину не меняют").isEqualTo(flat.width());
+        assertThat(darkPixels(tiered.pdf(false))).as("рамки нарисованы").isGreaterThan(darkPixels(flat.pdf(false)));
+
+        java.util.List<String> lowOnly = new java.util.ArrayList<>(hatchedOnly);
+        lowOnly.add("рамка от \\frac{1}{2} до 1, ярус 1");
+        assertThat(NumberLine.parse(lowOnly, 1).height()).as("ярус 1 высоту не меняет").isEqualTo(flat.height());
+
+        byte[] pdf = ProblemTextRendering.render("С учётом ОДЗ:\n\n```numberline\n" + String.join("\n", system) + "\n```\n");
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(formsIn(document.getPage(0).getResources())).as("блок с ярусами — рисунок").isPositive();
+            assertThat(new PDFTextStripper().getText(document)).as("строки блока не выведены текстом")
+                    .doesNotContain("рамка", "ярус");
+        }
+        Path out = Path.of("target", "figure-number-line");
+        Files.createDirectories(out);
+        Files.write(out.resolve("tiers.pdf"), pdf);
+    }
+
+    @Test
+    void raysGoToTheEndsOfTheLine() throws IOException {
+        NumberLine rays = NumberLine.parse(java.util.List.of(
+                "точка -9 выколота", "точка 1 выколота", "луч до -9, ярус 1", "луч от 1, ярус 1"), 1);
+        assertThat(rays.bracketTiers()).containsExactly(1, 1);
+        NumberLine bare = NumberLine.parse(java.util.List.of("точка -9 выколота", "точка 1 выколота"), 1);
+        assertThat(darkPixels(rays.pdf(false))).isGreaterThan(darkPixels(bare.pdf(false)));
+        assertThat(rays.height()).isEqualTo(bare.height());
+    }
+
+    @Test
+    void doubtfulBracketIsHighlightedOnlyInDraft() throws IOException {
+        NumberLine doubtful = NumberLine.parse(java.util.List.of(
+                "точка -3 выколота", "точка 1 выколота", "рамка от -3 до ⟦1⟧, ярус 2"), 1);
+        assertThat(colouredPixels(doubtful.pdf(true))).isPositive();
+        assertThat(colouredPixels(doubtful.pdf(false))).isZero();
+    }
+
     @Test
     void labelIsAFormula() {
         NumberLine line = NumberLine.parse(java.util.List.of("точка \\log_2 3 выколота", "точка 1 закрашена"), 1);
@@ -130,6 +186,13 @@ class NumberLineTest {
             штриховка без границ      | штриховка                  | 5 | без границ
             штриховка справа налево   | штриховка от 1 до -3       | 5 | от правой
             повтор точки              | точка -3 выколота          | 5 | уже есть
+            рамка без яруса           | рамка от -3 до 1           | 5 | нет яруса
+            ярус вне границ           | рамка от -3 до 1, ярус 5   | 5 | от 1 до 4
+            ярус не число             | луч от 1, ярус два         | 5 | «два»
+            рамка без границы         | рамка от -3, ярус 1        | 5 | две границы
+            рамка справа налево       | рамка от 1 до -3, ярус 1   | 5 | от правой
+            луч с двумя границами     | луч от -3 до 1, ярус 1     | 5 | одна граница
+            луч от чужой точки        | луч от 2, ярус 1           | 5 | «2»
             """)
     void unreadableLineIsRefusedNamingIt(String name, String line, int number, String reason) {
         String text = """
