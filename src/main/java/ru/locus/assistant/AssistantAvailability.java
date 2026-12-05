@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
  * «Помощник без команды недоступен с причиной»; design.md agent-runner, Р6, Р10).
  *
  * <p>Проверка: команда есть и отвечает на {@code --version}
- * за {@link #VERSION_TIMEOUT}, первое слово ответа — закреплённая версия,
+ * в пределе {@link AgentProperties#versionTimeout()}, первое слово ответа — закреплённая версия,
  * в окружении есть ключ API или токен подписки. Когда проверять и где лежит
  * итог, решает {@link AvailabilityCheck}. При любом итоге Локус поднимается —
  * недоступен только Помощник.
@@ -26,9 +26,6 @@ import java.util.concurrent.TimeUnit;
  * @param cause     причина недоступности; у доступного — пусто
  */
 public record AssistantAvailability(boolean available, String version, String cause) {
-
-    /** Сколько ждать ответа команды на {@code --version}. */
-    static final Duration VERSION_TIMEOUT = Duration.ofSeconds(10);
 
     /** До первой проверки Помощник недоступен. */
     public static AssistantAvailability notChecked() {
@@ -40,11 +37,13 @@ public record AssistantAvailability(boolean available, String version, String ca
      *
      * @param executable команда, как её запустит исполнитель ({@link AgentProperties#executable()})
      * @param pinned     закреплённая версия
+     * @param timeout    сколько ждать ответа на {@code --version}
      */
-    public static AssistantAvailability check(String executable, String pinned, AgentEnvironment environment) {
+    public static AssistantAvailability check(String executable, String pinned, Duration timeout,
+            AgentEnvironment environment) {
         String answer;
         try {
-            answer = versionOf(executable, environment);
+            answer = versionOf(executable, timeout, environment);
         } catch (UnavailableCommand e) {
             return new AssistantAvailability(false, null, e.getMessage());
         }
@@ -60,7 +59,7 @@ public record AssistantAvailability(boolean available, String version, String ca
         return new AssistantAvailability(true, version, null);
     }
 
-    private static String versionOf(String executable, AgentEnvironment environment) {
+    private static String versionOf(String executable, Duration timeout, AgentEnvironment environment) {
         if (!found(executable, environment.system().get("PATH"))) {
             throw new UnavailableCommand("команда Claude Code не найдена: " + executable);
         }
@@ -77,12 +76,12 @@ public record AssistantAvailability(boolean available, String version, String ca
             process.getOutputStream().close();
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             Thread reader = Thread.ofVirtual().start(() -> copy(process.getInputStream(), output));
-            if (!process.waitFor(VERSION_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly();
                 throw new UnavailableCommand("команда Claude Code не ответила на --version за "
-                        + VERSION_TIMEOUT.toSeconds() + " с: " + executable);
+                        + spoken(timeout) + ": " + executable);
             }
-            reader.join(VERSION_TIMEOUT.toMillis());
+            reader.join(timeout.toMillis());
             String text = output.toString(StandardCharsets.UTF_8);
             if (process.exitValue() != 0) {
                 throw new UnavailableCommand("команда Claude Code ответила на --version кодом "
@@ -100,6 +99,13 @@ public record AssistantAvailability(boolean available, String version, String ca
             process.destroyForcibly();
             throw new UnavailableCommand("проверка версии Claude Code прервана");
         }
+    }
+
+    /** Предел словами: целые секунды — в секундах, иначе в миллисекундах, без округления (Р4). */
+    static String spoken(Duration timeout) {
+        return timeout.toNanosPart() == 0
+                ? timeout.toSeconds() + " с"
+                : timeout.toMillis() + " мс";
     }
 
     /** Путь с каталогом — есть ли файл; имя без каталога — есть ли оно в одном из каталогов {@code PATH}. */
