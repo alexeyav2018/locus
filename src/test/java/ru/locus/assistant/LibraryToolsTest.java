@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestLibrary;
 import ru.locus.dictionary.CharacteristicId;
 import ru.locus.dictionary.CharacteristicService;
@@ -44,6 +45,8 @@ import tools.jackson.databind.json.JsonMapper;
 class LibraryToolsTest extends IntegrationTest {
 
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private ToolRegistry registry;
     @Autowired
     private JsonMapper jsonMapper;
@@ -65,7 +68,7 @@ class LibraryToolsTest extends IntegrationTest {
 
     @BeforeEach
     void teacherWithTools() {
-        tools = new ToolCalls(registry, jsonMapper);
+        tools = new ToolCalls(registry, jsonMapper, conversations);
         teacher = accounts.settled(Role.TEACHER);
     }
 

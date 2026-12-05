@@ -241,8 +241,8 @@ class AssemblyDraftServiceTest extends IntegrationTest {
         AssemblyDraft book = service.upload("сборник.pdf", stream(pdf(5)));
         AssemblyDraft photo = service.upload("снимок.png", stream(png()));
 
-        service.check(new PdfAssemblyOrder(List.of()));
-        service.check(new PdfAssemblyOrder(List.of(
+        service.check(ConversationScope.all(), new PdfAssemblyOrder(List.of()));
+        service.check(ConversationScope.all(), new PdfAssemblyOrder(List.of(
                 new PdfAssemblyOrder.Line(book.id(), 2, 5),
                 new PdfAssemblyOrder.Line(book.id(), 1, 1, new CropFrame(0.1, 0.1, 0.5, 0.5)),
                 new PdfAssemblyOrder.Line(photo.id(), 1, 1, new CropFrame(0, 0, 1, 0.5)))));
@@ -252,7 +252,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
     void teacherCannotCheck() {
         LoggedIn.as(accounts.settled(Role.TEACHER));
 
-        assertThatThrownBy(() -> service.check(new PdfAssemblyOrder(List.of())))
+        assertThatThrownBy(() -> service.check(ConversationScope.all(), new PdfAssemblyOrder(List.of())))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -341,7 +341,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
             assertThat(fileOf(draft)).as("до фиксации файл на месте").exists();
         });
 
-        assertThat(drafts.findByIds(administrator.id(), List.of(draft.id()))).isEmpty();
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(draft.id()))).isEmpty();
         assertThat(fileOf(draft)).doesNotExist();
     }
 
@@ -354,7 +354,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
             status.setRollbackOnly();
         });
 
-        assertThat(drafts.findByIds(administrator.id(), List.of(draft.id()))).hasSize(1);
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(draft.id()))).hasSize(1);
         assertThat(fileOf(draft)).exists();
     }
 
@@ -367,7 +367,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
 
         service.sweep();
 
-        assertThat(drafts.findByIds(administrator.id(), List.of(old.id(), fresh.id())))
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(old.id(), fresh.id())))
                 .extracting(AssemblyDraft::id).containsExactly(fresh.id());
         assertThat(fileOf(old)).doesNotExist();
         assertThat(fileOf(fresh)).exists();
@@ -396,7 +396,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
 
         startupCleanup.run(new DefaultApplicationArguments());
 
-        assertThat(drafts.findByIds(administrator.id(), List.of(draft.id()))).isEmpty();
+        assertThat(drafts.findByIds(administrator.id(), ConversationScope.all(), List.of(draft.id()))).isEmpty();
         assertThat(fileOf(draft)).doesNotExist();
         assertThat(stray).as("файл без строки").doesNotExist();
     }
@@ -412,7 +412,7 @@ class AssemblyDraftServiceTest extends IntegrationTest {
 
     private String checkRefusal(PdfAssemblyOrder order) {
         try {
-            service.check(order);
+            service.check(ConversationScope.all(), order);
         } catch (IllegalArgumentException refused) {
             return refused.getMessage();
         }

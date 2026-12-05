@@ -6,22 +6,20 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Черновики сборки: настройки и очистка при старте (ADR-0044).
+ * Черновики сборки: настройки и уборка при старте (ADR-0044, ADR-0070).
  *
- * Черновик не переживает перезапуск: незавершённая форма перезапуска
- * тоже не переживает, а рабочая папка не должна копить исходники,
- * брошенные оборванной загрузкой или упавшим процессом.
- *
- * Не переживает перезапуск и Черновик Задачи, держащий Черновики сборки
- * (ADR-0059): уборку при старте ведёт он, потому что держимые им исходники
- * можно удалить только после него.
+ * Черновик формы Задачи перезапуск не переживает: незавершённая форма
+ * перезапуска тоже не переживает. Файлы Разговоров и Черновики Задачи
+ * переживают — они уходят вместе с Разговором (design.md
+ * conversation-owns-drafts, Р7). Рабочая папка не должна копить файлы,
+ * которым строки не досталось, — их уборка при старте сносит.
  */
 @Configuration
-@EnableConfigurationProperties({AssemblyDraftProperties.class, ProblemDraftProperties.class})
+@EnableConfigurationProperties(AssemblyDraftProperties.class)
 public class AssemblyDraftConfiguration {
 
     @Bean
-    public ApplicationRunner assemblyDraftsClearedOnStartup(ProblemDraftService drafts) {
-        return arguments -> drafts.clearAll();
+    public ApplicationRunner assemblyDraftsClearedOnStartup(AssemblyDraftService drafts) {
+        return arguments -> drafts.clearOnStartup();
     }
 }

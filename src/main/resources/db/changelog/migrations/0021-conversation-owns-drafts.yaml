@@ -77,3 +77,13 @@ databaseChangeLog:
             columns:
               - column:
                   name: conversation_id
+
+  - changeSet:
+      id: 0021-problem-draft-conversation-required
+      author: locus
+      comment: Черновик Задачи без Разговора не бывает — его заводит Помощник в Реплике
+      changes:
+        - addNotNullConstraint:
+            tableName: problem_draft
+            columnName: conversation_id
+            columnDataType: BIGINT

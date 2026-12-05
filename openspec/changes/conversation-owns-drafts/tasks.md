@@ -9,12 +9,12 @@
 
 ## 2. Черновики в пределах Разговора
 
-- [ ] 2.1 Набор `0021-problem-draft-conversation-required` — `problem_draft.conversation_id NOT NULL` (раздел 1 оставил колонку необязательной, чтобы сборка была зелёной до записи Разговора репозиторием); `ConversationScope` (`all()`, `of(id)`); `AssemblyDraft` и `ProblemDraft` несут Разговор; `AssemblyDraftRepository` и `ProblemDraftRepository` принимают область во всех чтениях и записях; `deleteByIds` и уборка по сроку — только черновики формы (Р2)
-- [ ] 2.2 `AssemblyDraftService` и `ProblemDraftService` берут область из `CurrentConversation`; заведение Черновика Задачи и черновика дораспознавания — только в Разговоре (без Разговора — отказ); строки сборки проверяются областью черновика; сохранение Задачи не удаляет файлы Разговора
-- [ ] 2.3 Снять срок Черновика Задачи: `ProblemDraftService.sweep` по сроку, `clearAll`, `ProblemDraftProperties`, `locus.problem.intake.ttl` в `application.yaml`; `count()` без отсечки по сроку
-- [ ] 2.4 Старт (Р7): `AssemblyDraftConfiguration` удаляет только черновики формы и файлы рабочей папки без строки; `OwnerIsRequiredByDraftsTest` и `OwnerIsRequiredByProblemDraftsTest` — перечень исключений по новым именам
-- [ ] 2.5 Тесты: Помощник в Разговоре Б не видит черновика и файла Разговора А (`list_problem_drafts`, `get_problem_draft`, `list_assembly_drafts`, `get_assembly_draft_page`) — тот же отказ, что на несуществующий; строка по файлу другого Разговора отклоняется; `create_problem` и сохранение черновика не удаляют файл Разговора; черновик и файл Разговора на месте после перезапуска (повторный запуск стартовой уборки); черновик формы и файл без строки уходят при старте; прежние тесты срока Черновика Задачи сняты
-- [ ] 2.6 `mvn clean package` зелёный
+- [x] 2.1 Набор `0021-problem-draft-conversation-required` — `problem_draft.conversation_id NOT NULL` (раздел 1 оставил колонку необязательной, чтобы сборка была зелёной до записи Разговора репозиторием); `ConversationScope` (`all()`, `of(id)`); `AssemblyDraft` и `ProblemDraft` несут Разговор; `AssemblyDraftRepository` и `ProblemDraftRepository` принимают область во всех чтениях и записях; `deleteByIds` и уборка по сроку — только черновики формы (Р2)
+- [x] 2.2 `AssemblyDraftService` и `ProblemDraftService` берут область из `CurrentConversation`; заведение Черновика Задачи и черновика дораспознавания — только в Разговоре (без Разговора — отказ); строки сборки проверяются областью черновика; сохранение Задачи не удаляет файлы Разговора
+- [x] 2.3 Снять срок Черновика Задачи: `ProblemDraftService.sweep` по сроку, `clearAll`, `ProblemDraftProperties`, `locus.problem.intake.ttl` в `application.yaml`; `count()` без отсечки по сроку
+- [x] 2.4 Старт (Р7): `AssemblyDraftConfiguration` удаляет только черновики формы и файлы рабочей папки без строки; `OwnerIsRequiredByDraftsTest` и `OwnerIsRequiredByProblemDraftsTest` — перечень исключений по новым именам
+- [x] 2.5 Тесты: Помощник в Разговоре Б не видит черновика и файла Разговора А (`list_problem_drafts`, `get_problem_draft`, `list_assembly_drafts`, `get_assembly_draft_page`) — тот же отказ, что на несуществующий; строка по файлу другого Разговора отклоняется; `create_problem` и сохранение черновика не удаляют файл Разговора; черновик и файл Разговора на месте после перезапуска (повторный запуск стартовой уборки); черновик формы и файл без строки уходят при старте; прежние тесты срока Черновика Задачи сняты
+- [x] 2.6 `mvn clean package` зелёный
 
 ## 3. Приём файлов в Разговор
 

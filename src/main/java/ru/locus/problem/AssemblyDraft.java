@@ -1,21 +1,27 @@
 package ru.locus.problem;
 
 import java.time.Instant;
+import java.util.Optional;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.user.UserId;
 
 /**
  * Черновик сборки — исходник, загруженный Администратором, чтобы собрать
  * из него PDF слота Задачи: картинка или сборник PDF (ADR-0044).
  *
- * Временный и личный: принадлежит загрузившему, живёт до сборки
- * и сущностью предметной области не является — Задача о нём ничего
- * не помнит, в хранилище ложится только собранный результат.
+ * Личный: принадлежит загрузившему и сущностью предметной области
+ * не является — Задача о нём ничего не помнит, в хранилище ложится только
+ * собранный результат. Бывает двух видов (ADR-0070): <b>черновик формы</b>
+ * Задачи — временный, живёт до сборки; <b>файл Разговора</b> — приложен
+ * к Реплике Помощника и живёт, пока жив Разговор.
  *
+ * @param conversation Разговор файла; пусто — черновик формы Задачи
  * @param fileName имя файла в рабочей папке черновиков; наружу не уходит
  * @param pageCount у картинки — единица: она становится одной страницей
  */
 public record AssemblyDraft(AssemblyDraftId id,
                             UserId owner,
+                            Optional<AssistantConversationId> conversation,
                             String originalName,
                             Kind kind,
                             String contentType,

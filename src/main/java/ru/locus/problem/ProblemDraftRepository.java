@@ -10,13 +10,14 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.dictionary.CharacteristicId;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.user.UserId;
 
 /**
- * Хранение Черновиков Задачи (ADR-0059).
+ * Хранение Черновиков Задачи (ADR-0059, ADR-0070).
  *
  * Черновик принадлежит загрузившему, и потому, как у репозиториев личного
  * контура, у каждого метода работы с черновиками есть параметр владельца
@@ -25,12 +26,12 @@ import ru.locus.user.UserId;
  * и удаление не трогают. Строка сборки ссылается на Черновик сборки
  * составным ключом с владельцем — чужой база не примет.
  *
- * Исключения — две уборки, {@link #deleteChangedBefore} и {@link #deleteAll},
- * того же класса, что у Черновика сборки (ADR-0044): брошенный черновик
- * убирается, кто бы ни открыл список, и при старте убираются все. Обе
- * только удаляют и возвращают число удалённых — ни одного черновика наружу
- * они не показывают. Перечислены поимённо в
- * {@code OwnerIsRequiredByProblemDraftsTest}.
+ * Черновик принадлежит Разговору (ADR-0070): заводится в нём, а чтения,
+ * запись и удаление принимают {@link ConversationScope} — Помощник видит
+ * только черновики своего Разговора, страница — все свои. Ключ на Разговор
+ * составной с владельцем: чужой Разговор база не примет. Срока и уборки
+ * без владельца у черновика больше нет — исключений из правила владельца
+ * у репозитория тоже ({@code OwnerIsRequiredByProblemDraftsTest}).
  *
  * Содержимое лежит в пяти дочерних таблицах и при записи заменяется целиком:
  * сначала строка черновика с проверкой версии, затем дочерние. Транзакцию
@@ -40,7 +41,7 @@ import ru.locus.user.UserId;
 public class ProblemDraftRepository {
 
     private static final String COLUMNS =
-            "id, user_id, problem_id, exam_part, condition_text, solution_text, version, changed_by, changed_at, created_at";
+            "id, user_id, conversation_id, problem_id, exam_part, condition_text, solution_text, version, changed_by, changed_at, created_at";
 
     /** Какой из двух списков строк лежит в {@code problem_draft_note}. */
     private enum NoteKind {
@@ -55,23 +56,25 @@ public class ProblemDraftRepository {
     }
 
     /**
-     * Заводит черновик у владельца с версией ноль и возвращает его
-     * идентификатор. {@code problem} — Задача черновика дораспознавания
-     * либо {@code null} у черновика новой Задачи; дальше она не меняется.
+     * Заводит черновик у владельца в его Разговоре с версией ноль и возвращает
+     * его идентификатор. {@code problem} — Задача черновика дораспознавания
+     * либо {@code null} у черновика новой Задачи; дальше ни она, ни Разговор
+     * не меняются.
      */
     public ProblemDraftId create(UserId owner,
+                                 AssistantConversationId conversation,
                                  ProblemId problem,
                                  ProblemDraftContent content,
                                  ProblemDraft.Editor editor,
                                  Instant now) {
         Long id = database.sql("""
                         insert into problem_draft
-                            (user_id, problem_id, exam_part, condition_text, solution_text, version, changed_by,
-                             changed_at, created_at)
-                        values (?, ?, ?, ?, ?, 0, ?, ?, ?)
+                            (user_id, conversation_id, problem_id, exam_part, condition_text, solution_text, version,
+                             changed_by, changed_at, created_at)
+                        values (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                         returning id
                         """)
-                .params(owner.value(), problem == null ? null : problem.value(), partOrNull(content.part()), content.conditionText(), content.solutionText(),
+                .params(owner.value(), conversation.value(), problem == null ? null : problem.value(), partOrNull(content.part()), content.conditionText(), content.solutionText(),
                         editor.name(), Timestamp.from(now), Timestamp.from(now))
                 .query(Long.class)
                 .single();
@@ -80,19 +83,28 @@ public class ProblemDraftRepository {
         return draft;
     }
 
-    /** Черновик владельца; чужой и несуществующий — пусто, одинаково. */
-    public Optional<ProblemDraft> find(UserId owner, ProblemDraftId id) {
-        return database.sql("select " + COLUMNS + " from problem_draft where user_id = ? and id = ?")
-                .params(owner.value(), id.value())
+    /** Черновик владельца в области; чужой, другого Разговора и несуществующий — пусто, одинаково. */
+    public Optional<ProblemDraft> find(UserId owner, ConversationScope scope, ProblemDraftId id) {
+        List<Object> params = new ArrayList<>();
+        params.add(owner.value());
+        scope.bind(params);
+        params.add(id.value());
+        return database.sql("select " + COLUMNS + " from problem_draft where user_id = ?"
+                        + scope.condition("conversation_id") + " and id = ?")
+                .params(params)
                 .query(ProblemDraftRepository::row)
                 .optional()
                 .map(this::withParts);
     }
 
-    /** Все черновики владельца в порядке заведения. */
-    public List<ProblemDraft> findByOwner(UserId owner) {
-        return database.sql("select " + COLUMNS + " from problem_draft where user_id = ? order by created_at, id")
-                .param(owner.value())
+    /** Черновики владельца в области в порядке заведения. */
+    public List<ProblemDraft> findByOwner(UserId owner, ConversationScope scope) {
+        List<Object> params = new ArrayList<>();
+        params.add(owner.value());
+        scope.bind(params);
+        return database.sql("select " + COLUMNS + " from problem_draft where user_id = ?"
+                        + scope.condition("conversation_id") + " order by created_at, id")
+                .params(params)
                 .query(ProblemDraftRepository::row)
                 .list()
                 .stream()
@@ -104,9 +116,11 @@ public class ProblemDraftRepository {
      * Записывает содержимое целиком, если хранимая версия равна прочитанной,
      * и возвращает новую версию. Сравнение и запись — одним {@code UPDATE}:
      * между ними чужой записи не вклиниться. Ноль строк — пусто: черновика
-     * нет, он чужой или версия другая; различает это вызывающий.
+     * нет, он чужой, другого Разговора или версия другая; различает это
+     * вызывающий.
      */
     public OptionalLong write(UserId owner,
+                              ConversationScope scope,
                               ProblemDraftId id,
                               long version,
                               ProblemDraftContent content,
@@ -116,11 +130,9 @@ public class ProblemDraftRepository {
                         update problem_draft
                         set exam_part = ?, condition_text = ?, solution_text = ?, version = version + 1,
                             changed_by = ?, changed_at = ?
-                        where user_id = ? and id = ? and version = ?
-                        returning version
-                        """)
-                .params(partOrNull(content.part()), content.conditionText(), content.solutionText(), editor.name(),
-                        Timestamp.from(now), owner.value(), id.value(), version)
+                        where user_id = ? and id = ? and version = ?""" + scope.condition("conversation_id")
+                        + " returning version")
+                .params(writeParams(content, editor, now, owner, scope, id, version))
                 .query(Long.class)
                 .optional();
         if (written.isEmpty()) {
@@ -133,27 +145,32 @@ public class ProblemDraftRepository {
 
     /**
      * Удаляет черновик владельца с прочитанной версией; дочерние уходят
-     * каскадом. Ложь — черновика нет, он чужой или версия другая.
+     * каскадом. Ложь — черновика нет, он чужой, другого Разговора или
+     * версия другая.
      */
-    public boolean delete(UserId owner, ProblemDraftId id, long version) {
-        return database.sql("delete from problem_draft where user_id = ? and id = ? and version = ?")
-                .params(owner.value(), id.value(), version)
+    public boolean delete(UserId owner, ConversationScope scope, ProblemDraftId id, long version) {
+        List<Object> params = new ArrayList<>(List.of(owner.value(), id.value(), version));
+        scope.bind(params);
+        return database.sql("delete from problem_draft where user_id = ? and id = ? and version = ?"
+                        + scope.condition("conversation_id"))
+                .params(params)
                 .update() > 0;
     }
 
-    /**
-     * Уборка по сроку — черновики <b>всех</b> владельцев, не изменявшиеся
-     * с момента. Возвращает только число удалённых.
-     */
-    public int deleteChangedBefore(Instant moment) {
-        return database.sql("delete from problem_draft where changed_at < ?")
-                .param(Timestamp.from(moment))
-                .update();
-    }
-
-    /** Уборка при старте — все черновики. Возвращает только число удалённых. */
-    public int deleteAll() {
-        return database.sql("delete from problem_draft").update();
+    private static List<Object> writeParams(ProblemDraftContent content, ProblemDraft.Editor editor, Instant now,
+                                            UserId owner, ConversationScope scope, ProblemDraftId id,
+                                            long version) {
+        List<Object> params = new ArrayList<>();
+        params.add(partOrNull(content.part()));
+        params.add(content.conditionText());
+        params.add(content.solutionText());
+        params.add(editor.name());
+        params.add(Timestamp.from(now));
+        params.add(owner.value());
+        params.add(id.value());
+        params.add(version);
+        scope.bind(params);
+        return params;
     }
 
     private void deleteParts(ProblemDraftId id) {
@@ -250,7 +267,7 @@ public class ProblemDraftRepository {
                         .query((rs, n) -> new CharacteristicId(rs.getLong(1)))
                         .list(),
                 notesOf(id, NoteKind.NEW_METHOD));
-        return new ProblemDraft(row.id(), row.owner(), Optional.ofNullable(row.problem()), content, row.version(), row.changedBy(), row.changedAt(),
+        return new ProblemDraft(row.id(), row.owner(), row.conversation(), Optional.ofNullable(row.problem()), content, row.version(), row.changedBy(), row.changedAt(),
                 row.createdAt());
     }
 
@@ -285,6 +302,7 @@ public class ProblemDraftRepository {
         return new Row(
                 new ProblemDraftId(rs.getLong("id")),
                 new UserId(rs.getLong("user_id")),
+                new AssistantConversationId(rs.getLong("conversation_id")),
                 rs.getObject("problem_id") == null ? null : new ProblemId(rs.getLong("problem_id")),
                 part == null ? null : ExamPart.valueOf(part),
                 rs.getString("condition_text"),
@@ -298,6 +316,7 @@ public class ProblemDraftRepository {
     /** Строка {@code problem_draft} без дочерних — до того, как они прочитаны. */
     private record Row(ProblemDraftId id,
                        UserId owner,
+                       AssistantConversationId conversation,
                        ProblemId problem,
                        ExamPart part,
                        String conditionText,

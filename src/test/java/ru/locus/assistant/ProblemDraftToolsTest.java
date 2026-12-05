@@ -14,11 +14,14 @@ import ru.locus.Browser;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
 import ru.locus.TestLibrary;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.dictionary.SolutionMethodService;
 import ru.locus.problem.AssemblyDraft;
 import ru.locus.problem.AssemblyDraftService;
+import ru.locus.problem.ConversationScope;
 import ru.locus.problem.ExamPart;
 import ru.locus.problem.FoundProblem;
 import ru.locus.problem.Problem;
@@ -56,6 +59,10 @@ class ProblemDraftToolsTest extends IntegrationTest {
     private int port;
 
     @Autowired
+    private TestConversations conversations;
+    @Autowired
+    private TestDrafts testDrafts;
+    @Autowired
     private ToolRegistry registry;
     @Autowired
     private JsonMapper jsonMapper;
@@ -81,7 +88,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
 
     @BeforeEach
     void administratorWithTools() {
-        tools = new ToolCalls(registry, jsonMapper);
+        tools = new ToolCalls(registry, jsonMapper, conversations);
         administrator = accounts.settled(Role.ADMINISTRATOR);
         topic = library.topic();
         method = library.method();
@@ -89,7 +96,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        repository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -207,6 +214,35 @@ class ProblemDraftToolsTest extends IntegrationTest {
     }
 
     /**
+     * Сценарий «Черновик другого Разговора» (ADR-0070): в другом Разговоре
+     * того же учителя черновика нет в списке, а чтение, правка и удаление —
+     * тот же отказ, что на несуществующий.
+     */
+    @Test
+    void draftOfAnotherConversationIsNeitherListedNorRead() {
+        ProblemDraft draft = draft(administrator);
+        AssistantConversationId elsewhere = conversations.of(administrator);
+        long missing = draft.id().value() + 1_000_000;
+
+        JsonNode listed = tools.json(tools.call(administrator, elsewhere, "list_problem_drafts", Map.of()));
+        String ofOther = ToolCalls.refusal(tools.call(administrator, elsewhere, "get_problem_draft",
+                Map.of("id", draft.id().value())));
+        String ofMissing = ToolCalls.refusal(tools.call(administrator, elsewhere, "get_problem_draft",
+                Map.of("id", missing)));
+
+        assertThat(listed).isEmpty();
+        assertThat(ofOther.replace(String.valueOf(draft.id().value()), "N"))
+                .isEqualTo(ofMissing.replace(String.valueOf(missing), "N"));
+        assertThat(ToolCalls.refusal(tools.call(administrator, elsewhere, "update_problem_draft",
+                Map.of("id", draft.id().value(), "version", draft.version(), "solution_text", "другое"))))
+                .isEqualTo(ofOther);
+        assertThat(ToolCalls.refusal(tools.call(administrator, elsewhere, "delete_problem_draft",
+                Map.of("id", draft.id().value(), "version", draft.version())))).isEqualTo(ofOther);
+        assertThat(tools.json(tools.call(administrator, "get_problem_draft", Map.of("id", draft.id().value())))
+                .get("version").asLong()).as("в своём Разговоре черновик на месте").isEqualTo(draft.version());
+    }
+
+    /**
      * Сценарии «Самопроверка рисунка», «Ошибка в блоке» и «Чужой черновик»
      * (figure-number-line, Р5):
      * страница с рисунком — картинка, неразбираемый рисунок и страница вне
@@ -248,7 +284,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
         assertThat(problem.text()).isNotNull();
         assertThat(problem.text().condition()).as("пометка снята").isEqualTo("Найдите $x$, если $\\log_2 8 = x$.");
         assertThat(problem.part()).isEqualTo(ExamPart.SECOND);
-        assertThat(repository.find(administrator.id(), read.id())).isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), read.id())).isEmpty();
     }
 
     /** Удаление с версией прочитанного; Задачи не заводит. */
@@ -260,7 +296,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
                 Map.of("id", read.id().value(), "version", read.version())));
 
         assertThat(deleted.get("id").asLong()).isEqualTo(read.id().value());
-        assertThat(repository.find(administrator.id(), read.id())).isEmpty();
+        assertThat(repository.find(administrator.id(), ConversationScope.all(), read.id())).isEmpty();
     }
 
     /** Сценарий «Строка по чужому черновику сборки». */
@@ -277,7 +313,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
 
         assertThat(ofForeign.replace(String.valueOf(foreign.id().value()), "N"))
                 .isEqualTo(ofMissing.replace(String.valueOf(missing), "N"));
-        assertThat(repository.findByOwner(other.id())).isEmpty();
+        assertThat(repository.findByOwner(other.id(), ConversationScope.all())).isEmpty();
     }
 
     /** Учитель без роли Администратора черновиков не ведёт (design.md, Р2). */
@@ -355,7 +391,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
         assertThat(written.text().condition()).as("пометка снята").isEqualTo("Найдите $x$, если $\\log_2 8 = x$.");
         assertThat(written.topics()).containsExactly(topic);
         assertThat(onTopic()).as("новой Задачи нет").containsExactly(problem.value());
-        assertThat(repository.findByOwner(administrator.id())).isEmpty();
+        assertThat(repository.findByOwner(administrator.id(), ConversationScope.all())).isEmpty();
     }
 
     /** Сценарий «Текст уже есть»: отказ текстом сервиса, черновик не заводится. */
@@ -370,7 +406,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
                 "number", problem.value(), "condition_text", CONDITION)));
 
         assertThat(refusal).contains("текст уже есть");
-        assertThat(repository.findByOwner(administrator.id())).isEmpty();
+        assertThat(repository.findByOwner(administrator.id(), ConversationScope.all())).isEmpty();
     }
 
     /** Учитель без роли Администратора дораспознавать не может. */
@@ -382,7 +418,7 @@ class ProblemDraftToolsTest extends IntegrationTest {
         assertThat(ToolCalls.refusal(tools.call(teacher, "create_backfill_draft", Map.of(
                 "number", problem.value(), "condition_text", CONDITION))))
                 .isEqualTo(ToolAdapter.NO_RIGHTS);
-        assertThat(repository.findByOwner(teacher.id())).isEmpty();
+        assertThat(repository.findByOwner(teacher.id(), ConversationScope.all())).isEmpty();
     }
 
     /** Номера Задач на Теме обстановки. */
@@ -396,13 +432,13 @@ class ProblemDraftToolsTest extends IntegrationTest {
         }
     }
 
-    /** Черновик учителя с текстами и разметкой — заведён страницей, без строк сборки. */
+    /** Черновик учителя с текстами и разметкой в его Разговоре, без строк сборки. */
     private ProblemDraft draft(TestAccounts.Account owner) {
         return draft(owner, CONDITION);
     }
 
     private ProblemDraft draft(TestAccounts.Account owner, String condition) {
-        LoggedIn.as(owner);
+        LoggedIn.inConversation(owner, tools.conversation(owner));
         try {
             return intake.create(new ProblemDraftContent(ExamPart.SECOND, condition, SOLUTION, null, null,
                     List.of("8 похоже на 9"), List.of(topic), List.of(method), null, null),
@@ -421,7 +457,8 @@ class ProblemDraftToolsTest extends IntegrationTest {
     private AssemblyDraft upload(TestAccounts.Account owner) {
         LoggedIn.as(owner);
         try {
-            return assemblyDrafts.upload("лист.pdf", new ByteArrayInputStream(TestLibrary.renderablePdf(1)));
+            return assemblyDrafts.attach(tools.conversation(owner), List.of(new AssemblyDraftService.Source(
+                    "лист.pdf", new ByteArrayInputStream(TestLibrary.renderablePdf(1))))).getFirst();
         } finally {
             LoggedIn.nobody();
         }

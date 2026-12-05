@@ -17,7 +17,10 @@ import ru.locus.Browser;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
+import ru.locus.TestDrafts;
 import ru.locus.TestLibrary;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.taxonomy.TaxonomyNodeId;
 import ru.locus.user.Role;
 
@@ -50,6 +53,12 @@ class NumberLinePagesTest extends IntegrationTest {
     private int port;
 
     @Autowired
+    private TestConversations conversations;
+
+    @Autowired
+    private TestDrafts testDrafts;
+
+    @Autowired
     private TestAccounts accounts;
 
     @Autowired
@@ -68,16 +77,18 @@ class NumberLinePagesTest extends IntegrationTest {
     private AssemblyDraftService assemblyDrafts;
 
     private TestAccounts.Account administrator;
+    private AssistantConversationId conversation;
 
     @BeforeEach
     void administratorLoggedIn() {
         administrator = accounts.settled(Role.ADMINISTRATOR);
-        LoggedIn.as(administrator);
+        conversation = conversations.of(administrator);
+        LoggedIn.inConversation(administrator, conversation);
     }
 
     @AfterEach
     void cleanUp() {
-        draftRepository.deleteAll();
+        testDrafts.clearProblemDrafts();
         LoggedIn.nobody();
     }
 
@@ -166,8 +177,7 @@ class NumberLinePagesTest extends IntegrationTest {
     }
 
     private ProblemDraft draft(String condition) throws IOException {
-        AssemblyDraft photo = assemblyDrafts.upload("лист.png",
-                new ByteArrayInputStream(AssemblyDraftServiceTest.png()));
+        AssemblyDraft photo = assemblyDrafts.attach(conversation, List.of(new AssemblyDraftService.Source("лист.png", new ByteArrayInputStream(AssemblyDraftServiceTest.png())))).getFirst();
         PdfAssemblyOrder framed = new PdfAssemblyOrder(List.of(new PdfAssemblyOrder.Line(photo.id(), 1, 1, FRAME)));
         return drafts.create(new ProblemDraftContent(ExamPart.SECOND, condition, SOLUTION, framed, framed,
                 List.of("не видно, закрашена ли"), List.of(library.topic()), List.of(library.method()), List.of(),
