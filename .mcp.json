@@ -5,14 +5,15 @@
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/oraios/serena",
+        "git+https://github.com/oraios/serena@ea2578fd3a9e4c6e4ecd6ecabca5b303a5621950",
         "serena",
         "start-mcp-server",
         "--context",
-        "ide-assistant",
+        "claude-code",
         "--project-from-cwd"
       ],
-      "env": {}
+      "env": {},
+      "alwaysLoad": true
     },
     "context7": {
       "type": "stdio",

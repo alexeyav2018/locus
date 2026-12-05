@@ -1,0 +1,1 @@
+Код Java в этом проекте читай и правь инструментами serena — они загружены: обзор файла — get_symbols_overview, тело — find_symbol, ссылки — find_referencing_symbols, правка — replace_symbol_body / insert_before_symbol / insert_after_symbol / replace_content, после правки — get_diagnostics_for_file. Чтение и правку .java через Bash отклоняет хук проекта (ADR-0071).
