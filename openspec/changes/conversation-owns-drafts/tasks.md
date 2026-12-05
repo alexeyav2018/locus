@@ -2,14 +2,14 @@
 
 ## 1. Схема и токен с Разговором
 
-- [ ] 1.1 Миграция `0021-conversation-owns-drafts.yaml` (Р2): удалить ход, Реплики, Разговоры, Черновики Задачи и Черновики сборки; `problem_draft.conversation_id NOT NULL`, `assembly_draft.conversation_id` необязательна; внешние ключи `(conversation_id, user_id)` → `assistant_conversation (id, user_id)` без каскада; подключить в `db.changelog-master.yaml`
-- [ ] 1.2 `TurnTokens.issue(UserId, AssistantConversationId, Duration)`, `resolve` отдаёт владельца и Разговор; `TurnTokenFilter` кладёт Разговор в `details`; новый `CurrentConversation` (Р1); `TurnRunner` выпускает токен на Разговор Реплики
-- [ ] 1.3 Тесты, выпускающие токен (`McpClients`, `TurnTokensTest`, `TurnTokenGuardsTheServerTest`, `EveryToolAnswersTheClientTest` и тесты инструментов), — на заведённый Разговор; тест `CurrentConversation`: пусто на странице, Разговор токена в вызове `/mcp`
-- [ ] 1.4 `mvn clean package` зелёный
+- [x] 1.1 Миграция `0021-conversation-owns-drafts.yaml` (Р2): удалить ход, Реплики, Разговоры, Черновики Задачи и Черновики сборки; колонки `conversation_id` у `problem_draft` и `assembly_draft` пока необязательны (обязательность у `problem_draft` — пункт 2.1); внешние ключи `(conversation_id, user_id)` → `assistant_conversation (id, user_id)` без каскада; подключить в `db.changelog-master.yaml`
+- [x] 1.2 `TurnTokens.issue(UserId, AssistantConversationId, Duration)`, `resolve` отдаёт владельца и Разговор; `TurnTokenFilter` кладёт Разговор в `details`; новый `CurrentConversation` (Р1); `TurnRunner` выпускает токен на Разговор Реплики
+- [x] 1.3 Тесты, выпускающие токен (`McpClients`, `TurnTokensTest`, `TurnTokenGuardsTheServerTest`, `EveryToolAnswersTheClientTest` и тесты инструментов), — на заведённый Разговор; тест `CurrentConversation`: пусто на странице, Разговор токена в вызове `/mcp`
+- [x] 1.4 `mvn clean package` зелёный
 
 ## 2. Черновики в пределах Разговора
 
-- [ ] 2.1 `ConversationScope` (`all()`, `of(id)`); `AssemblyDraft` и `ProblemDraft` несут Разговор; `AssemblyDraftRepository` и `ProblemDraftRepository` принимают область во всех чтениях и записях; `deleteByIds` и уборка по сроку — только черновики формы (Р2)
+- [ ] 2.1 Набор `0021-problem-draft-conversation-required` — `problem_draft.conversation_id NOT NULL` (раздел 1 оставил колонку необязательной, чтобы сборка была зелёной до записи Разговора репозиторием); `ConversationScope` (`all()`, `of(id)`); `AssemblyDraft` и `ProblemDraft` несут Разговор; `AssemblyDraftRepository` и `ProblemDraftRepository` принимают область во всех чтениях и записях; `deleteByIds` и уборка по сроку — только черновики формы (Р2)
 - [ ] 2.2 `AssemblyDraftService` и `ProblemDraftService` берут область из `CurrentConversation`; заведение Черновика Задачи и черновика дораспознавания — только в Разговоре (без Разговора — отказ); строки сборки проверяются областью черновика; сохранение Задачи не удаляет файлы Разговора
 - [ ] 2.3 Снять срок Черновика Задачи: `ProblemDraftService.sweep` по сроку, `clearAll`, `ProblemDraftProperties`, `locus.problem.intake.ttl` в `application.yaml`; `count()` без отсечки по сроку
 - [ ] 2.4 Старт (Р7): `AssemblyDraftConfiguration` удаляет только черновики формы и файлы рабочей папки без строки; `OwnerIsRequiredByDraftsTest` и `OwnerIsRequiredByProblemDraftsTest` — перечень исключений по новым именам

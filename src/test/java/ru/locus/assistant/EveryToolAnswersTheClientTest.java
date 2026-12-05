@@ -16,6 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestConversations;
 import ru.locus.TestLibrary;
 import ru.locus.dictionary.SolutionMethodId;
 import ru.locus.problem.AssemblyDraft;
@@ -62,6 +63,8 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
     @Autowired
     private TestAccounts accounts;
     @Autowired
+    private TestConversations conversations;
+    @Autowired
     private TestLibrary library;
     @Autowired
     private AssemblyDraftService drafts;
@@ -90,7 +93,7 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
                 "condition_text", "Найдите $x$, если $x^2 = ⟦4⟧$.", "doubts", List.of("четвёрка или девятка")));
         calls.put("create_problem", calls.remove("create_problem"));
 
-        TurnToken token = tokens.issue(administrator.id(), Duration.ofMinutes(5));
+        TurnToken token = tokens.issue(administrator.id(), conversations.of(administrator), Duration.ofMinutes(5));
         try (McpSyncClient client = McpClients.withToken(port, token, jsonMapper)) {
             client.initialize();
             List<String> offered = client.listTools().tools().stream().map(McpSchema.Tool::name).toList();

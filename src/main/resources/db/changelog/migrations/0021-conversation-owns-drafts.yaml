@@ -1,0 +1,79 @@
+# Черновики и файлы принадлежат Разговору (conversation-owns-drafts,
+# ADR-0070, design.md Р2).
+#
+# Ломает: прежние Разговоры с Репликами и ходом и все черновики удаляются —
+# у прежних черновиков Разговора нет, а прежние Разговоры по решению
+# владельца (гриллинг 05.12.2026, Q16) не переносятся. Файлы удалённых
+# Черновиков сборки снимет с диска уборка при старте как файлы без строки.
+#
+# Обязательность Разговора у Черновика Задачи — отдельным набором
+# 0021-problem-draft-conversation-required: колонку пишет репозиторий,
+# научившийся Разговору.
+#
+# Ссылка на Разговор — составная (conversation_id, user_id): черновик
+# не сошлётся на чужой Разговор и в обход сервиса. Каскада нет намеренно:
+# Разговор удаляется только после того, как ответчик ConversationContent
+# убрал свои черновики и снял файлы с диска; забытый ответчик даёт отказ
+# базы, а не тихо брошенный файл.
+databaseChangeLog:
+  - changeSet:
+      id: 0021-forget-conversations-and-drafts
+      author: locus
+      comment: Прежние Разговоры, Реплики, ход и черновики не переносятся (решение владельца)
+      changes:
+        - sql:
+            sql: delete from problem_draft
+        - sql:
+            sql: delete from assembly_draft
+        - sql:
+            sql: delete from assistant_conversation
+
+  - changeSet:
+      id: 0021-problem-draft-conversation
+      author: locus
+      comment: Черновик Задачи принадлежит Разговору, в Реплике которого заведён
+      changes:
+        - addColumn:
+            tableName: problem_draft
+            columns:
+              - column:
+                  name: conversation_id
+                  type: BIGINT
+                  remarks: Разговор, в Реплике которого заведён черновик
+        - addForeignKeyConstraint:
+            baseTableName: problem_draft
+            baseColumnNames: conversation_id, user_id
+            constraintName: fk_problem_draft_conversation
+            referencedTableName: assistant_conversation
+            referencedColumnNames: id, user_id
+        - createIndex:
+            tableName: problem_draft
+            indexName: ix_problem_draft_conversation
+            columns:
+              - column:
+                  name: conversation_id
+
+  - changeSet:
+      id: 0021-assembly-draft-conversation
+      author: locus
+      comment: Файл Реплики — Черновик сборки Разговора; пусто — черновик формы Задачи
+      changes:
+        - addColumn:
+            tableName: assembly_draft
+            columns:
+              - column:
+                  name: conversation_id
+                  type: BIGINT
+                  remarks: Разговор, к Реплике которого приложен файл; пусто — черновик формы Задачи
+        - addForeignKeyConstraint:
+            baseTableName: assembly_draft
+            baseColumnNames: conversation_id, user_id
+            constraintName: fk_assembly_draft_conversation
+            referencedTableName: assistant_conversation
+            referencedColumnNames: id, user_id
+        - createIndex:
+            tableName: assembly_draft
+            indexName: ix_assembly_draft_conversation
+            columns:
+              - column:
+                  name: conversation_id
