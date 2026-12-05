@@ -27,6 +27,8 @@ import org.scilab.forge.jlatexmath.TeXIcon;
  * <p>Язык — строка на элемент русскими словами: {@code точка <метка>
  * закрашена|выколота}, {@code знаки + − …}, {@code штриховка от A до B}
  * (или только {@code от A}, только {@code до B}), {@code переменная x}.
+ * В строке знаков слово-пропуск {@code _} (или {@code ·}) занимает место
+ * знака, и над его интервалом ничего не рисуется (numberline-blank-sign).
  * Метка — запись формулы LaTeX без долларов, рисуется JLaTeXMath.
  *
  * <p>Разбирается только <b>запись</b>: точки стоят в порядке строк равными
@@ -60,6 +62,8 @@ final class NumberLine {
     private static final Set<String> FILLED = Set.of("закрашена", "закрашенная");
     private static final Set<String> HOLLOW = Set.of("выколота", "выколотая");
     private static final Map<String, String> SIGNS = Map.of("+", "+", "-", "-", "−", "-", "–", "-");
+    /** Слово-пропуск строки знаков: место интервала занято, знака нет. */
+    private static final Set<String> BLANKS = Set.of("_", "·");
 
     private final List<Point> points;
     private final List<Sign> signs;
@@ -92,7 +96,14 @@ final class NumberLine {
     private record Point(Label label, boolean filled, boolean doubtful) {
     }
 
+    /** Знак над интервалом; {@code label == null} — пропуск, над интервалом пусто. */
     private record Sign(Label label) {
+
+        static final Sign BLANK = new Sign(null);
+
+        boolean blank() {
+            return label == null;
+        }
     }
 
     /**
@@ -207,9 +218,14 @@ final class NumberLine {
         }
         List<Sign> signs = new ArrayList<>();
         for (String token : rest.split("\\s+")) {
+            if (BLANKS.contains(token)) {
+                signs.add(Sign.BLANK);
+                continue;
+            }
             String sign = SIGNS.get(token);
             if (sign == null) {
-                throw refusal(line, "знак «" + token + "» — не + и не −; знаки пишутся через пробел");
+                throw refusal(line, "знак «" + token
+                        + "» — не +, не − и не пропуск _; знаки пишутся через пробел");
             }
             signs.add(new Sign(label(sign, line)));
         }
@@ -267,7 +283,9 @@ final class NumberLine {
             widest = Math.max(widest, point.label().width());
         }
         for (Sign sign : signs) {
-            widest = Math.max(widest, sign.label().width());
+            if (!sign.blank()) {
+                widest = Math.max(widest, sign.label().width());
+            }
         }
         float wanted = Math.max(STEP, widest + 12);
         if (points.size() > 1) {
@@ -275,6 +293,20 @@ final class NumberLine {
             wanted = Math.min(wanted, Math.max(room, MIN_STEP));
         }
         return wanted;
+    }
+
+    /**
+     * Номера интервалов (с нуля, слева направо), над которыми стоит знак;
+     * пропуск и отсутствие строки знаков номера не дают.
+     */
+    List<Integer> signedIntervals() {
+        List<Integer> signed = new ArrayList<>();
+        for (int index = 0; index < signs.size(); index++) {
+            if (!signs.get(index).blank()) {
+                signed.add(index);
+            }
+        }
+        return signed;
     }
 
     /** Ширина рисунка в пикселях CSS. */
@@ -285,7 +317,9 @@ final class NumberLine {
     private float signsHeight() {
         float tallest = 0;
         for (Sign sign : signs) {
-            tallest = Math.max(tallest, sign.label().height());
+            if (!sign.blank()) {
+                tallest = Math.max(tallest, sign.label().height());
+            }
         }
         return tallest;
     }
@@ -359,6 +393,9 @@ final class NumberLine {
         g.fill(arrow);
 
         for (int index = 0; index < signs.size(); index++) {
+            if (signs.get(index).blank()) {
+                continue;
+            }
             Label sign = signs.get(index).label();
             float left = index == 0 ? 2 : x(index - 1);
             float right = index == points.size() ? end - ARROW : x(index);

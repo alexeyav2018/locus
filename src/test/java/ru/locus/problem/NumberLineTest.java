@@ -69,6 +69,35 @@ class NumberLineTest {
     }
 
     @Test
+    void blankSignLeavesItsIntervalEmpty() throws IOException {
+        NumberLine dotted = NumberLine.parse(java.util.List.of("точка 0 выколота", "точка 1 закрашена", "знаки · - +"), 1);
+        NumberLine underscored = NumberLine.parse(java.util.List.of("точка 0 выколота", "точка 1 закрашена", "знаки _ - +"), 1);
+        assertThat(dotted.signedIntervals()).as("знаки над вторым и третьим интервалами").containsExactly(1, 2);
+        assertThat(underscored.signedIntervals()).containsExactly(1, 2);
+
+        NumberLine full = NumberLine.parse(java.util.List.of("точка 0 выколота", "точка 1 закрашена", "знаки + - +"), 1);
+        assertThat(full.signedIntervals()).containsExactly(0, 1, 2);
+        assertThat(darkPixels(dotted.pdf(false))).as("над пропуском не нарисовано ничего")
+                .isLessThan(darkPixels(full.pdf(false)));
+
+        assertThat(NumberLine.parse(java.util.List.of("точка 0 выколота", "знаки _ _"), 1).signedIntervals())
+                .as("строка из одних пропусков допустима").isEmpty();
+    }
+
+    @Test
+    void blankSignStillCountsTowardsTheNumberOfSigns() {
+        assertThatThrownBy(() -> NumberLine.parse(
+                java.util.List.of("точка -1 закрашена", "точка 0 выколота", "точка 1 закрашена", "знаки _ - +"), 2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Строка 6:")
+                .hasMessageContaining("должно быть 4");
+        assertThatThrownBy(() -> NumberLine.parse(java.util.List.of("точка 0 выколота", "знаки пусто +"), 1))
+                .hasMessageStartingWith("Строка 3:")
+                .hasMessageContaining("«пусто»")
+                .hasMessageContaining("пропуск");
+    }
+
+    @Test
     void labelIsAFormula() {
         NumberLine line = NumberLine.parse(java.util.List.of("точка \\log_2 3 выколота", "точка 1 закрашена"), 1);
         assertThat(line.width()).isPositive();
