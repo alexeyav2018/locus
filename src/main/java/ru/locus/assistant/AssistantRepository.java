@@ -73,6 +73,52 @@ public class AssistantRepository {
     }
 
     /**
+     * Разговор владельца, взятый на запись до конца транзакции, — перед
+     * удалением: Реплика, заводимая в него одновременно, ждёт ключа
+     * и после удаления получает отказ базы (design.md conversation-owns-drafts,
+     * Р4). Чужой и несуществующий — пусто.
+     */
+    public Optional<AssistantConversation> lockConversation(UserId owner, AssistantConversationId id) {
+        return database.sql("""
+                        select id, user_id, session_id, created_at
+                        from assistant_conversation
+                        where user_id = ? and id = ?
+                        for update
+                        """)
+                .params(owner.value(), id.value())
+                .query((rs, rowNum) -> new AssistantConversation(
+                        new AssistantConversationId(rs.getLong("id")),
+                        new UserId(rs.getLong("user_id")),
+                        rs.getString("session_id"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .optional();
+    }
+
+    /** Идёт ли Реплика в Разговоре владельца. */
+    public boolean hasRunningTurn(UserId owner, AssistantConversationId conversation) {
+        return database.sql("""
+                        select exists (select 1 from assistant_turn
+                                       where user_id = ? and conversation_id = ? and state = 'RUNNING')
+                        """)
+                .params(owner.value(), conversation.value())
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Удаляет Разговор владельца; Реплики и ход уходят каскадом. Данные
+     * областей ({@link ConversationContent}) вызывающий убирает раньше:
+     * их ключи на Разговор без каскада. Чужой не трогает.
+     *
+     * @return удалён ли Разговор
+     */
+    public boolean deleteConversation(UserId owner, AssistantConversationId id) {
+        return database.sql("delete from assistant_conversation where user_id = ? and id = ?")
+                .params(owner.value(), id.value())
+                .update() == 1;
+    }
+
+    /**
      * Записывает сеанс Claude Code в Разговор владельца — тот, что процесс
      * назвал первым событием Реплики. Чужой Разговор не трогает.
      */

@@ -460,7 +460,11 @@ public class AssemblyDraftService {
         }
     }
 
-    private void removeAfterCommit(List<String> fileNames) {
+    /**
+     * Сносит файлы рабочей папки после фиксации текущей транзакции, без неё —
+     * сразу; откат оставляет файлы. Строки черновиков удаляет вызывающий.
+     */
+    void removeAfterCommit(List<String> fileNames) {
         if (fileNames.isEmpty()) {
             return;
         }

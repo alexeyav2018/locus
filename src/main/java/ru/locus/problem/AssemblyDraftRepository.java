@@ -179,6 +179,26 @@ public class AssemblyDraftRepository {
                 .list();
     }
 
+    /** Число файлов Разговора владельца; у чужого — ноль. */
+    public int countInConversation(UserId owner, AssistantConversationId conversation) {
+        return database.sql("select count(*) from assembly_draft where user_id = ? and conversation_id = ?")
+                .params(owner.value(), conversation.value())
+                .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * Удаляет все файлы Разговора владельца — с Разговором (ADR-0070) —
+     * и возвращает имена их файлов. Черновики Задачи Разговора, ссылающиеся
+     * на них, вызывающий удаляет раньше. Чужой Разговор не трогает.
+     */
+    public List<String> deleteInConversation(UserId owner, AssistantConversationId conversation) {
+        return database.sql("delete from assembly_draft where user_id = ? and conversation_id = ? returning file_name")
+                .params(owner.value(), conversation.value())
+                .query(String.class)
+                .list();
+    }
+
     private static String placeholders(int count) {
         return String.join(", ", Collections.nCopies(count, "?"));
     }

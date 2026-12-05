@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
@@ -46,6 +49,8 @@ class AssistantConversationsTest extends IntegrationTest {
     private TestAccounts accounts;
     @Autowired
     private TestClock clock;
+    @Autowired
+    private AgentProperties agent;
 
     @AfterEach
     void reset() {
@@ -225,6 +230,62 @@ class AssistantConversationsTest extends IntegrationTest {
 
         service.stop(running.id());
         finished(running);
+    }
+
+    /** Спека assistant-turns, «Сеанс удалённого Разговора». */
+    @Test
+    void deletionForgetsOnlyItsOwnSession() throws IOException {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        LoggedIn.as(teacher);
+        AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ"));
+        AssistantTurn second = finished(service.startTurn(Optional.empty(), "ответ"));
+        String firstSession = session(teacher, first.conversation());
+        String secondSession = session(teacher, second.conversation());
+        assertThat(firstSession).isNotEqualTo(secondSession);
+        assertThat(sessionFiles(teacher, firstSession)).as("двойник пишет сеанс в каталог настроек").isNotEmpty();
+
+        service.deleteConversation(first.conversation());
+
+        assertThat(repository.findConversation(teacher.id(), first.conversation())).isEmpty();
+        assertThat(service.turns(first.conversation())).isEmpty();
+        assertThat(sessionFiles(teacher, firstSession)).isEmpty();
+        assertThat(sessionFiles(teacher, secondSession)).isNotEmpty();
+        AssistantTurn resumed = finished(service.startTurn(Optional.of(second.conversation()), "ответ"));
+        assertThat(resumed.state()).isEqualTo(TurnState.DONE);
+        assertThat(session(teacher, second.conversation())).isEqualTo(secondSession);
+    }
+
+    /** Спека assistant-chat, «Идёт Реплика». */
+    @Test
+    void conversationWithARunningTurnIsNotDeleted() {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        LoggedIn.as(teacher);
+        AssistantTurn running = service.startTurn(Optional.empty(), "зависание");
+
+        assertThatThrownBy(() -> service.deleteConversation(running.conversation()))
+                .isInstanceOf(ConversationBusyException.class)
+                .hasMessageContaining("дождитесь");
+        assertThat(repository.findConversation(teacher.id(), running.conversation())).isPresent();
+
+        service.stop(running.id());
+        finished(running);
+        service.deleteConversation(running.conversation());
+        assertThat(repository.findConversation(teacher.id(), running.conversation())).isEmpty();
+    }
+
+    private String session(TestAccounts.Account owner, AssistantConversationId conversation) {
+        return repository.findConversation(owner.id(), conversation).orElseThrow().session();
+    }
+
+    private List<Path> sessionFiles(TestAccounts.Account owner, String session) throws IOException {
+        Path config = agent.workspaces().toAbsolutePath().normalize()
+                .resolve(Long.toString(owner.id().value())).resolve("config");
+        if (!Files.isDirectory(config)) {
+            return List.of();
+        }
+        try (Stream<Path> paths = Files.walk(config)) {
+            return paths.filter(path -> path.getFileName().toString().startsWith(session)).toList();
+        }
     }
 
     private AssistantTurn finished(AssistantTurn turn) {

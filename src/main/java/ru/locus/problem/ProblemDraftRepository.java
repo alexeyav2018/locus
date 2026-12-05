@@ -157,6 +157,24 @@ public class ProblemDraftRepository {
                 .update() > 0;
     }
 
+    /** Число Черновиков Задачи в Разговоре владельца; у чужого — ноль. */
+    public int countInConversation(UserId owner, AssistantConversationId conversation) {
+        return database.sql("select count(*) from problem_draft where user_id = ? and conversation_id = ?")
+                .params(owner.value(), conversation.value())
+                .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * Удаляет все Черновики Задачи Разговора владельца — с Разговором
+     * (ADR-0070); дочерние уходят каскадом. Чужой Разговор не трогает.
+     */
+    public void deleteInConversation(UserId owner, AssistantConversationId conversation) {
+        database.sql("delete from problem_draft where user_id = ? and conversation_id = ?")
+                .params(owner.value(), conversation.value())
+                .update();
+    }
+
     private static List<Object> writeParams(ProblemDraftContent content, ProblemDraft.Editor editor, Instant now,
                                             UserId owner, ConversationScope scope, ProblemDraftId id,
                                             long version) {
