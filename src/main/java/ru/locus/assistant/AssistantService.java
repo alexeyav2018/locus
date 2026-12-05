@@ -97,8 +97,13 @@ public class AssistantService {
      * по одной на файл, в порядке списка (design.md assistant-multiple-files,
      * Р3); запрос может состоять из одних файлов. Отказы, не требующие
      * файла, — недоступность, пустота, идущая Реплика — проверяются
-     * до приёма: отклонённая Реплика не оставляет черновика. Гонка двух отправок всё же может его оставить — его уберёт
-     * попутная уборка черновиков по сроку.
+     * до приёма: отклонённая Реплика не оставляет черновика.
+     *
+     * <p>Разговор находится или заводится отдельной транзакцией до приёма
+     * файлов: файлы ложатся в него (design.md conversation-owns-drafts, Р3).
+     * Новый Разговор, чья первая Реплика отклонена, остаётся пустым —
+     * в списке его нет, через срок его уберёт уборка Разговоров. Гонка двух
+     * отправок может оставить файлы Разговора — они уйдут вместе с ним.
      *
      * @param conversation Разговор, который Реплика продолжает; пусто — новый Разговор
      * @param files        файлы к запросу в порядке полей; пусто — без файлов
@@ -122,15 +127,20 @@ public class AssistantService {
             throw new IllegalArgumentException("Запрос Помощнику пуст");
         }
         UserId owner = currentUser.id();
+        if (!files.isEmpty() && repository.findRunningTurn(owner).isPresent()) {
+            throw new AssistantBusyException();
+        }
+        AssistantConversationId target = transactions.execute(status -> conversation
+                .map(id -> repository.findConversation(owner, id)
+                        .orElseThrow(() -> new AssistantConversationNotFoundException(id))
+                        .id())
+                .orElseGet(() -> repository.createConversation(owner, clock.instant())));
         if (!files.isEmpty()) {
-            if (repository.findRunningTurn(owner).isPresent()) {
-                throw new AssistantBusyException();
-            }
             TurnAttachments receiver = attachments.getIfUnique();
             if (receiver == null) {
                 throw new IllegalArgumentException("Файлы Помощнику не принимаются");
             }
-            String note = String.join("\n", receiver.attach(files));
+            String note = String.join("\n", receiver.attach(target, files));
             text = text.isEmpty() ? note : text + "\n\n" + note;
         }
         if (text.codePointCount(0, text.length()) > PROMPT_LIMIT) {
@@ -138,13 +148,10 @@ public class AssistantService {
         }
         String request = text;
         TurnRunner.Job job = transactions.execute(status -> {
-            AssistantConversation target = conversation
-                    .map(id -> repository.findConversation(owner, id)
-                            .orElseThrow(() -> new AssistantConversationNotFoundException(id)))
-                    .orElseGet(() -> repository.findConversation(owner,
-                            repository.createConversation(owner, clock.instant())).orElseThrow());
-            AssistantTurnId turn = repository.startTurn(owner, target.id(), request, clock.instant());
-            return new TurnRunner.Job(owner, turn, target.id(), request, target.session());
+            AssistantConversation found = repository.findConversation(owner, target)
+                    .orElseThrow(() -> new AssistantConversationNotFoundException(target));
+            AssistantTurnId turn = repository.startTurn(owner, found.id(), request, clock.instant());
+            return new TurnRunner.Job(owner, turn, found.id(), request, found.session());
         });
         runner.start(job);
         return turn(job.turn());

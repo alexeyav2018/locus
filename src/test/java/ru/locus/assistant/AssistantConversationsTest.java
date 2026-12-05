@@ -137,6 +137,21 @@ class AssistantConversationsTest extends IntegrationTest {
                 + draft.id().value() + " «лист.png», страниц: 1.");
     }
 
+    /** Файл первой Реплики — файл нового Разговора, второй — того же (ADR-0070). */
+    @Test
+    void attachedFilesBelongToTheirConversation() throws IOException {
+        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+
+        AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ",
+                List.of(new TurnAttachment(1, "первый.png", new ByteArrayInputStream(png())))));
+        AssistantTurn second = finished(service.startTurn(Optional.of(first.conversation()), "ответ",
+                List.of(new TurnAttachment(1, "второй.png", new ByteArrayInputStream(png())))));
+
+        assertThat(second.conversation()).isEqualTo(first.conversation());
+        assertThat(drafts.own()).hasSize(2)
+                .allSatisfy(draft -> assertThat(draft.conversation()).contains(first.conversation()));
+    }
+
     /** Сценарии «Два файла» и «Пустое поле между заполненными». */
     @Test
     void severalFilesAreNamedByTheirFieldsInOrder() throws IOException {

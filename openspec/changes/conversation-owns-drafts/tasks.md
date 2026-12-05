@@ -18,8 +18,8 @@
 
 ## 3. Приём файлов в Разговор
 
-- [ ] 3.1 `TurnAttachments.attach(AssistantConversationId, …)`; `AssemblyDraftAttachments` заводит файлы Разговора; `AssistantService.startTurn` находит или заводит Разговор до приёма файлов (Р3)
-- [ ] 3.2 Тесты: файл первой Реплики — в новом Разговоре; файл второй — в том же; отклонённый файл не оставляет черновиков; `mvn clean package` зелёный
+- [x] 3.1 `TurnAttachments.attach(AssistantConversationId, …)`; `AssemblyDraftAttachments` заводит файлы Разговора; `AssistantService.startTurn` находит или заводит Разговор до приёма файлов (Р3)
+- [x] 3.2 Тесты: файл первой Реплики — в новом Разговоре; файл второй — в том же; отклонённый файл не оставляет черновиков; `mvn clean package` зелёный
 
 ## 4. Удаление Разговора
 
