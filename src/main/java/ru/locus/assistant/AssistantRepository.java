@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
@@ -199,6 +200,34 @@ public class AssistantRepository {
                         limit ?
                         """)
                 .params(owner.value(), limit)
+                .query((rs, rowNum) -> new ConversationSummary(
+                        new AssistantConversationId(rs.getLong("id")),
+                        rs.getTimestamp("last_turn_at").toInstant(),
+                        rs.getString("first_prompt")))
+                .list();
+    }
+
+    /**
+     * Сводки названных Разговоров владельца, у которых есть Реплики, — для
+     * списка вычитки (design.md conversation-owns-drafts, Р9). Чужих и пустых
+     * в ответе нет; порядок не задан.
+     */
+    public List<ConversationSummary> summariesOf(UserId owner, Collection<AssistantConversationId> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return database.sql("""
+                        select c.id, max(t.started_at) as last_turn_at,
+                               (select f.prompt from assistant_turn f
+                                where f.user_id = c.user_id and f.conversation_id = c.id
+                                order by f.id limit 1) as first_prompt
+                        from assistant_conversation c
+                        join assistant_turn t on t.conversation_id = c.id and t.user_id = c.user_id
+                        where c.user_id = :owner and c.id in (:ids)
+                        group by c.id, c.user_id
+                        """)
+                .param("owner", owner.value())
+                .param("ids", ids.stream().map(AssistantConversationId::value).toList())
                 .query((rs, rowNum) -> new ConversationSummary(
                         new AssistantConversationId(rs.getLong("id")),
                         rs.getTimestamp("last_turn_at").toInstant(),

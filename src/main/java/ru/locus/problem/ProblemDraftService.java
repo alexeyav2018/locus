@@ -119,6 +119,20 @@ public class ProblemDraftService {
     }
 
     /**
+     * Свои черновики одного Разговора в порядке заведения — отбор списка
+     * вычитки (design.md conversation-owns-drafts, Р9). Чужой
+     * и несуществующий Разговор — пусто, как Разговор без черновиков;
+     * Помощнику, действующему в другом Разговоре, — тоже пусто.
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public List<ProblemDraft> drafts(AssistantConversationId conversation) {
+        if (currentConversation.id().filter(own -> !own.equals(conversation)).isPresent()) {
+            return List.of();
+        }
+        return drafts.findByOwner(currentUser.id(), ConversationScope.of(conversation));
+    }
+
+    /**
      * Сколько своих черновиков во всех Разговорах — для ссылки на очередь
      * вычитки на странице Помощника (по Разговору счёт поведёт
      * {@code assistant-three-panes}).

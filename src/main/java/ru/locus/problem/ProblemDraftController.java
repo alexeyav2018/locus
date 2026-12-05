@@ -4,10 +4,12 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +22,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
 import ru.locus.Addresses;
 import ru.locus.ReturnTo;
+import ru.locus.assistant.AssistantConversationId;
+import ru.locus.assistant.AssistantService;
+import ru.locus.assistant.ConversationSummary;
 import ru.locus.dictionary.CharacteristicId;
 import ru.locus.dictionary.CharacteristicService;
 import ru.locus.dictionary.SolutionMethod;
@@ -49,6 +54,7 @@ import ru.locus.taxonomy.TaxonomyService;
 public class ProblemDraftController {
 
     private static final int TITLE_LENGTH = 80;
+    private static final DateTimeFormatter CONVERSATION_DATE = DateTimeFormatter.ofPattern("dd.MM");
 
     private final ProblemDraftService intake;
     private final AssemblyDraftService assemblyDrafts;
@@ -56,6 +62,7 @@ public class ProblemDraftController {
     private final TaxonomyService taxonomy;
     private final SolutionMethodService methods;
     private final CharacteristicService characteristics;
+    private final AssistantService assistant;
     private final Clock clock;
 
     public ProblemDraftController(ProblemDraftService intake,
@@ -64,6 +71,7 @@ public class ProblemDraftController {
                                   TaxonomyService taxonomy,
                                   SolutionMethodService methods,
                                   CharacteristicService characteristics,
+                                  AssistantService assistant,
                                   Clock clock) {
         this.intake = intake;
         this.assemblyDrafts = assemblyDrafts;
@@ -71,13 +79,19 @@ public class ProblemDraftController {
         this.taxonomy = taxonomy;
         this.methods = methods;
         this.characteristics = characteristics;
+        this.assistant = assistant;
         this.clock = clock;
     }
 
-    /** Свои черновики; открытие списка попутно убирает брошенные (Р4). */
+    /**
+     * Свои черновики всех Разговоров, у каждого — его Разговор ссылкой;
+     * с {@code conversation} — только названного Разговора, чужой даёт пустой
+     * список с той же надписью (design.md conversation-owns-drafts, Р9).
+     */
     @GetMapping(Addresses.PROBLEM_INTAKE)
     public String list(@RequestParam(required = false) Long created,
                        @RequestParam(required = false) Long written,
+                       @RequestParam(required = false) Long conversation,
                        Model model) {
         if (created != null) {
             created(new ProblemId(created)).ifPresent(problem -> model.addAttribute("created", problem));
@@ -85,9 +99,21 @@ public class ProblemDraftController {
         if (written != null) {
             created(new ProblemId(written)).ifPresent(problem -> model.addAttribute("written", problem));
         }
-        model.addAttribute("drafts", intake.drafts().stream()
+        List<ProblemDraft> listed;
+        if (conversation == null) {
+            listed = intake.drafts();
+        } else {
+            listed = conversation > 0
+                    ? intake.drafts(new AssistantConversationId(conversation))
+                    : List.of();
+            model.addAttribute("conversation", conversation);
+        }
+        Map<AssistantConversationId, ConversationSummary> summaries =
+                assistant.summaries(listed.stream().map(ProblemDraft::conversation).toList());
+        model.addAttribute("drafts", listed.stream()
                 .map(draft -> new Listed(draft, local(draft), title(draft.content()),
-                        draft.problem().map(ProblemId::value).orElse(null)))
+                        draft.problem().map(ProblemId::value).orElse(null),
+                        conversationLabel(summaries.get(draft.conversation()))))
                 .toList());
         return "problem/intake-list";
     }
@@ -443,7 +469,21 @@ public class ProblemDraftController {
      * @param problem номер Задачи черновика дораспознавания; {@code null} —
      *                черновик новой Задачи
      */
-    public record Listed(ProblemDraft draft, LocalDateTime changedAt, String title, Long problem) {
+    public record Listed(ProblemDraft draft, LocalDateTime changedAt, String title, Long problem,
+                         String conversation) {
+    }
+
+    /**
+     * Разговор черновика словами: «Разговор 05.12: «разбери лист»» — дата
+     * последней Реплики, как в списке прежних Разговоров, и начало первого
+     * запроса; у Разговора без Реплик — просто «Разговор».
+     */
+    private String conversationLabel(ConversationSummary summary) {
+        if (summary == null) {
+            return "Разговор";
+        }
+        LocalDateTime last = LocalDateTime.ofInstant(summary.lastTurnAt(), clock.getZone());
+        return "Разговор " + CONVERSATION_DATE.format(last) + ": «" + summary.opening() + "»";
     }
 
     /**

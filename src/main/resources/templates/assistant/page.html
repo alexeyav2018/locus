@@ -120,6 +120,25 @@
     </div>
 </form>
 
+<!--/* Удаление показанного Разговора (conversation-owns-drafts, Р8): нет
+       при идущей в нём Реплике; подтверждение и строка блока называют
+       несохранённое. Отказ при идущей Реплике — строкой над блоком: блока
+       тогда нет. Обычный POST — страница Помощника и так открывается
+       полной загрузкой. */-->
+<p class="alert" role="alert" th:if="${deletionError}" th:text="${deletionError}">В разговоре ещё идёт реплика</p>
+<details class="more" th:if="${deletion != null}">
+    <summary>Удалить разговор</summary>
+    <div class="more-body">
+        <p class="hint">Уйдут реплики, ход и сеанс Помощника; Задачи, сохранённые в разговоре, останутся.</p>
+        <p th:text="${deletion}">Удалить разговор? Пропадут несохранённые 2 черновика Задачи и 1 файл. Это действие необратимо.</p>
+        <form method="post" th:attr="data-locus-confirm=${deletion}"
+              th:action="@{/assistant/conversations/{id}/delete(id=${conversation.id.value})}">
+            <button type="submit" class="btn-danger">Удалить разговор</button>
+            <button type="button" data-close>Отмена</button>
+        </form>
+    </div>
+</details>
+
 <details class="more" th:unless="${#lists.isEmpty(conversations)}">
     <summary>Прежние разговоры</summary>
     <div class="more-body">

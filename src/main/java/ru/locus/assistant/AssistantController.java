@@ -44,6 +44,7 @@ import ru.locus.upload.LargeUpload;
 public class AssistantController {
 
     private static final String TURNS = Addresses.ASSISTANT + "/turns";
+    private static final String CONVERSATIONS = Addresses.ASSISTANT + "/conversations";
 
     /** Поля файла формы — {@code file1} … {@code file4}: номер файла — номер поля. */
     private static final int FILE_FIELDS = 4;
@@ -116,6 +117,24 @@ public class AssistantController {
         return "redirect:" + turnAddress(service.turn(turn));
     }
 
+    /**
+     * Удалить свой Разговор (design.md conversation-owns-drafts, Р8) и открыть
+     * страницу без названного — последний из оставшихся. Чужой
+     * и несуществующий — 404; идущая в нём Реплика — та же страница Разговора
+     * с отказом в раскрытом блоке удаления.
+     */
+    @PostMapping(CONVERSATIONS + "/{id}/delete")
+    public String delete(@PathVariable long id, Model model) {
+        Optional<AssistantConversationId> target = named(id);
+        try {
+            service.deleteConversation(target.orElseThrow());
+            return "redirect:" + Addresses.ASSISTANT;
+        } catch (ConversationBusyException refusal) {
+            model.addAttribute("deletionError", refusal.getMessage());
+            return render(target, false, false, model);
+        }
+    }
+
     /** Непустые файлы полей формы по порядку полей; без файлов — пусто. */
     private static List<Numbered> files(HttpServletRequest request) {
         MultipartHttpServletRequest parts = WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
@@ -186,6 +205,11 @@ public class AssistantController {
         // от текущего только якорем, браузер делает прокруткой и страницу
         // не перечитывает (design.md assistant-refresh-anchor, Р1, Р2)
         model.addAttribute("refresh", get && runningHere ? back : null);
+        // Удаление — у показанного Разговора без идущей в нём Реплики; подтверждение
+        // называет, что пропадёт несохранённым (Р8)
+        model.addAttribute("deletion", shown.isPresent() && !runningHere
+                ? confirmation(service.held(shown.get().id()))
+                : null);
         model.addAttribute("elsewhere", running.isPresent() && !runningHere ? turnAddress(running.get()) : null);
         model.addAttribute("conversations", service.conversations().stream()
                 .map(summary -> new EarlierConversation(summary,
@@ -200,6 +224,12 @@ public class AssistantController {
                 turn.answer() == null ? null : AnswerMarkdown.html(turn.answer(), back),
                 service.steps(turn.id()),
                 total(turn));
+    }
+
+    /** Текст подтверждения удаления Разговора: что пропадёт и что это необратимо. */
+    static String confirmation(ConversationContent.Held held) {
+        String lost = held.empty() ? "" : " Пропадут несохранённые " + held.words() + ".";
+        return "Удалить разговор?" + lost + " Это действие необратимо.";
     }
 
     private static String total(AssistantTurn turn) {

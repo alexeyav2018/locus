@@ -626,6 +626,57 @@ class ProblemIntakeScreenTest extends IntegrationTest {
         assertThat(admin.get("/assistant").body()).contains("Вычитать черновики: 1");
     }
 
+    /**
+     * Сценарии «Черновики двух Разговоров», «Отбор по Разговору» и «Чужой
+     * Разговор в параметре» (conversation-owns-drafts, Р9).
+     */
+    @Test
+    void listNamesTheConversationOfEachDraftAndFiltersByIt() throws IOException {
+        AssistantConversationId first = conversations.withTurn(administrator, "разбери первый лист");
+        conversation = first;
+        LoggedIn.inConversation(administrator, first);
+        ProblemDraft firsts = assistantDraft(photo(), photo());
+        AssistantConversationId second = conversations.withTurn(administrator, "разбери второй лист");
+        conversation = second;
+        LoggedIn.inConversation(administrator, second);
+        ProblemDraft seconds = assistantDraft(photo(), photo());
+        Browser admin = browser(administrator);
+
+        String all = admin.get("/problems/intake").body();
+        assertThat(all).contains("draft-" + firsts.id().value()).contains("draft-" + seconds.id().value())
+                .contains("href=\"/assistant?conversation=" + first.value() + "\"")
+                .contains("href=\"/assistant?conversation=" + second.value() + "\"")
+                .contains("«разбери первый лист»")
+                .contains("«разбери второй лист»")
+                .doesNotContain("Все черновики");
+
+        String filtered = admin.get("/problems/intake?conversation=" + first.value()).body();
+        assertThat(filtered).contains("draft-" + firsts.id().value())
+                .doesNotContain("draft-" + seconds.id().value())
+                .contains("Черновики разговора № " + first.value())
+                .contains("Все черновики");
+
+        TestAccounts.Account another = accounts.settled(Role.ADMINISTRATOR);
+        AssistantConversationId empty = conversations.withTurn(another, "пустой разговор");
+        Browser other = browser(another);
+        String foreign = other.get("/problems/intake?conversation=" + first.value()).body();
+        String own = other.get("/problems/intake?conversation=" + empty.value()).body();
+        assertThat(foreign).doesNotContain("draft-" + firsts.id().value())
+                .doesNotContain("разбери первый лист")
+                .contains("Черновики разговора № " + first.value())
+                .contains("Черновиков нет");
+        assertThat(mainOf(own, empty)).as("чужой Разговор неотличим от своего пустого")
+                .isEqualTo(mainOf(foreign, first));
+    }
+
+    /** Основная область страницы списка с номером Разговора отбора, заменённым на «N». */
+    private static String mainOf(String body, AssistantConversationId conversation) {
+        String main = body.substring(body.indexOf("<main"), body.indexOf("</main>"));
+        return main.replace("№ " + conversation.value(), "№ N")
+                .replace("conversation%3D" + conversation.value(), "conversation%3DN")
+                .replace("conversation=" + conversation.value(), "conversation=N");
+    }
+
     /** Номер заведённой Задачи из переадресации на список черновиков. */
     private static ProblemId created(Browser.Page page) {
         java.util.regex.Matcher number = Pattern.compile("created=(\\d+)").matcher(page.location());

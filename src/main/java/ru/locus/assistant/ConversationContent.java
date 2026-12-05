@@ -1,5 +1,8 @@
 package ru.locus.assistant;
 
+import java.util.ArrayList;
+import java.util.List;
+import ru.locus.Counted;
 import ru.locus.user.UserId;
 
 /**
@@ -49,6 +52,21 @@ public interface ConversationContent {
         /** Пропадёт ли хоть что-то. */
         public boolean empty() {
             return drafts == 0 && files == 0;
+        }
+
+        /**
+         * Что пропадёт, словами: «2 черновика Задачи и 1 файл»; пустая строка,
+         * если не пропадёт ничего.
+         */
+        public String words() {
+            List<String> parts = new ArrayList<>();
+            if (drafts > 0) {
+                parts.add(Counted.of(drafts, "черновик Задачи", "черновика Задачи", "черновиков Задачи"));
+            }
+            if (files > 0) {
+                parts.add(Counted.of(files, "файл", "файла", "файлов"));
+            }
+            return String.join(" и ", parts);
         }
     }
 }

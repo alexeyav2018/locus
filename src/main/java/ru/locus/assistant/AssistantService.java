@@ -2,8 +2,12 @@ package ru.locus.assistant;
 
 import java.io.UncheckedIOException;
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -213,6 +217,17 @@ public class AssistantService {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
     public List<ConversationSummary> conversations() {
         return repository.conversationsOf(currentUser.id(), CONVERSATIONS_SHOWN);
+    }
+
+    /**
+     * Сводки названных Разговоров вошедшего учителя — для списка вычитки,
+     * называющего Разговор каждого черновика (design.md
+     * conversation-owns-drafts, Р9). Чужих и Разговоров без Реплик в ответе нет.
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public Map<AssistantConversationId, ConversationSummary> summaries(Collection<AssistantConversationId> ids) {
+        return repository.summariesOf(currentUser.id(), Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(ConversationSummary::id, summary -> summary));
     }
 
     /** Реплики Разговора вошедшего учителя в порядке начала; у чужого — пусто. */
