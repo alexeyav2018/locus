@@ -9,8 +9,12 @@
     Страница, которая перечитывает себя сама, пока идёт работа вне её
     (Реплика Помощника, design.md assistant-chat, Р2), зовёт head с параметром:
         <th:block th:replace="~{fragments/shell :: head(refresh=${refresh})}"/>
-    При истинном значении фрагмент рисует meta refresh на три секунды — без
-    скрипта (ADR-0041). Остальные страницы параметра не передают и не видят.
+    Значение — адрес, который перечитывать, либо null: фрагмент рисует
+    meta refresh на три секунды с этим адресом — без скрипта (ADR-0066).
+    Адрес обязателен: без него браузер перечитал бы текущий адрес, а с
+    якорем (#turn-N) он только прокручивает страницу
+    (design.md assistant-refresh-anchor, Р1). Остальные страницы параметра
+    не передают и не видят.
 
     Шапка делит разделы на «Библиотеку» (общее, под Администратором) и «Кабинет»
     (личное, у каждого Учителя) — той же границей, что проходит по данным
@@ -41,7 +45,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
-    <meta http-equiv="refresh" content="3" th:if="${refresh}">
+    <meta http-equiv="refresh" th:if="${refresh}" th:content="'3; url=' + @{${refresh}}">
     <link rel="stylesheet" th:href="@{/css/locus.css}">
     <link rel="manifest" th:href="@{/manifest.webmanifest}">
     <script th:src="@{/vendor/unpoly/unpoly.min.js}" defer></script>
@@ -180,8 +184,8 @@
 <a th:fragment="raillink(section, href, label, icon)" class="raillink" th:href="@{${href}}"
    th:classappend="${shell.section == section} ? 'is-active'"
    th:attr="aria-current=${shell.section == section} ? 'page',data-section=${section}"
-   th:up-follow="${shell.workspace(section) and !(refresh ?: false)} ? 'true'"
-   th:up-target="${shell.workspace(section) and !(refresh ?: false)} ? 'main'">
+   th:up-follow="${shell.workspace(section) and refresh == null} ? 'true'"
+   th:up-target="${shell.workspace(section) and refresh == null} ? 'main'">
     <svg class="railicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path th:attr="d=${icon}"/></svg>
     <span class="raillabel" th:text="${label}">Задания</span>
 </a>

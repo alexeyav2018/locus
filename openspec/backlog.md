@@ -140,7 +140,7 @@
 | `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | на стенде |
 | `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | на стенде |
 | `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | на стенде |
-| `assistant-refresh-anchor` | Л | — | — | S | нет | не затрагивает | |
+| `assistant-refresh-anchor` | Л | — | — | S | нет | не затрагивает | построено |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки
