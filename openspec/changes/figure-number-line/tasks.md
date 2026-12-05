@@ -68,7 +68,7 @@
 
 ## 4. Документы, версия и приёмка
 
-- [ ] 4.1 `glossary.md`, `architecture.md` — по списку в начале файла
-- [ ] 4.2 `mvn clean package` зелёный
-- [ ] 4.3 Поднять версию в `pom.xml` до 3.43.0 и дописать в
+- [x] 4.1 `glossary.md`, `architecture.md` — по списку в начале файла
+- [x] 4.2 `mvn clean package` зелёный
+- [x] 4.3 Поднять версию в `pom.xml` до 3.43.0 и дописать в
       `CHANGELOG.md` строку из proposal.md, раздел «Версия»
