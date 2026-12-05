@@ -685,58 +685,125 @@
         }
     });
 
-    // 9. Вставка картинки из буфера обмена (assistant-multiple-files, Р5): поля
-    //    <input type=file data-paste-file> с номером в имени и строка сообщения
-    //    data-paste-status. Текст в буфере не трогается — Excel и Word кладут
-    //    рядом с текстом картинку, а вставка текста в запрос важнее. Вид
-    //    картинки не проверяется: отказ по номеру поля даёт сервер.
-    //    Поля ищутся в момент вставки: панель могла смениться после загрузки.
-    var tellPaste = function (text) {
-        var pasteStatus = document.querySelector('[data-paste-status]');
-        if (pasteStatus) {
-            pasteStatus.textContent = text;
+    // 9. Набор вложений Реплики (conversation-files, Р4, Р5): поле
+    //    <input type=file multiple data-attach-files>, список data-attachments
+    //    и строка сообщений data-paste-status рядом с ним. Набор — DataTransfer;
+    //    после каждого изменения он присваивается полю, так что форма
+    //    отправляет то же поле, что и без скрипта. Выбор кнопкой добавляет
+    //    к набору (браузер бы заменил), «×» убирает файл. Без DataTransfer
+    //    (старый браузер) поле остаётся обычным.
+    var attachments = new WeakMap();
+
+    function attachmentPlace(field, selector) {
+        var box = field.closest('fieldset') || field.form || document;
+        return box.querySelector(selector);
+    }
+
+    function tellAttach(field, text) {
+        var status = attachmentPlace(field, '[data-paste-status]');
+        if (status) {
+            status.textContent = text;
         }
-    };
-    document.addEventListener('paste', function (event) {
-        var pasteFields = Array.from(document.querySelectorAll('input[type=file][data-paste-file]'));
-        if (!pasteFields.length) {
+    }
+
+    function showAttachments(field) {
+        var state = attachments.get(field);
+        field.files = state.set.files;
+        var list = attachmentPlace(field, '[data-attachments]');
+        if (!list) {
             return;
         }
-        var data = event.clipboardData;
-        if (!data || Array.from(data.types).indexOf('text/plain') >= 0) {
-            return;
-        }
-        var item = Array.from(data.items).find(function (entry) {
-            return entry.kind === 'file' && entry.type.indexOf('image/') === 0;
+        list.textContent = '';
+        Array.from(state.set.files).forEach(function (file, at) {
+            var item = document.createElement('li');
+            var name = document.createElement('span');
+            name.textContent = file.name;
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Убрать «' + file.name + '»');
+            remove.addEventListener('click', function () {
+                state.set.items.remove(at);
+                showAttachments(field);
+                tellAttach(field, file.name + ' — убран из файлов запроса.');
+            });
+            item.appendChild(name);
+            item.appendChild(remove);
+            list.appendChild(item);
         });
-        var blob = item && item.getAsFile();
-        if (!blob) {
+    }
+
+    function addAttachments(field, files) {
+        var state = attachments.get(field);
+        files.forEach(function (file) {
+            state.set.items.add(file);
+        });
+        showAttachments(field);
+    }
+
+    onEach('input[type=file][data-attach-files]', function (field) {
+        var set;
+        try {
+            set = new DataTransfer();
+        } catch (ignored) {
+            return;
+        }
+        attachments.set(field, {set: set, pasted: 0});
+        // Файлы, выбранные до загрузки скрипта, — тоже в набор.
+        addAttachments(field, Array.from(field.files));
+        field.addEventListener('change', function () {
+            // Присвоение field.files события change не шлёт: здесь — только выбор кнопкой.
+            addAttachments(field, Array.from(field.files));
+        });
+    });
+
+    //    Ctrl+V в любом месте страницы кладёт файлы буфера в набор: картинка —
+    //    «Вставка N.<расш.>» (N — номер вставки на странице), скопированный
+    //    файл — своим именем. Вставка в редактируемое поле при тексте в буфере
+    //    не трогается: Excel и Word кладут рядом с текстом картинку, а вставка
+    //    текста в запрос важнее. Вид файла не проверяется: отказ даёт сервер.
+    //    Поле ищется в момент вставки: панель могла смениться после загрузки.
+    function editable(target) {
+        return !!(target && target.closest
+            && target.closest('textarea, input, [contenteditable]:not([contenteditable=false])'));
+    }
+
+    document.addEventListener('paste', function (event) {
+        var field = Array.from(document.querySelectorAll('input[type=file][data-attach-files]'))
+            .find(function (input) {
+                return attachments.has(input);
+            });
+        var data = event.clipboardData;
+        if (!field || !data) {
+            return;
+        }
+        if (editable(event.target) && Array.from(data.types).indexOf('text/plain') >= 0) {
+            return;
+        }
+        var state = attachments.get(field);
+        var files = Array.from(data.items).filter(function (entry) {
+            return entry.kind === 'file';
+        }).map(function (entry) {
+            var blob = entry.getAsFile();
+            if (!blob) {
+                return null;
+            }
+            if (entry.type.indexOf('image/') !== 0) {
+                return blob;
+            }
+            state.pasted += 1;
+            var subtype = entry.type.split('/')[1];
+            var name = 'Вставка ' + state.pasted + '.' + (subtype === 'jpeg' ? 'jpg' : subtype);
+            return new File([blob], name, {type: entry.type});
+        }).filter(Boolean);
+        if (!files.length) {
             return;
         }
         event.preventDefault();
-        var field = pasteFields.find(function (input) {
-            return input.files.length === 0;
-        });
-        if (!field) {
-            tellPaste('Свободного поля нет: очистите одно из полей файла.');
-            return;
-        }
-        var number = field.name.replace(/\D/g, '');
-        var subtype = item.type.split('/')[1];
-        var name = 'Вставка ' + number + '.' + (subtype === 'jpeg' ? 'jpg' : subtype);
-        try {
-            var transfer = new DataTransfer();
-            transfer.items.add(new File([blob], name, {type: item.type}));
-            field.files = transfer.files;
-        } catch (ignored) {
-            // Старый браузер не даёт собрать список файлов: остаётся кнопка.
-        }
-        if (field.files.length === 0) {
-            tellPaste('Вставить не удалось: выберите файл кнопкой «Файл ' + number + '».');
-            return;
-        }
-        field.dispatchEvent(new Event('change', {bubbles: true}));
-        tellPaste(name + ' — в поле «Файл ' + number + '».');
+        addAttachments(field, files);
+        tellAttach(field, files.map(function (file) {
+            return file.name;
+        }).join(', ') + ' — в файлах запроса.');
     });
 
     // 10. Счётчик отмеченного (tablet-search-issue, Р2): <p data-picked="issue">

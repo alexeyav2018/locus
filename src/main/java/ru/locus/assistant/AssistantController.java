@@ -46,8 +46,8 @@ public class AssistantController {
     private static final String TURNS = Addresses.ASSISTANT + "/turns";
     private static final String CONVERSATIONS = Addresses.ASSISTANT + "/conversations";
 
-    /** Поля файла формы — {@code file1} … {@code file4}: номер файла — номер поля. */
-    private static final int FILE_FIELDS = 4;
+    /** Поле файлов формы: одно, с выбором нескольких файлов (design.md conversation-files, Р3). */
+    private static final String FILES = "files";
 
     private final AssistantService service;
     private final Clock clock;
@@ -81,10 +81,9 @@ public class AssistantController {
 
     /**
      * Начать Реплику в показанном Разговоре, а без него — в новом. Файлы
-     * полей {@code file1} … {@code file4} принимает сервис через
-     * {@link TurnAttachments}: номер файла — номер поля, пустое поле
-     * пропускается, и номера остальных не сдвигаются (design.md
-     * assistant-multiple-files, Р1). Предел загрузки — инструмента
+     * поля {@code files} принимает сервис через {@link TurnAttachments}
+     * в порядке, в каком их прислала страница; номер в Разговоре им выдаёт
+     * приём (design.md conversation-files, Р1, Р3). Предел загрузки — инструмента
      * черновиков, а не общий: PDF сборника весит десятки мегабайт
      * ({@link LargeUpload}). Запрос сверх него сюда не доходит — его
      * отклоняет {@link TooLargeTurnRefusal}.
@@ -135,35 +134,29 @@ public class AssistantController {
         }
     }
 
-    /** Непустые файлы полей формы по порядку полей; без файлов — пусто. */
-    private static List<Numbered> files(HttpServletRequest request) {
+    /**
+     * Непустые файлы поля {@code files} в порядке, в каком их прислала
+     * страница; без файлов — пусто. Пустую часть браузер шлёт при пустом
+     * поле — она отбрасывается (design.md conversation-files, Р3).
+     */
+    private static List<MultipartFile> files(HttpServletRequest request) {
         MultipartHttpServletRequest parts = WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
-        List<Numbered> files = new ArrayList<>();
         if (parts == null) {
-            return files;
+            return List.of();
         }
-        for (int number = 1; number <= FILE_FIELDS; number++) {
-            MultipartFile file = parts.getFile("file" + number);
-            if (file != null && !file.isEmpty()) {
-                files.add(new Numbered(number, file));
-            }
-        }
-        return files;
-    }
-
-    private record Numbered(int number, MultipartFile file) {
+        return parts.getFiles(FILES).stream().filter(file -> !file.isEmpty()).toList();
     }
 
     /** Потоки открываются все до вызова сервиса и закрываются все, что бы ни случилось. */
     private AssistantTurn startWithFiles(Optional<AssistantConversationId> target, String prompt,
-                                         List<Numbered> files) {
+                                         List<MultipartFile> files) {
         List<InputStream> opened = new ArrayList<>();
         try {
             List<TurnAttachment> attachments = new ArrayList<>();
-            for (Numbered numbered : files) {
-                InputStream content = numbered.file().getInputStream();
+            for (MultipartFile file : files) {
+                InputStream content = file.getInputStream();
                 opened.add(content);
-                attachments.add(new TurnAttachment(numbered.file().getOriginalFilename(), content));
+                attachments.add(new TurnAttachment(file.getOriginalFilename(), content));
             }
             return service.startTurn(target, prompt, attachments);
         } catch (IOException e) {

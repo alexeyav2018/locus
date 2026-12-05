@@ -14,10 +14,14 @@
         Ответ Помощника — готовый HTML от AnswerMarkdown (Р7): единственное
         место th:utext на странице. Тон значка, время и итог готовит Java.
 
-        Файлы к запросу — четыре поля file1…file4 у Администратора
-        (design.md assistant-multiple-files, Р1): номер файла — номер поля.
-        Признак data-paste-file отдаёт поле вставке из буфера (locus.js),
-        строка data-paste-status — её сообщениям (Р5). Разговор — в адресе
+        Файлы к запросу — одно поле files с выбором нескольких файлов
+        у Администратора (design.md conversation-files, Р3); номер файла
+        в Разговоре выдаёт приём. Со скриптом поле data-attach-files держит
+        набор вложений (locus.js, Р4): выбор кнопкой добавляет к набору,
+        список data-attachments показывает его с кнопкой «×» у каждого
+        файла, вставка из буфера в любом месте страницы кладёт туда же (Р5),
+        строка data-paste-status — для сообщений. Без скрипта списка нет,
+        поле работает как обычное multiple. Разговор — в адресе
         действия, а не скрытым полем: тело сверх предела не разбирается,
         и отказ по пределу берёт Разговор из адреса (Р4).
     */-->
@@ -91,8 +95,8 @@
 
 <div class="empty" th:if="${availability.available and conversation == null and running == null}">
     <p>Напишите, что сделать, — например, «найди задачи на теорему Виета»<th:block
-            th:if="${shell.administrator}">; снимки листа или PDF — до четырёх файлов
-            полями ниже или вставкой из буфера обмена</th:block>.</p>
+            th:if="${shell.administrator}">; снимки листа или PDF — сколько угодно
+            файлов полем ниже или вставкой из буфера обмена</th:block>.</p>
 </div>
 
 <p class="alert alert--notice" role="status" th:if="${elsewhere != null}">
@@ -109,10 +113,11 @@
     </label>
     <fieldset class="turn-files" th:if="${shell.administrator}">
         <legend>Снимки листа или PDF</legend>
-        <label th:each="number : ${#numbers.sequence(1, 4)}"><span th:text="'Файл ' + ${number}">Файл 1</span>
-            <input type="file" th:name="'file' + ${number}" accept="image/jpeg,image/png,application/pdf"
-                   data-paste-file>
+        <label>Файлы
+            <input type="file" name="files" multiple accept="image/jpeg,image/png,application/pdf"
+                   data-attach-files>
         </label>
+        <ul class="attachments" data-attachments></ul>
         <p class="muted small" data-paste-status role="status"></p>
     </fieldset>
     <div class="form-actions">
