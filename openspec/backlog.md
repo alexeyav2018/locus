@@ -125,7 +125,7 @@
 | `foreign-object-card` | Т | — | — | M | нет | общее и личное | ✅ |
 | `library-not-found-404` | Т | — | — | S | нет | общее | ✅ |
 | `playwright-image-offline` | Т | — | — | S | нет | не затрагивает | ✅ |
-| `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | построено |
+| `backfill-skill` | Д | `intake-skill` | — | S | нет | общее | на стенде |
 | `tablet-prototype` | — | — | — | S | нет | не затрагивает | ✅ |
 | `tablet-shell` | — | `tablet-prototype` | — | L | нет | не затрагивает | ✅ |
 | `manifest-png-icons` | Т | — | — | XS | нет | не затрагивает | ✅ |
@@ -137,8 +137,8 @@
 | `command-palette` | — | `tablet-shell` | — | M | нет | общее и личное | ✅ |
 | `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | ✅ |
 | `mastery-judged-only` | — | — | — | S | нет | личное | ✅ |
-| `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | построено |
-| `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | построено |
+| `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | на стенде |
+| `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | на стенде |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки
