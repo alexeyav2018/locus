@@ -48,15 +48,16 @@ public class AssemblyDraftTools implements Tools {
 
     private Tool listDrafts() {
         return new Tool("list_assembly_drafts",
-                "Черновики сборки вызывающего (только Администратор) в порядке загрузки: "
-                        + "идентификатор, имя исходника, вид (IMAGE — картинка, PDF — сборник) "
-                        + "и число страниц. Черновик — снимок листа или PDF, загруженный на странице "
-                        + "Локуса; из его страниц и кусков собираются PDF Задачи в create_problem. "
-                        + "Чужих черновиков в списке нет.",
+                "Файлы этого Разговора — Черновики сборки вызывающего (только Администратор) — "
+                        + "в порядке номеров: номер файла в Разговоре (number: «Файл N» — сквозной, "
+                        + "как его называет учитель в любой реплике), идентификатор черновика, имя исходника, "
+                        + "вид (IMAGE — картинка, PDF — сборник) и число страниц. Файл — снимок листа или PDF, "
+                        + "приложенный учителем к реплике; из его страниц и кусков собираются PDF Задачи "
+                        + "в create_problem. Чужих файлов и файлов других Разговоров в списке нет.",
                 Schema.object().build(),
                 arguments -> ToolResult.json(drafts.own().stream()
-                        .map(draft -> new Entry(draft.id().value(), draft.originalName(),
-                                draft.kind().name(), draft.pageCount()))
+                        .map(draft -> new Entry(draft.number().orElse(null), draft.id().value(),
+                                draft.originalName(), draft.kind().name(), draft.pageCount()))
                         .toList()));
     }
 
@@ -121,7 +122,11 @@ public class AssemblyDraftTools implements Tools {
                 frame.requireDouble("width"), frame.requireDouble("height"));
     }
 
-    /** Черновик для модели: идентификатор, имя исходника, вид и число страниц. */
-    public record Entry(long id, String name, String kind, int pages) {
+    /**
+     * Файл Разговора для модели: номер в Разговоре («Файл N», design.md
+     * conversation-files, Р6), идентификатор черновика, имя исходника, вид
+     * и число страниц.
+     */
+    public record Entry(Integer number, long id, String name, String kind, int pages) {
     }
 }

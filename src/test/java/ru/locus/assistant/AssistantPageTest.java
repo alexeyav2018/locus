@@ -379,23 +379,7 @@ class AssistantPageTest extends IntegrationTest {
         assertThat(one).isPositive().isLessThan(two);
     }
 
-    /** Сценарий «Пустое поле между заполненными»: номера не сдвигаются. */
-    @Test
-    void emptyFieldKeepsTheNumbersOfOthers() throws IOException {
-        Browser browser = loggedIn(port, accounts.settled(Role.ADMINISTRATOR));
-
-        Browser.Page sent = browser.postMultipart(TURNS, Map.of("prompt", "ответ: что на листе?"),
-                List.of(new Browser.FilePart("file1", "условия.jpg", "image/jpeg", jpeg()),
-                        new Browser.FilePart("file2", "", "application/octet-stream", new byte[0]),
-                        new Browser.FilePart("file3", "решения.jpg", "image/jpeg", jpeg())));
-        String page = finished(browser, turn(sent));
-
-        assertThat(page).contains("Файл 1: загружен черновик сборки").contains("«условия.jpg»")
-                .contains("Файл 3: загружен черновик сборки").contains("«решения.jpg»")
-                .doesNotContain("Файл 2:");
-    }
-
-    /** Сценарий «Неподходящий файл»: отказ называет поле, черновиков нет, текст на месте. */
+    /** Сценарий «Неподходящий файл»: отказ называет файл, черновиков нет, текст на месте. */
     @Test
     void unsuitableFileRefusesTheWholeRequest() throws IOException {
         TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
@@ -407,7 +391,7 @@ class AssistantPageTest extends IntegrationTest {
                                 "не картинка".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
 
         assertThat(refused.status()).isEqualTo(200);
-        assertThat(refused.body()).contains("Файл 2: ").contains("«заметки.txt»")
+        assertThat(refused.body()).contains("Файл «заметки.txt» не подходит")
                 .contains("разбери лист двумя кадрами")
                 .doesNotContain("id=\"turn-");
         LoggedIn.as(administrator);

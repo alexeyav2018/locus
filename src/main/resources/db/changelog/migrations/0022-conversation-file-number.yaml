@@ -1,0 +1,43 @@
+# Номер файла в Разговоре (conversation-files, design.md Р1).
+#
+# Файл Разговора получает сквозной номер «Файл 1, 2, 3…» при заведении:
+# следующий — max + 1 по Разговору. Номер не переиспользуется, потому что
+# файл Разговора по отдельности не удаляется (ADR-0070): строки уходят только
+# все вместе с Разговором. Появится удаление отдельного файла — правило
+# max + 1 придётся пересмотреть.
+#
+# Уникальность в Разговоре ловит гонку двух отправок в один Разговор: вторая
+# получает отказ базы, а не повтор номера. У черновика формы Задачи номера
+# нет — и Разговора нет.
+databaseChangeLog:
+  - changeSet:
+      id: 0022-conversation-file-number
+      author: locus
+      comment: Сквозной номер файла в Разговоре; у черновика формы пусто
+      changes:
+        - addColumn:
+            tableName: assembly_draft
+            columns:
+              - column:
+                  name: conversation_number
+                  type: INTEGER
+                  remarks: >-
+                    Номер файла в Разговоре, от единицы, max + 1 при заведении; не переиспользуется,
+                    потому что файл Разговора удаляется только с Разговором. Пусто — черновик формы
+        - sql:
+            comment: Существующим файлам Разговора — номера по порядку заведения
+            sql: >-
+              update assembly_draft d
+              set conversation_number = n.number
+              from (select id, row_number() over (partition by conversation_id order by id) as number
+                    from assembly_draft where conversation_id is not null) n
+              where d.id = n.id
+        - addUniqueConstraint:
+            tableName: assembly_draft
+            columnNames: conversation_id, conversation_number
+            constraintName: uq_assembly_draft_conversation_number
+        - sql:
+            comment: Номер есть ровно у файла Разговора
+            sql: >-
+              alter table assembly_draft add constraint ck_assembly_draft_conversation_number
+              check ((conversation_id is null) = (conversation_number is null))

@@ -163,7 +163,7 @@ public class AssistantController {
             for (Numbered numbered : files) {
                 InputStream content = numbered.file().getInputStream();
                 opened.add(content);
-                attachments.add(new TurnAttachment(numbered.number(), numbered.file().getOriginalFilename(), content));
+                attachments.add(new TurnAttachment(numbered.file().getOriginalFilename(), content));
             }
             return service.startTurn(target, prompt, attachments);
         } catch (IOException e) {

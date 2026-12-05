@@ -52,7 +52,7 @@ public class AssemblyDraftRepository {
     private static final String FORM_ONLY = " and conversation_id is null";
 
     private static final String COLUMNS =
-            "id, user_id, conversation_id, original_name, kind, content_type, page_count, file_name, created_at";
+            "id, user_id, conversation_id, conversation_number, original_name, kind, content_type, page_count, file_name, created_at";
 
     private final JdbcClient database;
 
@@ -65,6 +65,12 @@ public class AssemblyDraftRepository {
      * {@code conversation} — Разговор файла либо {@code null} у черновика
      * формы; чужой Разговор база не примет — ключ на Разговор составной
      * с владельцем.
+     *
+     * <p>Файл Разговора получает номер {@code max + 1} по Разговору
+     * (design.md conversation-files, Р1): файлы одного запроса, заведённые
+     * в одной транзакции подряд, — номера подряд. Номер не переиспользуется,
+     * потому что файл Разговора по отдельности не удаляется (ADR-0070).
+     * Гонку двух отправок ловит уникальность номера в Разговоре.
      */
     public AssemblyDraftId create(UserId owner,
                                   AssistantConversationId conversation,
@@ -74,14 +80,30 @@ public class AssemblyDraftRepository {
                                   int pageCount,
                                   String fileName,
                                   Instant createdAt) {
+        if (conversation == null) {
+            Long id = database.sql("""
+                            insert into assembly_draft
+                                (user_id, original_name, kind, content_type, page_count, file_name, created_at)
+                            values (?, ?, ?, ?, ?, ?, ?)
+                            returning id
+                            """)
+                    .params(owner.value(), originalName, kind.name(), contentType, pageCount, fileName,
+                            Timestamp.from(createdAt))
+                    .query(Long.class)
+                    .single();
+            return new AssemblyDraftId(id);
+        }
         Long id = database.sql("""
                         insert into assembly_draft
-                            (user_id, conversation_id, original_name, kind, content_type, page_count, file_name,
-                             created_at)
-                        values (?, ?, ?, ?, ?, ?, ?, ?)
+                            (user_id, conversation_id, conversation_number, original_name, kind, content_type,
+                             page_count, file_name, created_at)
+                        values (?, ?,
+                                (select coalesce(max(conversation_number), 0) + 1 from assembly_draft
+                                 where user_id = ? and conversation_id = ?),
+                                ?, ?, ?, ?, ?, ?)
                         returning id
                         """)
-                .params(owner.value(), conversation == null ? null : conversation.value(), originalName,
+                .params(owner.value(), conversation.value(), owner.value(), conversation.value(), originalName,
                         kind.name(), contentType, pageCount, fileName, Timestamp.from(createdAt))
                 .query(Long.class)
                 .single();
@@ -209,6 +231,7 @@ public class AssemblyDraftRepository {
                 new AssemblyDraftId(rs.getLong("id")),
                 new UserId(rs.getLong("user_id")),
                 Optional.ofNullable(conversation).map(AssistantConversationId::new),
+                Optional.ofNullable(rs.getObject("conversation_number", Integer.class)),
                 rs.getString("original_name"),
                 AssemblyDraft.Kind.valueOf(rs.getString("kind")),
                 rs.getString("content_type"),
