@@ -10,8 +10,7 @@
         "start-mcp-server",
         "--context",
         "ide-assistant",
-        "--project",
-        "/home/vorotovalexey/projects/locus"
+        "--project-from-cwd"
       ],
       "env": {}
     },
