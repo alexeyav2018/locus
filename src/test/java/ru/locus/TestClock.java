@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
@@ -19,12 +20,20 @@ import org.springframework.stereotype.Component;
  * Сдвиг — состояние, общее для всех тестов прогона, поэтому поставивший его
  * тест обязан снять его в {@code @AfterEach}: забытый сдвиг тихо сделает
  * несданными Задания соседнего теста.
+ *
+ * Зона — та же настройка {@code locus.time-zone}, что у часов приложения,
+ * а не системная: иначе тесты проверяли бы зону, которой в приложении нет
+ * (design.md display-time-zone, Р2).
  */
 @Component
 @Primary
 public class TestClock extends Clock {
 
-    private final Clock system = Clock.systemDefaultZone();
+    private final Clock system;
+
+    public TestClock(@Value("${locus.time-zone}") ZoneId zone) {
+        this.system = Clock.system(zone);
+    }
 
     private volatile Duration shift = Duration.ZERO;
 
@@ -45,7 +54,7 @@ public class TestClock extends Clock {
 
     @Override
     public Clock withZone(ZoneId zone) {
-        throw new UnsupportedOperationException("Тестовые часы живут в системной зоне");
+        throw new UnsupportedOperationException("Тестовые часы живут в зоне настройки");
     }
 
     @Override

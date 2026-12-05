@@ -1,6 +1,8 @@
 package ru.locus;
 
 import java.time.Clock;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,17 +17,21 @@ import org.springframework.context.annotation.Configuration;
  * меняет состояние без единого действия» должен уметь сдвинуть часы,
  * а {@code now()} без аргумента сдвинуть нечем.
  *
- * Зона — системная, а не UTC: «сегодня» здесь — календарная дата учителя,
- * а не момент. Часы хранилища файлов ({@code FileStorageConfiguration},
- * {@code Clock.systemUTC()}) намеренно не трогаются: там срок жизни ссылки —
- * момент, и зона ему безразлична; вторые часы на границе суток разошлись бы
- * с первыми ровно там, где для срока Задания это важно.
+ * Зона — из настройки {@code locus.time-zone}, а не системная и не UTC:
+ * «сегодня» здесь — календарная дата учителя, а не момент, и в той же зоне
+ * показываются моменты (время Реплики, правка Черновика). Пояс сервера
+ * учителю ничего не говорит — стенд может стоять в другом
+ * (design.md display-time-zone, Р1). Часы хранилища файлов
+ * ({@code FileStorageConfiguration}, {@code Clock.systemUTC()}) намеренно
+ * не трогаются: там срок жизни ссылки — момент, и зона ему безразлична;
+ * вторые часы на границе суток разошлись бы с первыми ровно там, где для
+ * срока Задания это важно.
  */
 @Configuration
 public class TimeConfiguration {
 
     @Bean
-    public Clock clock() {
-        return Clock.systemDefaultZone();
+    public Clock clock(@Value("${locus.time-zone}") ZoneId zone) {
+        return Clock.system(zone);
     }
 }
