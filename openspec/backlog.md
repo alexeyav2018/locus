@@ -147,7 +147,7 @@
 | `turn-limits-whole-document` | — | — | — | S | нет | не затрагивает | на стенде |
 | `serena-guard` | Т | — | — | M | нет | не затрагивает | ✅ |
 | `serena-guard-measure` | Т | `serena-guard` | — | XS | нет | не затрагивает | ждёт условия |
-| `claude-md-slim` | Т | `serena-guard` | — | M | нет | не затрагивает | |
+| `claude-md-slim` | Т | `serena-guard` | — | M | нет | не затрагивает | ✅ |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
 | `conversation-owns-drafts` | — | — | — | L | **да** | личное | ✅ |
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | |
@@ -4710,6 +4710,8 @@ serena. Замер скриптом изменения около 13.12.2026: se
 ---
 
 ### `claude-md-slim` · Т · M · не ломает
+
+> ✅ Выполнено 06.12.2026. Change: [2026-12-06-claude-md-slim](changes/archive/2026-12-06-claude-md-slim/). `CLAUDE.md` — 296 строк и ~27 КБ вместо 1117 и ~118 КБ; история «Затем…» дословно в `openspec/history.md`, абзацы архивации дописываются туда (руководство `archive` в `openspec/config.yaml`); сводка решений сокращена до сквозных.
 
 **Симптом.** `CLAUDE.md` — ~1100 строк и ~118 КБ, и каждая сессия Claude
 Code получает его целиком. Около 740 строк сверху — история построенного
