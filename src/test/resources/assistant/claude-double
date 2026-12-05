@@ -69,6 +69,14 @@ case "$word" in
     # иначе осиротевший sleep держал бы stdout открытым
     exec sleep 600
     ;;
+  медленно)
+    # ответ позже первого показа страницы и раньше предела времени тестов (3 с):
+    # виден, только если страница перечитала себя (design.md assistant-refresh-anchor, Р3)
+    emit init
+    sleep 2
+    emit answer-text
+    emit result-success
+    ;;
   падение)
     echo "двойник: падение по запросу" >&2
     exit 3

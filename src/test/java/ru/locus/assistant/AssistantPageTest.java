@@ -179,6 +179,8 @@ class AssistantPageTest extends IntegrationTest {
 
         String page = browser.get(running.page()).body();
         assertThat(page).contains(REFRESH).contains("работаю").contains("Остановить").doesNotContain(FORM);
+        assertThat(page).as("самообновление идёт на Разговор без якоря Реплики (assistant-refresh-anchor, Р1)")
+                .contains("content=\"3; url=" + running.page() + "\"");
         assertThat(page).as("при самообновлении пункты полосы — обычные ссылки (tablet-rest, Р5)")
                 .contains("class=\"rail\"").doesNotContain("up-follow");
 

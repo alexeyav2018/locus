@@ -182,7 +182,10 @@ public class AssistantController {
                 .map(conversation -> service.turns(conversation.id()).stream().map(turn -> view(turn, back)).toList())
                 .orElse(List.of()));
         model.addAttribute("running", running.orElse(null));
-        model.addAttribute("refresh", get && runningHere);
+        // Адрес самообновления — Разговор без якоря: переход на адрес, отличный
+        // от текущего только якорем, браузер делает прокруткой и страницу
+        // не перечитывает (design.md assistant-refresh-anchor, Р1, Р2)
+        model.addAttribute("refresh", get && runningHere ? back : null);
         model.addAttribute("elsewhere", running.isPresent() && !runningHere ? turnAddress(running.get()) : null);
         model.addAttribute("conversations", service.conversations().stream()
                 .map(summary -> new EarlierConversation(summary,
