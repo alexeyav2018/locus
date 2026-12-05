@@ -144,7 +144,7 @@
 | `display-time-zone` | Т | — | — | S | нет | не затрагивает | на стенде |
 | `numberline-blank-sign` | Б | — | — | XS | нет | общее | построено |
 | `latex-collection-check` | Т | — | — | XS | нет | общее | ✅ |
-| `turn-limits-whole-document` | — | — | — | S | нет | не затрагивает | |
+| `turn-limits-whole-document` | — | — | — | S | нет | не затрагивает | построено |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 

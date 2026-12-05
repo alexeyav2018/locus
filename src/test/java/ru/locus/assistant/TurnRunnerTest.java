@@ -219,7 +219,7 @@ class TurnRunnerTest extends IntegrationTest {
 
         List<String> arguments = arguments(teacher);
         assertThat(arguments).containsSubsequence("-p", "--output-format", "stream-json", "--verbose",
-                "--max-turns", "10", "--tools", "", "--allowedTools", "mcp__locus__*");
+                "--max-turns", "100", "--tools", "", "--allowedTools", "mcp__locus__*");
         assertThat(arguments).noneMatch(argument -> argument.contains("Дроби"));
         assertThat(record(teacher)).endsWith("prompt:\nответ: что в Теме «Дроби»?\n");
         assertThat(value(teacher, "mcp")).isEqualTo("http://127.0.0.1:" + port + Addresses.MCP);
