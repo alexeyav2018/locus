@@ -38,3 +38,7 @@ img.display {
     display: block;
     margin: 0.4em auto;
 }
+img.figure {
+    display: block;
+    margin: 0.5em auto;
+}

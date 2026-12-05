@@ -1,0 +1,252 @@
+package ru.locus.problem;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * Блок числовой прямой в Тексте Задачи (figure-number-line, ADR-0069):
+ * рисунок вектором, отказ со строкой текста, пометки сомнительного.
+ */
+class NumberLineTest {
+
+    /** Решение задачи 2 листа «Показательные и логарифмические неравенства». */
+    private static final String TASK_2 = """
+            Отметим точки на прямой:
+
+            ```numberline
+            точка -3 закрашена
+            точка -2 выколота
+            точка 0 выколота
+            точка 1 выколота
+            знаки - + - - +
+            штриховка до -3
+            штриховка от -2 до 0
+            ```
+
+            Ответ: $x \\in (-\\infty; -3] \\cup (-2; 0)$.
+            """;
+
+    @Test
+    void lineOfTask2IsAVectorDrawingNotItsText() throws IOException {
+        byte[] pdf = ProblemTextRendering.render(TASK_2);
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDResources resources = document.getPage(0).getResources();
+            assertThat(imagesIn(resources)).as("растровых картинок нет").isZero();
+            assertThat(formsIn(resources)).as("рисунок и формула — формы").isGreaterThanOrEqualTo(2);
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Отметим точки на прямой", "Ответ");
+            assertThat(text).as("строки блока не выведены текстом")
+                    .doesNotContain("закрашена", "штриховка", "numberline");
+        }
+        Path out = Path.of("target", "figure-number-line");
+        Files.createDirectories(out);
+        Files.write(out.resolve("task-2.pdf"), pdf);
+    }
+
+    @Test
+    void figureDrawsSomethingDark() throws IOException {
+        int plain = darkPixels(ProblemTextRendering.render("Отметим точки на прямой:"));
+        int drawn = darkPixels(ProblemTextRendering.render(TASK_2));
+        assertThat(drawn).isGreaterThan(plain + 300);
+    }
+
+    @Test
+    void labelIsAFormula() {
+        NumberLine line = NumberLine.parse(java.util.List.of("точка \\log_2 3 выколота", "точка 1 закрашена"), 1);
+        assertThat(line.width()).isPositive();
+        assertThatThrownBy(() -> NumberLine.parse(java.util.List.of("точка \\foo выколота"), 4))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Строка 5:")
+                .hasMessageContaining("\\foo");
+    }
+
+    @Test
+    void pointsStandInTheOrderOfLinesNotByValue() {
+        byte[] pdf = ProblemTextRendering.render("""
+                ```numberline
+                точка 5 закрашена
+                точка 1 закрашена
+                ```
+                """);
+        assertThat(pdf).isNotEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            опечатка в слове          | точка 2 закршена           | 5 | закрашена
+            точка без вида            | точка 2                    | 5 | вид
+            точка без метки           | точка выколота             | 5 | без метки
+            неизвестное слово         | отрезок 1 2                | 5 | неизвестное слово
+            знак не плюс и не минус   | знаки + * + +              | 5 | «*»
+            знаков не хватает         | знаки + -                  | 5 | должно быть 4
+            штриховка от чужой точки  | штриховка от 2 до 1        | 5 | «2»
+            штриховка без границ      | штриховка                  | 5 | без границ
+            штриховка справа налево   | штриховка от 1 до -3       | 5 | от правой
+            повтор точки              | точка -3 выколота          | 5 | уже есть
+            """)
+    void unreadableLineIsRefusedNamingIt(String name, String line, int number, String reason) {
+        String text = """
+                Решение.
+
+                ```numberline
+                точка -3 закрашена
+                %s
+                точка 0 выколота
+                точка 1 выколота
+                ```
+                """.formatted(line);
+        assertThatThrownBy(() -> ProblemTextRendering.render(text))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Строка " + number + ":")
+                .hasMessageContaining(reason);
+    }
+
+    @Test
+    void lineNumberCountsLinesOfTextAboveTheBlockIncludingDisplayFormulas() {
+        String text = """
+                $$
+                \\frac{1}{2}
+                $$
+
+                ```numberline
+                точка 1 закршена
+                ```
+                """;
+        assertThatThrownBy(() -> ProblemTextRendering.render(text))
+                .hasMessageStartingWith("Строка 6:");
+    }
+
+    @Test
+    void formulaErrorBelowTheBlockStillNamesItsLine() {
+        String text = """
+                ```numberline
+                точка 1 закрашена
+                точка 2 закрашена
+                ```
+
+                Найдите $x, если
+                """;
+        assertThatThrownBy(() -> ProblemTextRendering.render(text))
+                .hasMessageStartingWith("Строка 6:");
+    }
+
+    @Test
+    void blockWithoutPointsAndUnclosedBlockAreRefused() {
+        assertThatThrownBy(() -> ProblemTextRendering.render("Текст\n\n```numberline\nзнаки +\n```\n"))
+                .hasMessageStartingWith("Строка 3:")
+                .hasMessageContaining("нет ни одной точки");
+        assertThatThrownBy(() -> ProblemTextRendering.render("Текст\n```numberline\nточка 1 закрашена\n"))
+                .hasMessageStartingWith("Строка 2:")
+                .hasMessageContaining("не закрыт");
+    }
+
+    @Test
+    void otherFencedBlockStaysCode() throws IOException {
+        byte[] pdf = ProblemTextRendering.render("```\nточка 1 закрашена\n```\n");
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(document)).contains("точка 1 закрашена");
+        }
+    }
+
+    @Test
+    void doubtIsHighlightedOnlyInDraftRendering() throws IOException {
+        String doubtful = """
+                ```numberline
+                точка -3 закрашена
+                точка ⟦-2⟧ выколота
+                знаки - + -
+                ```
+                Сомнение ⟦вне⟧ блока.
+                """;
+        String plain = DoubtMarks.strip(doubtful);
+
+        assertThat(colouredPixels(ProblemTextRendering.render(plain))).as("Задача чёрно-белая").isZero();
+        assertThat(colouredPixels(ProblemTextRendering.render(doubtful)))
+                .as("Задача: пометки в блоке пропускаются, подсветки нет").isZero();
+        byte[] draft = ProblemTextRendering.renderDraft(doubtful);
+        assertThat(colouredPixels(draft)).as("черновик подсвечивает точку").isGreaterThan(50);
+        try (PDDocument document = Loader.loadPDF(draft)) {
+            assertThat(new PDFTextStripper().getText(document))
+                    .as("знаки пометки вне блока сняты")
+                    .contains("Сомнение вне блока")
+                    .doesNotContain("⟦", "⟧");
+        }
+    }
+
+    @Test
+    void captionNamesTheFigureWithAWord() {
+        assertThat(ProblemTextRendering.withoutFormulas("Решите $x^2 < 1$.\n```numberline\nточка 1 закрашена\n```\nОтвет"))
+                .isEqualTo("Решите [формула].\n[рисунок]\nОтвет");
+        assertThat(ProblemTextRendering.withoutFormulas("```numberline\nточка 1"))
+                .as("незакрытый блок — как есть")
+                .isEqualTo("```numberline\nточка 1");
+    }
+
+    private static int imagesIn(PDResources resources) throws IOException {
+        int images = 0;
+        for (COSName name : resources.getXObjectNames()) {
+            PDXObject object = resources.getXObject(name);
+            if (object instanceof PDImageXObject) {
+                images++;
+            } else if (object instanceof PDFormXObject form && form.getResources() != null) {
+                images += imagesIn(form.getResources());
+            }
+        }
+        return images;
+    }
+
+    private static int formsIn(PDResources resources) throws IOException {
+        int forms = 0;
+        for (COSName name : resources.getXObjectNames()) {
+            if (resources.getXObject(name) instanceof PDFormXObject) {
+                forms++;
+            }
+        }
+        return forms;
+    }
+
+    private static int darkPixels(byte[] pdf) throws IOException {
+        return count(pdf, false);
+    }
+
+    private static int colouredPixels(byte[] pdf) throws IOException {
+        return count(pdf, true);
+    }
+
+    private static int count(byte[] pdf, boolean coloured) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, 100);
+            int found = 0;
+            for (int y = 0; y < page.getHeight(); y++) {
+                for (int x = 0; x < page.getWidth(); x++) {
+                    int rgb = page.getRGB(x, y);
+                    int red = (rgb >> 16) & 0xFF;
+                    int green = (rgb >> 8) & 0xFF;
+                    int blue = rgb & 0xFF;
+                    if (coloured ? red - blue > 60 && green - blue > 40 : blue < 128) {
+                        found++;
+                    }
+                }
+            }
+            return found;
+        }
+    }
+}
