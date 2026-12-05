@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Optional;
 import java.util.TimeZone;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,8 +44,6 @@ class DisplayTimeZoneTest extends IntegrationTest {
 
     @Autowired
     private AssistantRepository repository;
-    @Autowired
-    private AssistantService service;
     @Autowired
     private TestAccounts accounts;
     @Autowired
@@ -90,18 +87,8 @@ class DisplayTimeZoneTest extends IntegrationTest {
     void todayEndsAtMidnightInTheConfiguredZone() {
         // 00:30 6 декабря по Москве — 22:30 5 декабря по Праге
         clock.shift(Duration.between(Instant.now(), Instant.parse("2026-12-05T21:30:00Z")));
-        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
-        // 23:50 5 декабря по Москве — вчера по Москве, но сегодня по Праге
-        Instant lateEvening = Instant.parse("2026-12-05T20:50:00Z");
-        AssistantConversationId conversation = repository.createConversation(teacher.id(), lateEvening);
-        AssistantTurnId turn = repository.startTurn(teacher.id(), conversation, "ответ", lateEvening);
-        repository.finishTurn(teacher.id(), turn,
-                new TurnOutcome(TurnState.DONE, "готов ответ", null, null, null, null, lateEvening.plusSeconds(5)));
-        LoggedIn.as(teacher);
 
         assertThat(clock.getZone()).isEqualTo(MOSCOW);
         assertThat(LocalDate.now(clock)).isEqualTo(LocalDate.of(2026, 12, 6));
-        assertThat(service.conversation(Optional.empty(), false))
-                .as("вчерашний по Москве Разговор не сегодняшний").isEmpty();
     }
 }

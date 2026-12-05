@@ -2,7 +2,6 @@ package ru.locus.assistant;
 
 import java.io.UncheckedIOException;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -49,12 +48,13 @@ public class AssistantService {
     private final AvailabilityCheck availability;
     private final ObjectProvider<ConversationContent> contents;
     private final AgentWorkspaces workspaces;
+    private final AgentProperties properties;
 
     public AssistantService(AssistantRepository repository, TurnRunner runner, RunningTurns running,
             CurrentUser currentUser, TransactionTemplate transactions, Clock clock,
             ObjectProvider<TurnAttachments> attachments, ObjectProvider<AwaitingReview> reviews,
             AvailabilityCheck availability, ObjectProvider<ConversationContent> contents,
-            AgentWorkspaces workspaces) {
+            AgentWorkspaces workspaces, AgentProperties properties) {
         this.repository = repository;
         this.runner = runner;
         this.running = running;
@@ -66,6 +66,7 @@ public class AssistantService {
         this.availability = availability;
         this.contents = contents;
         this.workspaces = workspaces;
+        this.properties = properties;
     }
 
     /**
@@ -181,17 +182,18 @@ public class AssistantService {
     }
 
     /**
-     * Разговор, который показать на странице (design.md assistant-chat, Р3).
-     * Названный — он, чужой и несуществующий — отказ. Без названного:
-     * {@code fresh} — пусто (кнопка «Новый разговор»); иначе Разговор
-     * с идущей Репликой, иначе последний, если его последняя Реплика начата
-     * сегодня по часам приложения; иначе пусто — первая реплика нового дня
-     * начинает новый Разговор.
+     * Разговор, который показать на странице (design.md assistant-chat, Р3;
+     * conversation-owns-drafts, Р8). Сначала попутная уборка Разговоров
+     * по сроку ({@link #sweepStale()}, Р6). Названный — он, чужой
+     * и несуществующий — отказ. Без названного: {@code fresh} — пусто
+     * (кнопка «Новый разговор»); иначе Разговор с идущей Репликой, иначе
+     * последний с Репликами, сколько бы времени ни прошло; без них — пусто.
      *
      * @throws AssistantConversationNotFoundException названного Разговора у учителя нет
      */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
     public Optional<AssistantConversation> conversation(Optional<AssistantConversationId> named, boolean fresh) {
+        sweepStale();
         UserId owner = currentUser.id();
         if (named.isPresent()) {
             AssistantConversationId id = named.get();
@@ -203,10 +205,7 @@ public class AssistantService {
         }
         Optional<AssistantConversationId> shown = repository.findRunningTurn(owner)
                 .map(AssistantTurn::conversation)
-                .or(() -> repository.latestConversation(owner)
-                        .filter(latest -> LocalDate.ofInstant(latest.lastTurnAt(), clock.getZone())
-                                .equals(LocalDate.now(clock)))
-                        .map(ConversationSummary::id));
+                .or(() -> repository.latestConversation(owner).map(ConversationSummary::id));
         return shown.flatMap(id -> repository.findConversation(owner, id));
     }
 
@@ -253,6 +252,30 @@ public class AssistantService {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
     public void deleteConversation(AssistantConversationId id) {
         remove(currentUser.id(), id);
+    }
+
+    /**
+     * Уборка Разговоров по сроку (ADR-0070; design.md conversation-owns-drafts,
+     * Р6): Разговор любого учителя, где {@code locus.agent.conversation-ttl}
+     * не начиналось Реплик (без Реплик — с заведения), удаляется тем же путём,
+     * что вручную. Зовут её открытие страницы Помощника и старт Локуса —
+     * без расписания (ADR-0014). Разговор, в котором Реплика началась или
+     * который удалили между выборкой и удалением, пропускается.
+     *
+     * @return сколько Разговоров удалено
+     */
+    public int sweepStale() {
+        int removed = 0;
+        for (AssistantConversation stale :
+                repository.staleConversations(clock.instant().minus(properties.conversationTtl()))) {
+            try {
+                remove(stale.owner(), stale.id());
+                removed++;
+            } catch (ConversationBusyException | AssistantConversationNotFoundException raced) {
+                // Реплика началась или Разговор удалили — уборке здесь делать нечего.
+            }
+        }
+        return removed;
     }
 
     /** Удаление Разговора владельца — вручную и по сроку одним путём. */

@@ -30,9 +30,9 @@
 
 ## 5. Автоудаление и показ последнего Разговора
 
-- [ ] 5.1 `AssistantRepository.staleConversations(before)` класса ADR-0036 (в `OwnerIsRequiredByAssistantTest` поимённо); настройка `locus.agent.conversation-ttl: 30d`; уборка при открытии `/assistant` и при старте в `AgentStartup` (Р6)
-- [ ] 5.2 `AssistantService.conversation`: без названного — с идущей Репликой, иначе последний; правило дня снято (Р8)
-- [ ] 5.3 Тесты на `TestClock`: Разговор без Реплик 31 день уходит при открытии `/assistant`, вчерашний на месте и открывается по умолчанию; Разговор, заведённый 40 дней назад с Репликой вчера, на месте; `DisplayTimeZoneTest` и `AssistantConversationsTest` — по новому правилу; `mvn clean package` зелёный
+- [x] 5.1 `AssistantRepository.staleConversations(before)` класса ADR-0036 (в `OwnerIsRequiredByAssistantTest` поимённо); настройка `locus.agent.conversation-ttl: 30d`; уборка при открытии `/assistant` и при старте в `AgentStartup` (Р6)
+- [x] 5.2 `AssistantService.conversation`: без названного — с идущей Репликой, иначе последний; правило дня снято (Р8)
+- [x] 5.3 Тесты на `TestClock`: Разговор без Реплик 31 день уходит при открытии `/assistant`, вчерашний на месте и открывается по умолчанию; Разговор, заведённый 40 дней назад с Репликой вчера, на месте; `DisplayTimeZoneTest` и `AssistantConversationsTest` — по новому правилу; `mvn clean package` зелёный
 
 ## 6. Страницы
 

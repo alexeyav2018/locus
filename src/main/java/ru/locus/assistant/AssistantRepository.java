@@ -276,6 +276,34 @@ public class AssistantRepository {
                 .update();
     }
 
+    /**
+     * Уборка по сроку, без владельца (класс ADR-0036; design.md
+     * conversation-owns-drafts, Р6): Разговоры <b>всех</b> учителей, в которых
+     * последняя Реплика — а без Реплик заведение — раньше момента и нет идущей
+     * Реплики. Отдаёт только то, что нужно для удаления тем же путём, что
+     * вручную; наружу эти Разговоры не показывает никто.
+     */
+    public List<AssistantConversation> staleConversations(Instant before) {
+        return database.sql("""
+                        select c.id, c.user_id, c.session_id, c.created_at
+                        from assistant_conversation c
+                        where coalesce((select max(t.started_at) from assistant_turn t
+                                        where t.user_id = c.user_id and t.conversation_id = c.id),
+                                       c.created_at) < ?
+                          and not exists (select 1 from assistant_turn r
+                                          where r.user_id = c.user_id and r.conversation_id = c.id
+                                            and r.state = 'RUNNING')
+                        order by c.id
+                        """)
+                .param(Timestamp.from(before))
+                .query((rs, rowNum) -> new AssistantConversation(
+                        new AssistantConversationId(rs.getLong("id")),
+                        new UserId(rs.getLong("user_id")),
+                        rs.getString("session_id"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .list();
+    }
+
     private static AssistantTurn turn(ResultSet rs, int rowNum) throws SQLException {
         Timestamp finished = rs.getTimestamp("finished_at");
         return new AssistantTurn(
