@@ -140,8 +140,8 @@
 | `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | на стенде |
 | `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | на стенде |
 | `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | на стенде |
-| `assistant-refresh-anchor` | Л | — | — | S | нет | не затрагивает | построено |
-| `display-time-zone` | Т | — | — | S | нет | не затрагивает | построено |
+| `assistant-refresh-anchor` | Л | — | — | S | нет | не затрагивает | на стенде |
+| `display-time-zone` | Т | — | — | S | нет | не затрагивает | на стенде |
 | `numberline-blank-sign` | Б | — | — | XS | нет | общее | |
 | `latex-collection-check` | Т | — | — | XS | нет | общее | |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
