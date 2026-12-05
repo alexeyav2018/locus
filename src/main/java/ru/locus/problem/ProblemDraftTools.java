@@ -67,7 +67,7 @@ public class ProblemDraftTools implements Tools {
     @Override
     public List<Tool> tools() {
         return List.of(listProblemDrafts(), createProblemDraft(), createBackfillDraft(), getProblemDraft(),
-                updateProblemDraft(), saveProblemDraft(), deleteProblemDraft());
+                getProblemDraftRendering(), updateProblemDraft(), saveProblemDraft(), deleteProblemDraft());
     }
 
     private Tool listProblemDrafts() {
@@ -148,6 +148,30 @@ public class ProblemDraftTools implements Tools {
                         .required("id")
                         .build(),
                 arguments -> ToolResult.json(detail(intake.draft(draftId(arguments)))));
+    }
+
+    /**
+     * Отрисовка текста слота своего черновика — та же, что на странице вычитки,
+     * с подсветкой сомнительного (figure-number-line, design.md, Р5): Помощник
+     * сверяет набранный текст и рисунки с Уликой до показа учителю.
+     */
+    private Tool getProblemDraftRendering() {
+        return new Tool("get_problem_draft_rendering",
+                "Страница отрисовки текста условия или решения своего Черновика Задачи картинкой "
+                        + "JPEG — той же, что видит учитель на странице вычитки, с подсветкой пометок "
+                        + "⟦…⟧. Сверить формулы и рисунки с Уликой. Пустой текст, неразбираемая формула "
+                        + "или рисунок и страница вне отрисовки — отказ с причиной.",
+                Schema.object()
+                        .property("draft_id", id())
+                        .property("slot", Schema.oneOf("какой текст: condition — условие, solution — решение",
+                                "condition", "solution"))
+                        .property("page", Schema.integer("номер страницы отрисовки, с единицы"))
+                        .required("draft_id", "slot", "page")
+                        .build(),
+                arguments -> ToolResult.image(intake.renderingPage(
+                        new ProblemDraftId(arguments.requireLong("draft_id")),
+                        arguments.requireEnum("slot", ProblemSlot.class),
+                        arguments.requireInt("page"))));
     }
 
     private Tool updateProblemDraft() {

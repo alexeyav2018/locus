@@ -138,7 +138,7 @@
 | `device-remember-login` | — | `session-lifetime` | — | M | нет | не затрагивает | ✅ |
 | `mastery-judged-only` | — | — | — | S | нет | личное | ✅ |
 | `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | построено |
-| `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | |
+| `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | построено |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки

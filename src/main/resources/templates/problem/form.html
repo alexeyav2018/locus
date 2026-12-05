@@ -70,6 +70,7 @@
         <legend>Текст</legend>
         <p class="hint">Markdown; формулы LaTeX — строчные между <code>$…$</code>, выключные между
             <code>$$…$$</code>; знак доллара — <code>\$</code>. Нужны оба текста.</p>
+        <th:block th:replace="~{problem/figure-hint :: hint}"/>
         <label>Условие
             <textarea name="conditionText" rows="8" th:text="${form.conditionText}"></textarea></label>
         <label>Решение
@@ -113,6 +114,7 @@
     <h2>Текст</h2>
     <p class="hint">Markdown; формулы LaTeX — между <code>$…$</code> и <code>$$…$$</code>; знак доллара —
         <code>\$</code>. Слот сохраняется отдельно и перерисовывается только он.</p>
+    <th:block th:replace="~{problem/figure-hint :: hint}"/>
     <th:block th:replace="~{problem/preview :: block(${preview})}"/>
     <form method="post" th:action="@{/problems/{id}/condition/text(id=${problem.id.value})}"
           th:attr="data-unsaved=${(shell.opened('/condition/text') or (shell.opened('/text/preview') and shell.postedParam('conditionText') != null)) ? 'sent' : 'read'}">
@@ -226,6 +228,7 @@
                 <p class="hint">Задача станет Задачей с текстом: оба PDF Локус отрисует из текстов, а нынешние
                     файлы условия и решения станут Уликами своих слотов. Нужны оба текста; формулы LaTeX —
                     между <code>$…$</code> и <code>$$…$$</code>.</p>
+                <th:block th:replace="~{problem/figure-hint :: hint}"/>
                 <form method="post" th:action="@{/problems/{id}/text(id=${problem.id.value})}"
                       th:attr="data-unsaved=${shell.opened('/text', '/text/preview')} ? 'sent' : 'read'">
                     <label>Условие

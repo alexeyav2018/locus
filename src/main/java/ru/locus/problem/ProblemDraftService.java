@@ -7,6 +7,7 @@ import java.util.OptionalLong;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.locus.file.PdfPages;
 import ru.locus.user.CurrentUser;
 import ru.locus.user.UserId;
 
@@ -252,17 +253,49 @@ public class ProblemDraftService {
     }
 
     /**
-     * Отрисовка текстов черновика без пометок для страницы вычитки (Р5, Р6);
-     * неразбираемая формула — отказ на месте отрисовки.
+     * Отрисовка текстов черновика для страницы вычитки (Р5, Р6): пометки
+     * сняты, помеченный элемент рисунка подсвечен (figure-number-line,
+     * design.md, Р4); неразбираемый текст — отказ на месте отрисовки.
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public TextPreview rendering(ProblemDraft draft) {
         try {
-            return TextPreview.of(problems.preview(DoubtMarks.strip(draft.content().conditionText()),
-                    DoubtMarks.strip(draft.content().solutionText())));
+            return TextPreview.of(new RenderedText(
+                    draftRendering(ProblemSlot.CONDITION, draft.content().conditionText()),
+                    draftRendering(ProblemSlot.SOLUTION, draft.content().solutionText())));
         } catch (IllegalArgumentException refusal) {
             return TextPreview.refused(refusal.getMessage());
         }
+    }
+
+    /**
+     * Страница отрисовки текста слота своего черновика картинкой JPEG — той же,
+     * что на странице вычитки (figure-number-line, design.md, Р5). Чужой
+     * черновик неотличим от несуществующего.
+     *
+     * @throws IllegalArgumentException текст слота пуст или не разбирается,
+     *                                  страницы с таким номером нет
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public byte[] renderingPage(ProblemDraftId id, ProblemSlot slot, int page) {
+        ProblemDraft draft = draft(id);
+        String text = slot == ProblemSlot.CONDITION
+                ? draft.content().conditionText()
+                : draft.content().solutionText();
+        byte[] pdf = draftRendering(slot, text);
+        if (pdf == null) {
+            throw new IllegalArgumentException("Текст слота «" + slot.title() + "» черновика пуст");
+        }
+        return PdfPages.render(pdf, page).orElseThrow(() -> new IllegalArgumentException(
+                "В отрисовке слота «" + slot.title() + "» нет страницы " + page));
+    }
+
+    private static byte[] draftRendering(ProblemSlot slot, String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        ProblemText.requireText(slot, text);
+        return ProblemTextRendering.renderDraft(text);
     }
 
     /**

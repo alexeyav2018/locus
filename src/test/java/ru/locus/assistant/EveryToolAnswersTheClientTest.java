@@ -51,7 +51,8 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
 
     /** Инструменты, отвечающие картинкой; остальные отвечают JSON. */
     private static final Set<String> IMAGES = Set.of(
-            "get_problem_page", "get_assembly_draft_page", "crop_assembly_draft_page");
+            "get_problem_page", "get_assembly_draft_page", "crop_assembly_draft_page",
+            "get_problem_draft_rendering");
 
     @LocalServerPort
     private int port;
@@ -163,6 +164,8 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
                 "condition", List.of(Map.of("draft", book.id().value(), "from", 1, "to", 1)),
                 "doubts", List.of("четвёрка или девятка")));
         calls.put("get_problem_draft", Map.of("id", kept.id().value()));
+        calls.put("get_problem_draft_rendering", Map.of("draft_id", kept.id().value(), "slot", "condition",
+                "page", 1));
         calls.put("update_problem_draft", Map.of("id", kept.id().value(), "version", kept.version(),
                 "solution_text", "$x = \\pm 2$"));
         calls.put("save_problem_draft", Map.of("id", saved.id().value(), "version", saved.version()));

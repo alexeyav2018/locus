@@ -10,10 +10,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,6 +63,12 @@ import org.scilab.forge.jlatexmath.TeXIcon;
  * HTML — текстом, а движку запрещена загрузка любых внешних ресурсов;
  * шрифт берётся из ресурсов приложения.
  *
+ * <p><b>Рисунки вынимаются раньше формул.</b> Огороженный блок
+ * {@code ```numberline} (ADR-0069) разбирается {@link NumberLine} по строкам
+ * исходного текста — так отказ называет строку, которую правит учитель, —
+ * и заменяется меткой рисунка отдельным абзацем, с сохранением числа строк.
+ * Метка становится встроенным PDF рисунка, как выключная формула.
+ *
  * <p>Одиночный перевод строки — перевод строки, как в Obsidian, где учитель
  * правит текст: цепочка преобразований пишется строка под строкой,
  * и склеивать её в абзац было бы неожиданно.
@@ -78,6 +86,15 @@ public final class ProblemTextRendering {
     private static final char MARK_OPEN = '\uE000';
     private static final char MARK_CLOSE = '\uE001';
     private static final Pattern MARK = Pattern.compile(MARK_OPEN + "(\\d+)" + MARK_CLOSE);
+    /** Метка рисунка — тоже символы личного пользования, свои. */
+    private static final char FIGURE_OPEN = '\uE002';
+    private static final char FIGURE_CLOSE = '\uE003';
+    private static final Pattern FIGURE = Pattern.compile(FIGURE_OPEN + "(\\d+)" + FIGURE_CLOSE);
+    /** Ограды блока рисунка: до трёх пробелов отступа, как у CommonMark. */
+    private static final Pattern FIGURE_FENCE = Pattern.compile("^ {0,3}```\\s*" + NumberLine.LANGUAGE + "\\s*$");
+    private static final Pattern CLOSING_FENCE = Pattern.compile("^ {0,3}```\\s*$");
+    /** Чем рисунок заменяется в подписи без отрисовки. */
+    private static final String FIGURE_WORD = "[рисунок]";
     /** Чем формула заменяется в подписи без отрисовки. */
     private static final String FORMULA_WORD = "[формула]";
 
@@ -113,10 +130,102 @@ public final class ProblemTextRendering {
      *         отказа называет формулу или строку
      */
     public static byte[] render(String markdown) {
+        return render(markdown, false);
+    }
+
+    /**
+     * Отрисовка текста Черновика Задачи (figure-number-line, design.md, Р4):
+     * пометки {@code ⟦…⟧} вне блоков рисунков снимаются, а помеченный
+     * элемент рисунка получает подложку. Для Задачи — только {@link #render}.
+     *
+     * @throws IllegalArgumentException как у {@link #render}
+     */
+    public static byte[] renderDraft(String markdown) {
+        return render(markdown, true);
+    }
+
+    private static byte[] render(String markdown, boolean draft) {
+        List<String> figures = new ArrayList<>();
+        String withoutFigures = markFigures(markdown, figures, draft);
         List<Formula> formulas = new ArrayList<>();
-        String marked = markFormulas(markdown, formulas);
-        String body = withFormulas(HTML.render(MARKDOWN.parse(marked)), formulas);
+        String marked = markFormulas(withoutFigures, formulas);
+        String body = withFigures(withFormulas(HTML.render(MARKDOWN.parse(marked)), formulas), figures);
         return pdf(document(body));
+    }
+
+    /**
+     * Блоки {@code ```numberline} — меткой рисунка отдельным абзацем.
+     * Блок из k строк заменяется k строками (пустая, метка, пустые), чтобы
+     * номера строк ниже не сдвинулись для отказов сканера формул.
+     * У черновика вне блоков снимаются знаки пометки.
+     */
+    private static String markFigures(String text, List<String> figures, boolean draft) {
+        List<String> lines = text.lines().toList();
+        StringBuilder marked = new StringBuilder(text.length());
+        int at = 0;
+        while (at < lines.size()) {
+            String line = lines.get(at);
+            if (!FIGURE_FENCE.matcher(line).matches()) {
+                marked.append(draft ? DoubtMarks.strip(line) : line).append('\n');
+                at++;
+                continue;
+            }
+            int close = closingFence(lines, at);
+            if (close < 0) {
+                throw new IllegalArgumentException("Строка " + (at + 1)
+                        + ": блок " + NumberLine.LANGUAGE + " не закрыт строкой ```");
+            }
+            NumberLine figure = NumberLine.parse(lines.subList(at + 1, close), at + 1);
+            figures.add(figureElement(figure, draft));
+            marked.append('\n').append(FIGURE_OPEN).append(figures.size() - 1).append(FIGURE_CLOSE).append('\n');
+            marked.append("\n".repeat(close - at - 1));
+            at = close + 1;
+        }
+        return marked.toString();
+    }
+
+    private static String figureElement(NumberLine figure, boolean draft) {
+        return "<img alt=\"\" class=\"figure\" src=\"data:application/pdf;base64,"
+                + Base64.getEncoder().encodeToString(figure.pdf(draft)) + "\""
+                + " style=\"width: " + figure.width() + "px; height: " + figure.height() + "px;\" />";
+    }
+
+    private static String withFigures(String html, List<String> figures) {
+        Matcher marks = FIGURE.matcher(html);
+        StringBuilder result = new StringBuilder(html.length());
+        while (marks.find()) {
+            marks.appendReplacement(result, Matcher.quoteReplacement(figures.get(Integer.parseInt(marks.group(1)))));
+        }
+        marks.appendTail(result);
+        return result.toString();
+    }
+
+    /** Блоки рисунков — словом {@code [рисунок]}, без разбора; незакрытый блок остаётся как есть. */
+    private static String figuresAsWord(String text) {
+        List<String> lines = text.lines().toList();
+        List<String> plain = new ArrayList<>();
+        int at = 0;
+        while (at < lines.size()) {
+            int close = FIGURE_FENCE.matcher(lines.get(at)).matches() ? closingFence(lines, at) : -1;
+            if (close < 0) {
+                plain.add(lines.get(at));
+                at++;
+            } else {
+                plain.add(FIGURE_WORD);
+                at = close + 1;
+            }
+        }
+        return String.join("\n", plain);
+    }
+
+    /** Строка закрывающей ограды блока, открытого строкой {@code fence}; не закрыт — {@code -1}. */
+    private static int closingFence(List<String> lines, int fence) {
+        for (int at = fence + 1; at < lines.size(); at++) {
+            if (CLOSING_FENCE.matcher(lines.get(at)).matches()) {
+                return at;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -163,7 +272,8 @@ public final class ProblemTextRendering {
      * Незакрытый {@code $} отказа не даёт — дальше текст как есть: это
      * подпись, а не отрисовка.
      */
-    static String withoutFormulas(String text) {
+    static String withoutFormulas(String figured) {
+        String text = figuresAsWord(figured);
         StringBuilder plain = new StringBuilder(text.length());
         int at = 0;
         while (at < text.length()) {
@@ -339,23 +449,32 @@ public final class ProblemTextRendering {
 
         /** Одностраничный PDF с формулой во всю страницу. */
         private byte[] pdf() {
-            float width = Math.max(icon.getIconWidth(), 1);
-            float height = Math.max(icon.getIconHeight(), 1);
-            try (PDDocument document = new PDDocument()) {
-                PdfBoxGraphics2D graphics = new PdfBoxGraphics2D(document, width, height);
-                icon.paintIcon(null, graphics, 0, 0);
-                graphics.dispose();
-                PDPage page = new PDPage(new PDRectangle(width, height));
-                document.addPage(page);
-                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
-                    content.drawForm(graphics.getXFormObject());
-                }
-                ByteArrayOutputStream pdf = new ByteArrayOutputStream();
-                document.save(pdf);
-                return pdf.toByteArray();
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
+            return drawing(icon.getIconWidth(), icon.getIconHeight(), graphics -> icon.paintIcon(null, graphics, 0, 0));
+        }
+    }
+
+    /**
+     * Одностраничный PDF размером рисунка, нарисованного через Graphics2D
+     * вектором (ADR-0058, п. 3): по пункту на пиксель CSS, движок вёрстки
+     * ставит его по размерам элемента. Общий у формулы и рисунка.
+     */
+    static byte[] drawing(float width, float height, Consumer<Graphics2D> paint) {
+        float pageWidth = Math.max(width, 1);
+        float pageHeight = Math.max(height, 1);
+        try (PDDocument document = new PDDocument()) {
+            PdfBoxGraphics2D graphics = new PdfBoxGraphics2D(document, pageWidth, pageHeight);
+            paint.accept(graphics);
+            graphics.dispose();
+            PDPage page = new PDPage(new PDRectangle(pageWidth, pageHeight));
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.drawForm(graphics.getXFormObject());
             }
+            ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+            document.save(pdf);
+            return pdf.toByteArray();
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
     }
 
