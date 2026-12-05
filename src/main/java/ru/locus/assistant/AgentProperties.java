@@ -16,6 +16,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                   этого же приложения на его настоящем порту
  * @param timeLimit  предел времени Реплики
  * @param maxTurns   предел ходов Реплики
+ * @param versionTimeout сколько ждать ответа команды на {@code --version}
+ *                   при проверке доступности (design.md assistant-version-timeout, Р1, Р2)
  */
 @ConfigurationProperties(prefix = "locus.agent")
 public record AgentProperties(
@@ -24,7 +26,8 @@ public record AgentProperties(
         @DefaultValue("./.locus-agent") Path workspaces,
         @DefaultValue("") String mcpUrl,
         @DefaultValue("180s") Duration timeLimit,
-        @DefaultValue("10") int maxTurns) {
+        @DefaultValue("10") int maxTurns,
+        @DefaultValue("30s") Duration versionTimeout) {
 
     /**
      * Команда к запуску: путь с каталогом — абсолютным от каталога Локуса,

@@ -47,7 +47,7 @@ public class AvailabilityCheck {
                 return last;
             }
             AssistantAvailability checked = AssistantAvailability.check(properties.executable(),
-                    properties.version(), environment);
+                    properties.version(), properties.versionTimeout(), environment);
             report(checked);
             last = checked;
             return checked;

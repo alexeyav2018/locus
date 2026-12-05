@@ -139,7 +139,7 @@
 | `mastery-judged-only` | — | — | — | S | нет | личное | ✅ |
 | `intake-sheet-division` | Т | `intake-skill` | — | S | нет | общее | на стенде |
 | `figure-number-line` | — | `problem-intake`, `intake-skill` | — | L | нет | общее | на стенде |
-| `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | |
+| `assistant-version-timeout` | Б | — | — | S | нет | не затрагивает | построено |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки
@@ -4275,6 +4275,13 @@ CSRF по умолчанию (токен в сессии), выход;
 ---
 
 ### `assistant-version-timeout` · Б · S · не ломает
+
+> Построено 05.12.2026, версия 3.44.0. Change:
+> [2026-12-05-assistant-version-timeout](changes/archive/2026-12-05-assistant-version-timeout/).
+> По предпочтительному подходу (а): настройка `locus.agent.version-timeout`,
+> умолчание 30 с — вдвое над измеренными 14,8 с (design.md, Р2); причина
+> отказа называет предел. ✅ ставит владелец, когда в журнале старта
+> стенда стоит «Помощник доступен».
 
 **Симптом.** После выкатки 3.43.0 на стенд 05.12.2026 Помощник недоступен
 с причиной «команда Claude Code не ответила на --version за 10 с». Команда
