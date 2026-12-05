@@ -143,7 +143,7 @@
 | `assistant-refresh-anchor` | Л | — | — | S | нет | не затрагивает | на стенде |
 | `display-time-zone` | Т | — | — | S | нет | не затрагивает | на стенде |
 | `numberline-blank-sign` | Б | — | — | XS | нет | общее | построено |
-| `latex-collection-check` | Т | — | — | XS | нет | общее | |
+| `latex-collection-check` | Т | — | — | XS | нет | общее | ✅ |
 | `turn-limits-whole-document` | — | — | — | S | нет | не затрагивает | |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
@@ -4508,6 +4508,12 @@ CSRF по умолчанию (токен в сессии), выход;
 ---
 
 ### `latex-collection-check` · Т · XS · не ломает
+
+> ✅ Выполнено 05.12.2026, версия 3.47.1. Change:
+> [2026-12-05-latex-collection-check](changes/archive/2026-12-05-latex-collection-check/).
+> Подход (а): JLaTeXMath рисует совокупность и вложенность в обе стороны,
+> отказа нет — закрыто тестом, подсказка и навык не правились (design.md, Р2).
+> Проверка — по числу тёмных точек против записи без проверяемой части (Р1).
 
 **Симптом.** В решениях листа `7667d176.pdf` около десяти совокупностей
 `\left[\begin{array}…\end{array}\right.` и две «системы с совокупностью
