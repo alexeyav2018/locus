@@ -113,6 +113,28 @@ class ProblemTextRenderingTest {
     }
 
     @Test
+    void collectionBracketIsDrawn() throws IOException {
+        String rows = "\\begin{array}{l} x < -1 \\\\ x > 3 \\end{array}";
+
+        assertThat(darkPixels(ProblemTextRendering.render("$$\\left[" + rows + "\\right.$$")))
+                .as("квадратная скобка совокупности нарисована")
+                .isGreaterThan(darkPixels(ProblemTextRendering.render("$$" + rows + "$$")) + 20);
+    }
+
+    @Test
+    void systemAndCollectionNestInEachOther() throws IOException {
+        String collection = "\\left[\\begin{array}{l} x < -1 \\\\ x > 3 \\end{array}\\right.";
+        String system = "\\begin{cases} x > 0 \\\\ x \\ne 1 \\end{cases}";
+
+        assertThat(darkPixels(ProblemTextRendering.render("$$\\begin{cases} x \\ne 0 \\\\ " + collection + " \\end{cases}$$")))
+                .as("совокупность внутри системы нарисована")
+                .isGreaterThan(darkPixels(ProblemTextRendering.render("$$\\begin{cases} x \\ne 0 \\end{cases}$$")) + 20);
+        assertThat(darkPixels(ProblemTextRendering.render("$$\\left[\\begin{array}{l} " + system + " \\\\ x = 5 \\end{array}\\right.$$")))
+                .as("система внутри совокупности нарисована")
+                .isGreaterThan(darkPixels(ProblemTextRendering.render("$$\\left[\\begin{array}{l} x = 5 \\end{array}\\right.$$")) + 20);
+    }
+
+    @Test
     void unknownCommandIsRefusedNamingTheFormula() {
         assertThatThrownBy(() -> ProblemTextRendering.render("Решение: $\\foo{x}$"))
                 .isInstanceOf(IllegalArgumentException.class)
