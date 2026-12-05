@@ -55,13 +55,13 @@
 
 ## 3. Инструмент Помощника и навык
 
-- [ ] 3.1 `ProblemDraftTools`: `get_problem_draft_rendering(draft_id,
+- [x] 3.1 `ProblemDraftTools`: `get_problem_draft_rendering(draft_id,
       slot, page)` — тонкая обёртка `renderingPage` (Р5)
-- [ ] 3.2 Тесты: картинка страницы с рисунком, отказ со строкой, чужой
+- [x] 3.2 Тесты: картинка страницы с рисунком, отказ со строкой, чужой
       и несуществующий черновик — один отказ (`ProblemDraftToolsTest`);
       `EveryToolAnswersTheClientTest`, `ToolsAreThinTest`,
       `ToolRegistryTest` зелёные с девятнадцатью инструментами
-- [ ] 3.3 Навык `agent/.claude/skills/problem-intake/SKILL.md`,
+- [x] 3.3 Навык `agent/.claude/skills/problem-intake/SKILL.md`,
       раздел 2 — подраздел «Рисунок» (Р7); `agent/CLAUDE.md` — если
       перечисляет инструменты, дописать; `AgentSkillsNameRegisteredToolsTest`
       зелёный

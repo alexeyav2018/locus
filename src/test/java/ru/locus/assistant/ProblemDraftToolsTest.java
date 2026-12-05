@@ -206,6 +206,36 @@ class ProblemDraftToolsTest extends IntegrationTest {
         assertThat(intake.draft(foreign.id()).version()).as("черновик А на месте").isEqualTo(foreign.version());
     }
 
+    /**
+     * Сценарии «Самопроверка рисунка», «Ошибка в блоке» и «Чужой черновик»
+     * (figure-number-line, Р5):
+     * страница с рисунком — картинка, неразбираемый рисунок и страница вне
+     * отрисовки — отказ с причиной, чужой и несуществующий черновик — один отказ.
+     */
+    @Test
+    void renderingOfADraftWithAFigureIsAPictureAndRefusalsNameTheirCause() {
+        ProblemDraft figure = draft(administrator, "Решите.\n```numberline\nточка ⟦1⟧ закрашена\n```");
+        ProblemDraft broken = draft(administrator, "Решите.\n```numberline\nточка 1 закршена\n```");
+
+        byte[] jpeg = ToolCalls.jpeg(tools.call(administrator, "get_problem_draft_rendering",
+                Map.of("draft_id", figure.id().value(), "slot", "condition", "page", 1)));
+
+        assertThat(jpeg).startsWith((byte) 0xFF, (byte) 0xD8);
+        assertThat(ToolCalls.refusal(tools.call(administrator, "get_problem_draft_rendering",
+                Map.of("draft_id", figure.id().value(), "slot", "condition", "page", 2)))).contains("нет страницы 2");
+        assertThat(ToolCalls.refusal(tools.call(administrator, "get_problem_draft_rendering",
+                Map.of("draft_id", broken.id().value(), "slot", "condition", "page", 1)))).contains("Строка 3");
+
+        TestAccounts.Account other = accounts.settled(Role.ADMINISTRATOR);
+        long missing = figure.id().value() + 1_000_000;
+        String ofForeign = ToolCalls.refusal(tools.call(other, "get_problem_draft_rendering",
+                Map.of("draft_id", figure.id().value(), "slot", "condition", "page", 1)));
+        String ofMissing = ToolCalls.refusal(tools.call(other, "get_problem_draft_rendering",
+                Map.of("draft_id", missing, "slot", "condition", "page", 1)));
+        assertThat(ofForeign.replace(String.valueOf(figure.id().value()), "N"))
+                .isEqualTo(ofMissing.replace(String.valueOf(missing), "N"));
+    }
+
     /** Сценарий «Сохранение инструментом». */
     @Test
     void savedDraftBecomesAProblemWithTextAndDisappears() {
@@ -368,9 +398,13 @@ class ProblemDraftToolsTest extends IntegrationTest {
 
     /** Черновик учителя с текстами и разметкой — заведён страницей, без строк сборки. */
     private ProblemDraft draft(TestAccounts.Account owner) {
+        return draft(owner, CONDITION);
+    }
+
+    private ProblemDraft draft(TestAccounts.Account owner, String condition) {
         LoggedIn.as(owner);
         try {
-            return intake.create(new ProblemDraftContent(ExamPart.SECOND, CONDITION, SOLUTION, null, null,
+            return intake.create(new ProblemDraftContent(ExamPart.SECOND, condition, SOLUTION, null, null,
                     List.of("8 похоже на 9"), List.of(topic), List.of(method), null, null),
                     ProblemDraft.Editor.OWNER);
         } finally {
