@@ -504,6 +504,9 @@ details.more[open] { border-color: var(--border-strong); box-shadow: var(--shado
 details.more--primary > summary { color: var(--primary); }
 details.more > .more-body > :last-child { margin-bottom: 0.25rem; }
 .more-body .form-actions { margin-top: 0.5rem; }
+.figure-hint pre { background: var(--surface-2); border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; overflow-x: auto; max-width: 100%; margin: 0 0 0.6rem; }
+.figure-hint pre code { background: none; padding: 0; }
+.figure-hint ul { padding-left: 1.2rem; }
 .folds { margin: 0 0 1rem; }
 .folds > details.more { margin-bottom: 0.5rem; }
 /* «Отмена» блока нужна только со скриптом: без него блок закрывает заголовок. */

@@ -125,6 +125,7 @@
                     <p class="hint">Markdown; формулы LaTeX — строчные между <code>$…$</code>, выключные между
                         <code>$$…$$</code>; знак доллара — <code>\$</code>. Сомнительное Помощник помечает
                         <code>⟦…⟧</code>: пометки в Задачу не попадают, их можно оставить.</p>
+                    <th:block th:replace="~{problem/figure-hint :: hint}"/>
                     <section class="doubts" aria-label="Сомнительные места условия"
                              th:unless="${#lists.isEmpty(conditionDoubts) and #lists.isEmpty(draft.content.doubts)}">
                         <h3>Сомнительные места</h3>
@@ -164,6 +165,7 @@
                     <label>Текст решения
                         <textarea name="solutionText" rows="16" th:text="${draft.content.solutionText}"></textarea></label>
                     <p class="hint">Markdown и формулы LaTeX — как в условии.</p>
+                    <th:block th:replace="~{problem/figure-hint :: hint}"/>
                     <section class="doubts" aria-label="Сомнительные места решения"
                              th:unless="${#lists.isEmpty(solutionDoubts) and #lists.isEmpty(draft.content.doubts)}">
                         <h3>Сомнительные места</h3>
