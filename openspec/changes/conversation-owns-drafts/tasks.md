@@ -45,4 +45,4 @@
 - [ ] 7.1 Навыки `agent/.claude/skills/problem-intake/SKILL.md` и `problem-text-backfill/SKILL.md` — черновики и файлы этого Разговора, файл листа остаётся после сохранения (Р10); `AgentSkillsNameRegisteredToolsTest` зелёный
 - [ ] 7.2 Документы контекста: `glossary.md` (Разговор, Реплика, Черновик Задачи, Черновик сборки), `domain-model.md` (Черновик Задачи и Черновик сборки принадлежат Разговору, ADR-0070), `architecture.md` (настройки: снят `locus.problem.intake.ttl`, добавлен `locus.agent.conversation-ttl`; уборка при старте); `CLAUDE.md` — абзац о `conversation-owns-drafts` и строка ключевых решений с ADR-0070 вместо ADR-0059; `strategy.md`, `scenarios.md`, `ux-concept.md`, `standards.md`, `antipatterns.md` не затрагиваются
 - [ ] 7.3 `mvn clean package` зелёный
-- [ ] 7.4 Поднять версию в `pom.xml` до 4.0.0 и дописать `CHANGELOG.md` строкой из предложения
+- [ ] 7.4 Поднять версию в `pom.xml` до 3.49.0 и дописать `CHANGELOG.md` строкой из предложения
