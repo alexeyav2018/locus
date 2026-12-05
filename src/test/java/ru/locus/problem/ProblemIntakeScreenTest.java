@@ -7,10 +7,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +25,7 @@ import ru.locus.Browser;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
+import ru.locus.TestClock;
 import ru.locus.TestLibrary;
 import ru.locus.dictionary.SolutionMethodRepository;
 import ru.locus.user.Role;
@@ -65,6 +69,9 @@ class ProblemIntakeScreenTest extends IntegrationTest {
 
     @Autowired
     private SolutionMethodRepository methods;
+
+    @Autowired
+    private TestClock clock;
 
     private TestAccounts.Account administrator;
 
@@ -125,6 +132,29 @@ class ProblemIntakeScreenTest extends IntegrationTest {
         assertThat(written.content().conditionText()).isEqualTo("Новое условие $x$");
         assertThat(written.content().doubts()).as("причины на странице не правятся").containsExactly("8 похоже на 9");
         assertThat(admin.get(address(draft)).body()).contains("изменён вами");
+    }
+
+    /**
+     * Спека {@code application-startup}, сценарий «Изменён у Черновика Задачи»:
+     * при пражском поясе JVM время правки — по настройке, московское
+     * (design.md display-time-zone, Р3).
+     */
+    @Test
+    void changedAtIsShownInTheConfiguredZone() throws IOException {
+        TimeZone jvmZone = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"));
+        try {
+            // 16:10 по Москве, 14:10 по Праге
+            clock.shift(Duration.between(Instant.now(), Instant.parse("2026-12-05T13:10:30Z")));
+            ProblemDraft draft = assistantDraft(photo(), photo());
+
+            String body = browser(administrator).get(address(draft)).body();
+
+            assertThat(body).contains("изменён Помощником, 05.12.2026 16:10").doesNotContain("14:10");
+        } finally {
+            TimeZone.setDefault(jvmZone);
+            clock.reset();
+        }
     }
 
     /** Сценарии «Сохранение со старой версией» и «Сохранение с текущей версией». */

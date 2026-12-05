@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class TurnTokensTest {
 
-    private final TestClock clock = new TestClock();
+    private final TestClock clock = new TestClock(java.time.ZoneId.of("Europe/Moscow"));
     private final TurnTokens tokens = new TurnTokens(clock);
     private final UserId teacher = new UserId(7);
 
