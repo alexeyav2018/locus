@@ -152,7 +152,7 @@
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | ✅ |
-| `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | |
+| `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | построено |
 | `assistant-layout-tidy` | Т | — | — | S | нет | личное | |
 | `conversation-file-viewer` | — | — | — | M | нет | личное | |
 
@@ -4956,6 +4956,10 @@ Code получает его целиком. Около 740 строк свер�
 ---
 
 ### `conversation-title-after-interrupt` · Т · XS · не ломает
+
+> Построено 06.12.2026, версия 3.55.0. Change:
+> [2026-12-06-conversation-title-after-interrupt](changes/archive/2026-12-06-conversation-title-after-interrupt/).
+> Тест на двойнике закрыт: запрос Помощнику в Разговоре без названия кончается пометкой, в названном — нет, хранимый запрос — без пометки. Ждёт сеанса учителя: Разговор, чья первая Реплика прервалась, получает название после «продолжай».
 
 **Симптом.** Проверка на стенде 06.12.2026: первая Реплика Разговора
 (лист с задачами 15 и 21) прервалась по пределу времени, вторая —
