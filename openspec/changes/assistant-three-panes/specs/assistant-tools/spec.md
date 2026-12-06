@@ -18,13 +18,13 @@
 #### Scenario: Инструментов личного контура и глаголов человека нет
 
 - **WHEN** читается реестр
-- **THEN** в нём ровно девятнадцать инструментов: `list_topics`,
+- **THEN** в нём ровно двадцать инструментов: `list_topics`,
   `list_methods`, `create_method`, `list_characteristics`,
   `find_problems`, `get_problem`, `get_problem_page`, `create_problem`,
   `list_assembly_drafts`, `get_assembly_draft_page`,
   `crop_assembly_draft_page`, `list_problem_drafts`,
   `create_problem_draft`, `create_backfill_draft`, `get_problem_draft`,
-  `update_problem_draft`, `save_problem_draft`, `delete_problem_draft`,
+  `get_problem_draft_rendering`, `update_problem_draft`, `save_problem_draft`, `delete_problem_draft`,
   `name_conversation`
 - **AND** ни один не читает Учеников, Группы, Задания, Работы, отметки
   Владения или Занятия и не ставит вердикта или отметки

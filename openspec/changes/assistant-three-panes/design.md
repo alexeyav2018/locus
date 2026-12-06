@@ -91,7 +91,7 @@
 ### Р3. Название — колонка `assistant_conversation.title`, пишется один раз
 
 Миграция `0023-conversation-title`: `title VARCHAR(80) NULL`.
-`AssistantConversation` и `ConversationSummary` получают `title`;
+`ConversationSummary` получает `title` (`AssistantConversation` — нет: название читают только списки);
 `ConversationSummary.label()` — название, а без него `opening()`.
 Список вычитки (`ProblemDraftController.conversationLabel`) тоже берёт
 `label()` — название видно и там.

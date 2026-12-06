@@ -92,6 +92,7 @@ class EveryToolAnswersTheClientTest extends IntegrationTest {
         calls.putAll(draftCalls(book, kept, saved, deleted));
         calls.put("create_backfill_draft", Map.of("number", textless.value(),
                 "condition_text", "Найдите $x$, если $x^2 = ⟦4⟧$.", "doubts", List.of("четвёрка или девятка")));
+        calls.put("name_conversation", Map.of("title", "Лист по логарифмам"));
         calls.put("create_problem", calls.remove("create_problem"));
 
         TurnToken token = tokens.issue(administrator.id(), conversation, Duration.ofMinutes(5));

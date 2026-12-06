@@ -130,6 +130,30 @@ public class AssistantRepository {
     }
 
     /**
+     * Даёт название Разговору владельца, если названия у него ещё нет
+     * (design.md assistant-three-panes, Р3).
+     *
+     * @return {@code true} — название записано; {@code false} — Разговор уже
+     *         назван, чужой или его нет
+     */
+    public boolean nameConversation(UserId owner, AssistantConversationId id, String title) {
+        return database.sql("""
+                        update assistant_conversation set title = ?
+                        where user_id = ? and id = ? and title is null
+                        """)
+                .params(title, owner.value(), id.value())
+                .update() == 1;
+    }
+
+    /** Название Разговора владельца; пусто — не назван, чужой или его нет. */
+    public Optional<String> conversationTitle(UserId owner, AssistantConversationId id) {
+        return database.sql("select title from assistant_conversation where user_id = ? and id = ?")
+                .params(owner.value(), id.value())
+                .query(String.class)
+                .optional();
+    }
+
+    /**
      * Заводит Реплику владельца в его Разговоре в состоянии «работаю».
      *
      * @throws AssistantBusyException у владельца уже идёт Реплика — отказ
@@ -188,14 +212,14 @@ public class AssistantRepository {
      */
     public List<ConversationSummary> conversationsOf(UserId owner, int limit) {
         return database.sql("""
-                        select c.id, max(t.started_at) as last_turn_at,
+                        select c.id, c.title, max(t.started_at) as last_turn_at,
                                (select f.prompt from assistant_turn f
                                 where f.user_id = c.user_id and f.conversation_id = c.id
                                 order by f.id limit 1) as first_prompt
                         from assistant_conversation c
                         join assistant_turn t on t.conversation_id = c.id and t.user_id = c.user_id
                         where c.user_id = ?
-                        group by c.id, c.user_id
+                        group by c.id, c.user_id, c.title
                         order by last_turn_at desc, c.id desc
                         limit ?
                         """)
@@ -203,7 +227,8 @@ public class AssistantRepository {
                 .query((rs, rowNum) -> new ConversationSummary(
                         new AssistantConversationId(rs.getLong("id")),
                         rs.getTimestamp("last_turn_at").toInstant(),
-                        rs.getString("first_prompt")))
+                        rs.getString("first_prompt"),
+                        rs.getString("title")))
                 .list();
     }
 
@@ -217,21 +242,22 @@ public class AssistantRepository {
             return List.of();
         }
         return database.sql("""
-                        select c.id, max(t.started_at) as last_turn_at,
+                        select c.id, c.title, max(t.started_at) as last_turn_at,
                                (select f.prompt from assistant_turn f
                                 where f.user_id = c.user_id and f.conversation_id = c.id
                                 order by f.id limit 1) as first_prompt
                         from assistant_conversation c
                         join assistant_turn t on t.conversation_id = c.id and t.user_id = c.user_id
                         where c.user_id = :owner and c.id in (:ids)
-                        group by c.id, c.user_id
+                        group by c.id, c.user_id, c.title
                         """)
                 .param("owner", owner.value())
                 .param("ids", ids.stream().map(AssistantConversationId::value).toList())
                 .query((rs, rowNum) -> new ConversationSummary(
                         new AssistantConversationId(rs.getLong("id")),
                         rs.getTimestamp("last_turn_at").toInstant(),
-                        rs.getString("first_prompt")))
+                        rs.getString("first_prompt"),
+                        rs.getString("title")))
                 .list();
     }
 

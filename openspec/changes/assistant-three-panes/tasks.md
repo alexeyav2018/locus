@@ -2,31 +2,32 @@
 
 Документы `openspec/context/`, которые изменение затрагивает:
 `glossary.md` (Разговор — название, панели; Реестр инструментов —
-девятнадцать), `ux-concept.md` (Помощник — три панели, `pane`), журнал
+двадцать), `ux-concept.md` (Помощник — три панели, `pane`), журнал
 решений (ADR-0072, индекс). `architecture.md`, `domain-model.md`,
 `strategy.md`, `standards.md`, `antipatterns.md` и `CLAUDE.md`
 не затрагиваются (`CLAUDE.md` — список возможностей прежний).
 
 ## 1. Название Разговора и инструмент
 
-- [ ] 1.1 Миграция `0023-conversation-title.yaml`: колонка
+- [x] 1.1 Миграция `0023-conversation-title.yaml`: колонка
   `assistant_conversation.title VARCHAR(80) NULL`, подключить в мастер.
-- [ ] 1.2 `AssistantConversation`, `ConversationSummary` — поле `title`;
+- [x] 1.2 `ConversationSummary` — поле `title` (у `AssistantConversation` не нужно:
+  название читают только списки);
   `ConversationSummary.label()` (название либо `opening()`);
   `AssistantRepository` читает `title`; места показа (`page.html`,
   `ProblemDraftController.conversationLabel`) берут `label()`.
-- [ ] 1.3 `AssistantService.nameConversation` по Р3: Разговор из
+- [x] 1.3 `AssistantService.nameConversation` по Р3: Разговор из
   `CurrentConversation`, обрезка, предел 80, запись один раз, отказы
   словами; запрос записи — с владельцем.
-- [ ] 1.4 `AssistantTools` (`name_conversation`) по Р4; убедиться, что
+- [x] 1.4 `AssistantTools` (`name_conversation`) по Р4; убедиться, что
   отказы сервиса доходят до Помощника текстом (`ToolAdapter`).
-- [ ] 1.5 Тесты: инструмент называет Разговор токена; повтор, пустое,
+- [x] 1.5 Тесты: инструмент называет Разговор токена; повтор, пустое,
   длинное — отказ текстом; вызов со страницы — отказ;
   **изоляция**: токен Реплики учителя А не называет Разговор учителя Б
   (Разговора в аргументах нет, запись с владельцем); реестр —
-  девятнадцать инструментов (`ToolRegistryTest`), `ToolsAreThinTest`
+  двадцать инструментов (`ToolRegistryTest`), `ToolsAreThinTest`
   и `EveryToolAnswersTheClientTest` проходят с новым инструментом.
-- [ ] 1.6 `agent/CLAUDE.md`: назвать Разговор в первой Реплике (Р4).
+- [x] 1.6 `agent/CLAUDE.md`: назвать Разговор в первой Реплике (Р4).
 
 ## 2. Данные панелей: черновики, файлы, вычитка
 
@@ -75,7 +76,7 @@
 ## 5. Документы и версия
 
 - [ ] 5.1 `glossary.md`: Разговор (название от Помощника, панели),
-  Реестр инструментов (девятнадцать, `name_conversation`).
+  Реестр инструментов (двадцать, `name_conversation`).
 - [ ] 5.2 `ux-concept.md`: страница Помощника — три панели, `pane`
   на узком экране (ссылка на ADR-0072).
 - [ ] 5.3 `mvn clean package` зелёный.

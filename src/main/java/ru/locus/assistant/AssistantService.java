@@ -39,6 +39,9 @@ public class AssistantService {
     /** Сколько прежних Разговоров видно на странице (design.md assistant-chat, Р10). */
     public static final int CONVERSATIONS_SHOWN = 30;
 
+    /** Предел длины названия Разговора в знаках (design.md assistant-three-panes, Р3). */
+    public static final int TITLE_LIMIT = 80;
+
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
 
     private final AssistantRepository repository;
@@ -53,12 +56,14 @@ public class AssistantService {
     private final ObjectProvider<ConversationContent> contents;
     private final AgentWorkspaces workspaces;
     private final AgentProperties properties;
+    private final CurrentConversation currentConversation;
 
     public AssistantService(AssistantRepository repository, TurnRunner runner, RunningTurns running,
             CurrentUser currentUser, TransactionTemplate transactions, Clock clock,
             ObjectProvider<TurnAttachments> attachments, ObjectProvider<AwaitingReview> reviews,
             AvailabilityCheck availability, ObjectProvider<ConversationContent> contents,
-            AgentWorkspaces workspaces, AgentProperties properties) {
+            AgentWorkspaces workspaces, AgentProperties properties, CurrentConversation currentConversation) {
+        this.currentConversation = currentConversation;
         this.repository = repository;
         this.runner = runner;
         this.running = running;
@@ -230,6 +235,37 @@ public class AssistantService {
     public Map<AssistantConversationId, ConversationSummary> summaries(Collection<AssistantConversationId> ids) {
         return repository.summariesOf(currentUser.id(), Set.copyOf(ids)).stream()
                 .collect(Collectors.toMap(ConversationSummary::id, summary -> summary));
+    }
+
+    /**
+     * Даёт название Разговору, в котором идёт Реплика (design.md
+     * assistant-three-panes, Р3). Разговор — из личности вызова
+     * ({@link CurrentConversation}), а не из аргумента: Помощник называет
+     * только свой. Название пишется один раз; учитель его не правит.
+     *
+     * @return записанное название — обрезанное по краям
+     * @throws IllegalArgumentException вызов не из Реплики, название пустое,
+     *                                  длиннее {@link #TITLE_LIMIT} знаков
+     *                                  или у Разговора уже есть название
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public String nameConversation(String title) {
+        AssistantConversationId conversation = currentConversation.id()
+                .orElseThrow(() -> new IllegalArgumentException("Название разговору даёт Помощник в реплике"));
+        String name = title == null ? "" : title.strip().replaceAll("\\s+", " ");
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("Название разговора пусто");
+        }
+        if (name.codePointCount(0, name.length()) > TITLE_LIMIT) {
+            throw new IllegalArgumentException("Название разговора длиннее " + TITLE_LIMIT + " знаков");
+        }
+        UserId owner = currentUser.id();
+        if (!repository.nameConversation(owner, conversation, name)) {
+            String current = repository.conversationTitle(owner, conversation)
+                    .orElseThrow(() -> new AssistantConversationNotFoundException(conversation));
+            throw new IllegalArgumentException("У разговора уже есть название «" + current + "»; оно не меняется");
+        }
+        return name;
     }
 
     /** Реплики Разговора вошедшего учителя в порядке начала; у чужого — пусто. */
