@@ -238,6 +238,29 @@ class TurnRunnerTest extends IntegrationTest {
         assertThat(arguments(teacher)).doesNotContain("--resume");
     }
 
+    /**
+     * Сценарии «Разговор без названия» и «Разговор с названием»
+     * (design.md conversation-title-after-interrupt, Р2, Р4).
+     */
+    @Test
+    void untitledConversationIsMarkedOnlyInThePromptToTheAssistant() throws IOException {
+        TestAccounts.Account teacher = accounts.settled(Role.TEACHER);
+        LoggedIn.as(teacher);
+        String note = "\n\n[Локус: у Разговора нет названия — дай его в этой реплике.]\n";
+
+        AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ"));
+        assertThat(record(teacher)).endsWith("prompt:\nответ" + note);
+        assertThat(first.prompt()).isEqualTo("ответ");
+
+        AssistantTurn second = finished(service.startTurn(Optional.of(first.conversation()), "ответ: продолжай"));
+        assertThat(record(teacher)).as("прежняя Реплика не назвала Разговор").endsWith("prompt:\nответ: продолжай" + note);
+        assertThat(second.prompt()).isEqualTo("ответ: продолжай");
+
+        repository.nameConversation(teacher.id(), first.conversation(), "Лист по дробям");
+        finished(service.startTurn(Optional.of(first.conversation()), "ответ: ещё"));
+        assertThat(record(teacher)).endsWith("prompt:\nответ: ещё\n");
+    }
+
     /** Команда, клетка и запрос на стандартном вводе (design.md, Р4). */
     @Test
     void processGetsTheCageFlagsAndThePromptOnStdin() throws IOException {
@@ -250,7 +273,7 @@ class TurnRunnerTest extends IntegrationTest {
         assertThat(arguments).containsSubsequence("-p", "--output-format", "stream-json", "--verbose",
                 "--max-turns", "100", "--tools", "", "--allowedTools", "mcp__locus__*");
         assertThat(arguments).noneMatch(argument -> argument.contains("Дроби"));
-        assertThat(record(teacher)).endsWith("prompt:\nответ: что в Теме «Дроби»?\n");
+        assertThat(record(teacher)).contains("prompt:\nответ: что в Теме «Дроби»?\n");
         assertThat(value(teacher, "mcp")).isEqualTo("http://127.0.0.1:" + port + Addresses.MCP);
         assertThat(value(teacher, "claudeai")).as("коннекторы claude.ai выключены").isEqualTo("false");
     }

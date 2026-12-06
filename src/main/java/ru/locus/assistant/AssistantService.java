@@ -37,6 +37,13 @@ public class AssistantService {
     /** Предел длины запроса учителя в знаках. */
     public static final int PROMPT_LIMIT = 20_000;
 
+    /**
+     * Пометка в конце запроса Помощнику, пока у Разговора нет названия: по ней
+     * навык рабочего места велит назвать Разговор в этой Реплике (design.md
+     * conversation-title-after-interrupt, Р1, Р4).
+     */
+    static final String UNTITLED_NOTE = "\n\n[Локус: у Разговора нет названия — дай его в этой реплике.]";
+
     /** Сколько прежних Разговоров видно на странице (design.md assistant-chat, Р10). */
     public static final int CONVERSATIONS_SHOWN = 30;
 
@@ -120,7 +127,9 @@ public class AssistantService {
      * (design.md assistant-chat, Р5) — все или ни одного, и запрос
      * Помощнику — текст учителя и через пустую строку строки ответчика
      * по одной на файл, в порядке списка и номеров в Разговоре (design.md
-     * assistant-multiple-files, Р3; conversation-files, Р2); запрос может состоять из одних файлов. Отказы, не требующие
+     * assistant-multiple-files, Р3; conversation-files, Р2); запрос может состоять из одних файлов.
+     * Пока у Разговора нет названия, Помощнику запрос уходит с пометкой
+     * {@link #UNTITLED_NOTE} в конце; хранится он без неё. Отказы, не требующие
      * файла, — недоступность, пустота, идущая Реплика — проверяются
      * до приёма: отклонённая Реплика не оставляет черновика.
      *
@@ -184,7 +193,11 @@ public class AssistantService {
                 // Разговор удалён, пока Реплика ждала его ключа (design.md conversation-owns-drafts, Р4).
                 throw new AssistantConversationNotFoundException(target);
             }
-            return new TurnRunner.Job(owner, turn, found.id(), request, found.session());
+            // Пометка — только Помощнику, не в хранимую Реплику (design.md conversation-title-after-interrupt, Р2, Р3).
+            String toAssistant = repository.conversationTitle(owner, found.id()).isPresent()
+                    ? request
+                    : request + UNTITLED_NOTE;
+            return new TurnRunner.Job(owner, turn, found.id(), toAssistant, found.session());
         });
         runner.start(job);
         return turn(job.turn());

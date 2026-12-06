@@ -19,9 +19,11 @@
 #                            и в коде (turn-text-tool-calls);
 #                название    по-настоящему вызывает name_conversation:
 #                            tools/call curl'ом на LOCUS_MCP_URL с токеном
-#                            Реплики (название — остаток запроса, иначе
+#                            Реплики (название — остаток запроса без
+#                            пометки Локуса о названии, иначе
 #                            «Лист по логарифмам»), затем вызов в потоке,
-#                            ответ и итог (assistant-three-panes, 4.1);
+#                            ответ и итог (assistant-three-panes, 4.1;
+#                            conversation-title-after-interrupt, Р4);
 #              любое другое слово — как «ответ».
 #
 # Что получил, двойник пишет в claude-double.txt рядом с рабочим местом
@@ -131,6 +133,7 @@ case "$word" in
   название)
     emit init
     title="${prompt#название}"
+    title="${title%%"[Локус: у Разговора нет названия"*}"
     title="$(printf '%s' "$title" | tr '\n' ' ' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     if [ -z "$title" ]; then title="Лист по логарифмам"; fi
     escaped="$(printf '%s' "$title" | sed 's/\\/\\\\/g; s/"/\\"/g')"
