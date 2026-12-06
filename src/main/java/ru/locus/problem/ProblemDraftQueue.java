@@ -3,13 +3,15 @@ package ru.locus.problem;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import ru.locus.Addresses;
+import ru.locus.assistant.AssistantConversationId;
 import ru.locus.assistant.AwaitingReview;
 import ru.locus.user.CurrentUser;
 import ru.locus.user.Role;
 
 /**
  * Ответ области Задач на вопрос {@link AwaitingReview}: у Администратора
- * в очереди вычитки — его Черновики Задачи (problem-intake, design.md, Р6).
+ * в очереди вычитки — его Черновики Задачи показанного Разговора
+ * (problem-intake, design.md, Р6; assistant-three-panes, Р6).
  * Учителю без роли Администратора черновиков не завести, и ссылки
  * у него нет.
  *
@@ -28,9 +30,11 @@ public class ProblemDraftQueue implements AwaitingReview {
     }
 
     @Override
-    public Optional<Queue> awaiting() {
+    public Optional<Queue> awaiting(AssistantConversationId conversation) {
         return currentUser.loggedIn()
                 .filter(user -> user.hasRole(Role.ADMINISTRATOR))
-                .map(user -> new Queue("Вычитать черновики", Addresses.PROBLEM_INTAKE, intake.count()));
+                .map(user -> new Queue("Вычитать черновики",
+                        Addresses.PROBLEM_INTAKE + "?conversation=" + conversation.value(),
+                        intake.count(conversation)));
     }
 }

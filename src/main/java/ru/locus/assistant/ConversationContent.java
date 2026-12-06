@@ -1,7 +1,9 @@
 package ru.locus.assistant;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import ru.locus.Counted;
 import ru.locus.user.UserId;
 
@@ -26,6 +28,14 @@ public interface ConversationContent {
      * {@link Held#NONE}.
      */
     Held held(UserId owner, AssistantConversationId conversation);
+
+    /**
+     * Что лежит в каждом из Разговоров владельца — одним запросом на список,
+     * а не запросом на Разговор: число черновиков в панели Разговоров
+     * (design.md assistant-three-panes, Р5). Чужого, несуществующего
+     * и пустого Разговора в ответе нет — читается как {@link Held#NONE}.
+     */
+    Map<AssistantConversationId, Held> held(UserId owner, Collection<AssistantConversationId> conversations);
 
     /**
      * Убирает своё из Разговора владельца в транзакции вызывающего; то, что

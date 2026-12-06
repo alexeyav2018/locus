@@ -55,10 +55,12 @@ class ToolsAreThinTest {
             DictionaryTools.class,
             ProblemTools.class,
             AssemblyDraftTools.class,
-            ProblemDraftTools.class);
+            ProblemDraftTools.class,
+            AssistantTools.class);
 
     /** Все репозитории системы и хранилище файлов — ни один не виден инструменту. */
     private static final List<Class<?>> FORBIDDEN = List.of(
+            AssistantRepository.class,
             TaxonomyRepository.class,
             SolutionMethodRepository.class,
             CharacteristicRepository.class,

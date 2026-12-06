@@ -623,7 +623,9 @@ class ProblemIntakeScreenTest extends IntegrationTest {
                 .contains("draft-" + draft.id().value())
                 .contains("Найдите [формула], если [формула].")
                 .doesNotContain("\\log_2");
-        assertThat(admin.get("/assistant").body()).contains("Вычитать черновики: 1");
+        assertThat(admin.get("/assistant?conversation=" + draft.conversation().value()).body())
+                .contains("Вычитать черновики: 1")
+                .contains("/problems/intake?conversation=" + draft.conversation().value());
     }
 
     /**

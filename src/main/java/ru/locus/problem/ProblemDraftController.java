@@ -475,15 +475,16 @@ public class ProblemDraftController {
 
     /**
      * Разговор черновика словами: «Разговор 05.12: «разбери лист»» — дата
-     * последней Реплики, как в списке прежних Разговоров, и начало первого
-     * запроса; у Разговора без Реплик — просто «Разговор».
+     * последней Реплики, как в списке Разговоров, и название от Помощника,
+     * а без него — начало первого запроса ({@link ConversationSummary#label()});
+     * у Разговора без Реплик — просто «Разговор».
      */
     private String conversationLabel(ConversationSummary summary) {
         if (summary == null) {
             return "Разговор";
         }
         LocalDateTime last = LocalDateTime.ofInstant(summary.lastTurnAt(), clock.getZone());
-        return "Разговор " + CONVERSATION_DATE.format(last) + ": «" + summary.opening() + "»";
+        return "Разговор " + CONVERSATION_DATE.format(last) + ": «" + summary.label() + "»";
     }
 
     /**

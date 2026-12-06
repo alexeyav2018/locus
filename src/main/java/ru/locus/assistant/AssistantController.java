@@ -46,6 +46,10 @@ public class AssistantController {
     private static final String TURNS = Addresses.ASSISTANT + "/turns";
     private static final String CONVERSATIONS = Addresses.ASSISTANT + "/conversations";
 
+    /** Боковые панели узкого экрана — значения параметра {@code pane} (design.md assistant-three-panes, Р1). */
+    static final String PANE_CONVERSATIONS = "conversations";
+    static final String PANE_FILES = "files";
+
     /** Поле файлов формы: одно, с выбором нескольких файлов (design.md conversation-files, Р3). */
     private static final String FILES = "files";
 
@@ -64,19 +68,22 @@ public class AssistantController {
      * @param answer    HTML ответа ({@link AnswerMarkdown}) либо {@code null}, если ответа нет
      * @param total     «N токенов входа, M выхода · $…» либо {@code null}, если итога не было
      */
-    public record TurnView(AssistantTurn turn, LocalTime startedAt, String answer, List<TurnStep> steps,
-                           String total) {
+    public record TurnView(AssistantTurn turn, LocalTime startedAt, String answer, String total) {
     }
 
-    /** Прежний Разговор в списке: когда говорили последний раз — в зоне часов приложения. */
-    public record EarlierConversation(ConversationSummary summary, LocalDateTime lastTurnAt) {
+    /**
+     * Разговор в списке: сколько в нём черновиков и когда говорили последний
+     * раз — в зоне часов приложения.
+     */
+    public record EarlierConversation(ConversationSummary summary, int drafts, LocalDateTime lastTurnAt) {
     }
 
     @GetMapping(Addresses.ASSISTANT)
     public String page(@RequestParam(required = false) Long conversation,
                        @RequestParam(name = "new", defaultValue = "false") boolean fresh,
+                       @RequestParam(required = false) String pane,
                        Model model) {
-        return render(named(conversation), fresh, true, model);
+        return render(named(conversation), fresh, pane(pane), true, model);
     }
 
     /**
@@ -101,7 +108,7 @@ public class AssistantController {
         } catch (IllegalArgumentException | AssistantBusyException | AssistantUnavailableException refusal) {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("prompt", prompt);
-            return render(target, true, false, model);
+            return render(target, true, null, false, model);
         }
     }
 
@@ -130,7 +137,7 @@ public class AssistantController {
             return "redirect:" + Addresses.ASSISTANT;
         } catch (ConversationBusyException refusal) {
             model.addAttribute("deletionError", refusal.getMessage());
-            return render(target, false, false, model);
+            return render(target, false, null, false, model);
         }
     }
 
@@ -177,27 +184,41 @@ public class AssistantController {
     }
 
     /**
-     * @param get страница показана на GET: только она может перечитываться
-     *            сама — {@code meta refresh} на ответе POST перечитал бы адрес
-     *            действия
+     * @param pane боковая панель, открытая на узком экране ({@link #pane(String)}),
+     *             либо {@code null} — диалог
+     * @param get  страница показана на GET: только она может перечитываться
+     *             сама — {@code meta refresh} на ответе POST перечитал бы адрес
+     *             действия
      */
-    private String render(Optional<AssistantConversationId> named, boolean fresh, boolean get, Model model) {
+    private String render(Optional<AssistantConversationId> named, boolean fresh, String pane, boolean get,
+                          Model model) {
         Optional<AssistantConversation> shown = service.conversation(named, fresh);
         Optional<AssistantTurn> running = service.runningTurn();
         String back = shown.map(conversation -> conversationAddress(conversation.id())).orElse(Addresses.ASSISTANT);
         boolean runningHere = running.isPresent() && shown.isPresent()
                 && running.get().conversation().equals(shown.get().id());
+        // Файлы — только Администратору (Р7); у Учителя панели файлов нет,
+        // и pane=files у него — как без панели (Р1)
+        List<ConversationFile> files = service.files(shown.map(AssistantConversation::id)).orElse(null);
+        String open = PANE_FILES.equals(pane) && files == null ? null : pane;
         model.addAttribute("availability", get ? service.availability() : service.lastAvailability());
-        model.addAttribute("awaiting", service.awaitingReview().orElse(null));
+        model.addAttribute("awaiting", shown.flatMap(conversation -> service.awaitingReview(conversation.id()))
+                .orElse(null));
         model.addAttribute("conversation", shown.orElse(null));
         model.addAttribute("turns", shown
                 .map(conversation -> service.turns(conversation.id()).stream().map(turn -> view(turn, back)).toList())
                 .orElse(List.of()));
         model.addAttribute("running", running.orElse(null));
+        model.addAttribute("pane", open);
+        model.addAttribute("dialogAddress", back);
+        model.addAttribute("conversationsAddress", withPane(back, PANE_CONVERSATIONS));
+        model.addAttribute("filesAddress", withPane(back, PANE_FILES));
+        model.addAttribute("files", files);
         // Адрес самообновления — Разговор без якоря: переход на адрес, отличный
         // от текущего только якорем, браузер делает прокруткой и страницу
-        // не перечитывает (design.md assistant-refresh-anchor, Р1, Р2)
-        model.addAttribute("refresh", get && runningHere ? back : null);
+        // не перечитывает (design.md assistant-refresh-anchor, Р1, Р2); открытая
+        // панель переживает самообновление (assistant-three-panes, Р1)
+        model.addAttribute("refresh", get && runningHere ? withPane(back, open) : null);
         // Удаление — у показанного Разговора без идущей в нём Реплики; подтверждение
         // называет, что пропадёт несохранённым (Р8)
         model.addAttribute("deletion", shown.isPresent() && !runningHere
@@ -205,17 +226,29 @@ public class AssistantController {
                 : null);
         model.addAttribute("elsewhere", running.isPresent() && !runningHere ? turnAddress(running.get()) : null);
         model.addAttribute("conversations", service.conversations().stream()
-                .map(summary -> new EarlierConversation(summary,
-                        LocalDateTime.ofInstant(summary.lastTurnAt(), clock.getZone())))
+                .map(listed -> new EarlierConversation(listed.summary(), listed.drafts(),
+                        LocalDateTime.ofInstant(listed.summary().lastTurnAt(), clock.getZone())))
                 .toList());
         return "assistant/page";
+    }
+
+    /** Открытая боковая панель из адреса; иное значение — как без неё (design.md assistant-three-panes, Р1). */
+    static String pane(String requested) {
+        return PANE_CONVERSATIONS.equals(requested) || PANE_FILES.equals(requested) ? requested : null;
+    }
+
+    /** Адрес страницы с открытой панелью; без панели — тот же адрес. */
+    private static String withPane(String address, String pane) {
+        if (pane == null) {
+            return address;
+        }
+        return address + (address.contains("?") ? "&" : "?") + "pane=" + pane;
     }
 
     private TurnView view(AssistantTurn turn, String back) {
         return new TurnView(turn,
                 LocalTime.ofInstant(turn.startedAt(), clock.getZone()),
                 turn.answer() == null ? null : AnswerMarkdown.html(turn.answer(), back),
-                service.steps(turn.id()),
                 total(turn));
     }
 

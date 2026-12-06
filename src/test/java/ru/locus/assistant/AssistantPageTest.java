@@ -132,15 +132,22 @@ class AssistantPageTest extends IntegrationTest {
                 .isLessThan(page.indexOf("id=\"turn-" + second.id() + "\""));
     }
 
-    /** Сценарий «Готовая Реплика»: два вызова по порядку, имена без {@code mcp__locus__}. */
+    /**
+     * Сценарий «Готовая Реплика» (assistant-three-panes, Р2): ход не показан
+     * ни Учителю, ни Администратору, итог показан обоим. Что строки хода
+     * хранятся, проверяет {@code TurnRunnerTest}.
+     */
     @Test
-    void callsAreShownInOrder() {
-        Browser browser = loggedIn(port, accounts.settled(Role.TEACHER));
+    void callsAreNotShownButTheTotalIs() {
+        for (Role role : List.of(Role.TEACHER, Role.ADMINISTRATOR)) {
+            Browser browser = loggedIn(port, accounts.settled(role));
 
-        String page = finished(browser, send(browser, "вызовы"));
+            String page = finished(browser, send(browser, "вызовы"));
 
-        assertThat(page).contains("готово").contains("Ход · вызовов: 2").doesNotContain("mcp__locus__");
-        assertThat(page.indexOf(">list_topics<")).isPositive().isLessThan(page.indexOf(">list_methods<"));
+            assertThat(page).as(role.name()).contains("готово").contains("токенов входа")
+                    .doesNotContain("Ход ·").doesNotContain("turn-steps")
+                    .doesNotContain("list_topics").doesNotContain("list_methods").doesNotContain("mcp__locus__");
+        }
     }
 
     /** Сценарий «Прервано по шагам». */
@@ -182,6 +189,10 @@ class AssistantPageTest extends IntegrationTest {
         assertThat(page).contains(REFRESH).contains("работаю").contains("Остановить").doesNotContain(FORM);
         assertThat(page).as("самообновление идёт на Разговор без якоря Реплики (assistant-refresh-anchor, Р1)")
                 .contains("content=\"3; url=" + running.page() + "\"");
+        assertThat(browser.get(running.page() + "&pane=conversations").body())
+                .as("открытая панель переживает самообновление (assistant-three-panes, Р1)")
+                .contains("content=\"3; url=" + running.page() + "&amp;pane=conversations\"")
+                .contains("data-pane=\"conversations\"");
         assertThat(page).as("при самообновлении пункты полосы — обычные ссылки (tablet-rest, Р5)")
                 .contains("class=\"rail\"").doesNotContain("up-follow");
 
@@ -222,7 +233,8 @@ class AssistantPageTest extends IntegrationTest {
         assertThat(bob.get(alices.page()).status()).isEqualTo(404);
         assertThat(bob.postForm(TURNS + "/" + alices.id() + "/stop", Map.of()).status()).isEqualTo(404);
         assertThat(bob.get(Addresses.ASSISTANT).body()).doesNotContain("ответ Алисе")
-                .doesNotContain("Прежние разговоры");
+                .doesNotContain("href=\"" + alices.page() + "\"")
+                .contains("Разговоров ещё нет");
     }
 
     /** Сценарии «Прежний Разговор» и «Новый разговор». */
@@ -234,9 +246,14 @@ class AssistantPageTest extends IntegrationTest {
 
         Browser.Page fresh = browser.get(Addresses.ASSISTANT + "?new=true");
         assertThat(fresh.body()).doesNotContain("id=\"turn-" + first.id() + "\"").contains(FORM)
-                .contains("Прежние разговоры")
+                .contains("assistant-pane--conversations")
                 .contains("href=\"" + first.page() + "\"")
-                .contains("ответ о дробях");
+                .contains("ответ о дробях")
+                .as("на пустой странице ни один Разговор не отмечен показанным")
+                .doesNotContainPattern("href=\"" + Pattern.quote(first.page()) + "\"[^>]*aria-current");
+
+        assertThat(browser.get(first.page()).body()).as("показанный Разговор отмечен в панели")
+                .containsPattern("href=\"" + Pattern.quote(first.page()) + "\"[^>]*aria-current=\"page\"");
 
         assertThat(browser.get(first.page()).body()).contains("id=\"turn-" + first.id() + "\"");
     }

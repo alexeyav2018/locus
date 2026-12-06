@@ -814,6 +814,42 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .crop-handle[data-handle=e], .crop-handle[data-handle=w] { cursor: ew-resize; }
 .crop-whole { margin: 0.25rem 0 0; }
 
+/* Страница Помощника — три панели (assistant-three-panes, Р1): Разговоры,
+   диалог, у Администратора — файлы. Ширину решает контейнер .assistant,
+   а не окно: от 60rem панели рядом (18rem | 1fr | 18rem) и кнопок панелей
+   нет; уже — одна панель: из data-pane, без него — диалог. Порог выше,
+   чем у .panes: три колонки в 50rem оставили бы диалогу меньше 15rem. */
+.assistant { container-type: inline-size; }
+.assistant-panes { display: grid; gap: 1.25rem; align-items: start; }
+.assistant-pane { min-width: 0; }
+.assistant-pane > h2 { margin-top: 0; font-size: 1.05rem; }
+.assistant-back { margin: 0 0 0.75rem; font-size: 0.92rem; }
+.assistant-back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; }
+.assistant-back a:hover { color: var(--text); text-decoration: underline; }
+@container (min-width: 60rem) {
+    .assistant-panes { grid-template-columns: 18rem minmax(0, 1fr); }
+    .assistant-panes:has(> .assistant-pane--files) { grid-template-columns: 18rem minmax(0, 1fr) 18rem; }
+    .assistant-pane--conversations, .assistant-pane--files {
+        position: sticky; top: 1rem;
+        max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    .assistant-pane-buttons, .assistant-back { display: none; }
+}
+@container (max-width: 59.99rem) {
+    .assistant-panes:not([data-pane]) > :not(.assistant-pane--dialog) { display: none; }
+    .assistant-panes[data-pane="conversations"] > :not(.assistant-pane--conversations) { display: none; }
+    .assistant-panes[data-pane="files"] > :not(.assistant-pane--files) { display: none; }
+}
+/* Файл Разговора: миниатюра первой страницы, номер с именем и число страниц. */
+.conversation-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.conversation-file {
+    display: flex; align-items: flex-start; gap: 0.6rem; min-width: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem;
+}
+.conversation-file > img { flex: 0 0 4.5rem; width: 4.5rem; height: auto; border: 1px solid var(--border); background: #fff; }
+.conversation-file-name { display: grid; gap: 0.1rem; min-width: 0; overflow-wrap: anywhere; }
+
 /* Разговор с Помощником: Реплики столбцом; запрос учителя — полосой личного,
    ответ — на поверхности. Поле запроса и всё содержимое ответа — во всю ширину
    и не шире её: длинная строка кода прокручивается внутри, а не страница. */
@@ -825,11 +861,6 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .turn-reply { padding: 0.6rem 1rem 0.25rem; min-width: 0; }
 .turn-reply > form { margin: 0.5rem 0 0.5rem; }
 .turn-cause { color: var(--bad); margin: 0 0 0.5rem; overflow-wrap: anywhere; }
-.turn-steps { margin: 0.5rem 0; }
-.steps { margin: 0; padding-left: 1.25rem; }
-.steps li { margin: 0 0 0.35rem; }
-.step-tool { font-weight: 600; }
-.step-arguments { display: block; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .turn-form textarea { max-width: none; }
 /* Поле файлов к запросу и набор вложений под ним (conversation-files, Р4):
    имя файла и кнопка «×», убирающая его из набора. */

@@ -17,10 +17,12 @@ import java.util.Optional;
 public interface AwaitingReview {
 
     /**
-     * Очередь вычитки вошедшего; пусто — показывать нечего: у вошедшего
-     * нет права её вести.
+     * Очередь вычитки вошедшего по одному его Разговору — черновики,
+     * заведённые в нём (design.md assistant-three-panes, Р6); пусто —
+     * показывать нечего: у вошедшего нет права её вести. Чужой Разговор —
+     * очередь с нулём.
      */
-    Optional<Queue> awaiting();
+    Optional<Queue> awaiting(AssistantConversationId conversation);
 
     /**
      * Ссылка на очередь вычитки.

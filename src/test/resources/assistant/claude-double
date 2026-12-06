@@ -13,6 +13,11 @@
 #                шаги        init, вызов, итог error_max_turns;
 #                ссылки      init, итог success с ответом, где ссылка внутрь
 #                            Локуса и ссылка наружу (assistant-chat, 3.5);
+#                название    по-настоящему вызывает name_conversation:
+#                            tools/call curl'ом на LOCUS_MCP_URL с токеном
+#                            Реплики (название — остаток запроса, иначе
+#                            «Лист по логарифмам»), затем вызов в потоке,
+#                            ответ и итог (assistant-three-panes, 4.1);
 #              любое другое слово — как «ответ».
 #
 # Что получил, двойник пишет в claude-double.txt рядом с рабочим местом
@@ -110,6 +115,24 @@ case "$word" in
   ссылки)
     emit init
     emit result-links
+    ;;
+  название)
+    emit init
+    title="${prompt#название}"
+    title="$(printf '%s' "$title" | tr '\n' ' ' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+    if [ -z "$title" ]; then title="Лист по логарифмам"; fi
+    escaped="$(printf '%s' "$title" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    # сервер MCP Локуса без сессий: одиночный POST без initialize
+    curl -sS -o "../claude-double-tool.txt" -X POST "${LOCUS_MCP_URL:-}" \
+      -H "Authorization: Bearer ${LOCUS_TURN_TOKEN:-}" \
+      -H "Content-Type: application/json" \
+      -H "Accept: application/json, text/event-stream" \
+      --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"name_conversation\",\"arguments\":{\"title\":\"$escaped\"}}}" \
+      2>> "../claude-double-tool.txt"
+    call mcp__locus__name_conversation
+    emit tool-result
+    emit answer-text
+    emit result-success
     ;;
   *)
     emit init

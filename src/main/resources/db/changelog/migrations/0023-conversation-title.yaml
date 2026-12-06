@@ -1,0 +1,20 @@
+# Название Разговора (assistant-three-panes, design.md Р3).
+#
+# Название даёт Помощник инструментом name_conversation один раз; учитель
+# его не правит. Пока названия нет, Разговор называется началом первого
+# запроса — это вычисляется при показе, а не хранится.
+databaseChangeLog:
+  - changeSet:
+      id: 0023-conversation-title
+      author: locus
+      comment: Название Разговора от Помощника; пусто — ещё не назван
+      changes:
+        - addColumn:
+            tableName: assistant_conversation
+            columns:
+              - column:
+                  name: title
+                  type: VARCHAR(80)
+                  remarks: >-
+                    Название от Помощника (name_conversation), пишется один раз; пусто — Разговор
+                    называется началом первого запроса
