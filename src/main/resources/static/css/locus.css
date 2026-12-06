@@ -816,10 +816,13 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 
 /* Страница Помощника — три панели (assistant-three-panes, Р1): Разговоры,
    диалог, у Администратора — файлы. Ширину решает контейнер .assistant,
-   а не окно: от 60rem панели рядом (18rem | 1fr | 18rem) и кнопок панелей
+   а не окно: от 60rem панели рядом (16rem | 1fr | 16rem) и кнопок панелей
    нет; уже — одна панель: из data-pane, без него — диалог. Порог выше,
-   чем у .panes: три колонки в 50rem оставили бы диалогу меньше 15rem. */
+   чем у .panes: три колонки в 50rem оставили бы диалогу меньше 15rem.
+   Предела 78rem у этой страницы нет — диалог занимает всю рабочую область
+   (assistant-layout-tidy, Р5). */
 .assistant { container-type: inline-size; }
+.page.assistant { max-width: none; }
 .assistant-panes { display: grid; gap: 1.25rem; align-items: start; }
 .assistant-pane { min-width: 0; }
 .assistant-pane > h2 { margin-top: 0; font-size: 1.05rem; }
@@ -827,8 +830,8 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .assistant-back a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: none; }
 .assistant-back a:hover { color: var(--text); text-decoration: underline; }
 @container (min-width: 60rem) {
-    .assistant-panes { grid-template-columns: 18rem minmax(0, 1fr); }
-    .assistant-panes:has(> .assistant-pane--files) { grid-template-columns: 18rem minmax(0, 1fr) 18rem; }
+    .assistant-panes { grid-template-columns: 16rem minmax(0, 1fr); }
+    .assistant-panes:has(> .assistant-pane--files) { grid-template-columns: 16rem minmax(0, 1fr) 16rem; }
     .assistant-pane--conversations, .assistant-pane--files {
         position: sticky; top: 1rem;
         max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
@@ -863,8 +866,11 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .turn-cause { color: var(--bad); margin: 0 0 0.5rem; overflow-wrap: anywhere; }
 .turn-form textarea { max-width: none; }
 /* Поле файлов к запросу и набор вложений под ним (conversation-files, Р4):
-   имя файла и кнопка «×», убирающая его из набора. */
+   имя файла и кнопка «×», убирающая его из набора. Со скриптом имя
+   выбранного файла говорит набор, и надпись браузера у кнопки прозрачна;
+   у самой кнопки свой цвет (assistant-layout-tidy, Р6). */
 .turn-files { display: grid; gap: 0.25rem; }
+.js [data-attach-files] { color: transparent; }
 .turn-files > label { margin: 0; min-width: 0; }
 .turn-files > [data-paste-status] { margin: 0; }
 .turn-files > [data-paste-status]:empty { display: none; }

@@ -1,6 +1,7 @@
 package ru.locus;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -135,6 +137,65 @@ class AssistantAttachBrowserTest extends IntegrationTest {
 
             assertThat(page.locator(LIST).allTextContents()).containsExactly("лист.pdf");
             assertThat(page.textContent("[data-paste-status]")).contains("лист.pdf");
+        }
+    }
+
+    /**
+     * Признак готовности assistant-layout-tidy в окне 1470×900: надпись
+     * браузера у поля файлов прозрачна, имя — в наборе; после Реплики
+     * с файлом диалог не уже 48rem, панели Разговоров и файлов — у краёв
+     * рабочей области, в запросе на экране нет строки о файле, а Помощник
+     * её получил (design.md Р1, Р5, Р6, Р7).
+     */
+    @Test
+    void wideWindowGivesTheDialogTheWholeWorkspace() throws IOException {
+        TabletBrowser.Orientation wide = new TabletBrowser.Orientation("wide", 1470, 900);
+        try (BrowserContext context = tablet.tablet(wide)) {
+            TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+            Page page = TabletBrowser.loggedIn(context, administrator);
+            page.navigate(Addresses.ASSISTANT);
+
+            page.setInputFiles("input[data-attach-files]",
+                    new FilePayload("лист.png", "image/png", png()));
+
+            assertThat(page.evaluate("getComputedStyle(document.querySelector('input[data-attach-files]')).color"))
+                    .as("надпись браузера у поля прозрачна (Р6)").isEqualTo("rgba(0, 0, 0, 0)");
+            assertThat(page.locator(LIST).allTextContents()).containsExactly("лист.png");
+
+            page.fill("textarea[name=prompt]", "что на листе?");
+            page.click("form.turn-form button[type=submit]");
+            page.waitForURL(url -> url.contains("#turn-"));
+            page.waitForSelector("text=Отправить", new Page.WaitForSelectorOptions().setTimeout(PATIENCE_MS));
+
+            @SuppressWarnings("unchecked")
+            Map<String, Number> box = (Map<String, Number>) page.evaluate("""
+                    () => {
+                        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+                        const main = document.querySelector('.workspace-main');
+                        const style = getComputedStyle(main);
+                        const area = main.getBoundingClientRect();
+                        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+                        return {
+                            rem: rem,
+                            dialog: rect('.assistant-pane--dialog').width,
+                            areaLeft: area.left + parseFloat(style.paddingLeft),
+                            areaRight: area.right - parseFloat(style.paddingRight),
+                            conversationsLeft: rect('.assistant-pane--conversations').left,
+                            filesRight: rect('.assistant-pane--files').right
+                        };
+                    }""");
+            double rem = box.get("rem").doubleValue();
+            assertThat(box.get("dialog").doubleValue()).as("ширина диалога (Р5)").isGreaterThanOrEqualTo(48 * rem);
+            assertThat(box.get("conversationsLeft").doubleValue()).as("Разговоры у левого края")
+                    .isCloseTo(box.get("areaLeft").doubleValue(), within(1.0));
+            assertThat(box.get("filesRight").doubleValue()).as("файлы у правого края")
+                    .isCloseTo(box.get("areaRight").doubleValue(), within(1.0));
+
+            assertThat(page.locator(".turn-request").allTextContents()).containsExactly("что на листе?");
+            assertThat(page.content()).doesNotContain("загружен черновик сборки");
+            assertThat(AssistantDouble.record(administrator.id()))
+                    .contains("что на листе?").contains("Файл 1: загружен черновик сборки");
+            TabletBrowser.shot(page, "assistant-wide");
         }
     }
 
