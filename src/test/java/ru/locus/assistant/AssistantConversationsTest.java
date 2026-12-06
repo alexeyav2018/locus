@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
+import ru.locus.AssistantDouble;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
@@ -224,15 +225,21 @@ class AssistantConversationsTest extends IntegrationTest {
     /** Сценарий «Снимок листа». */
     @Test
     void attachedPhotoBecomesTheAdministratorsDraftAndIsNamedInThePrompt() throws IOException {
-        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+        TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+        LoggedIn.as(administrator);
 
         AssistantTurn turn = finished(service.startTurn(Optional.empty(), "ответ: что на листе?",
                 List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))));
 
         AssemblyDraft draft = drafts.own().getFirst();
         assertThat(draft.originalName()).isEqualTo("лист.png");
-        assertThat(turn.prompt()).isEqualTo("ответ: что на листе?\n\nФайл 1: загружен черновик сборки "
+        assertThat(turn.prompt()).as("в Реплике — только слова учителя (assistant-layout-tidy, Р1)")
+                .isEqualTo("ответ: что на листе?");
+        assertThat(turn.filesNote()).isEqualTo("Файл 1: загружен черновик сборки "
                 + draft.id().value() + " «лист.png», страниц: 1.");
+        assertThat(AssistantDouble.record(administrator.id()))
+                .as("Помощник получает слова и строку о файле через пустую строку")
+                .contains("prompt:\nответ: что на листе?\n\n" + turn.filesNote() + "\n");
     }
 
     /** Файл первой Реплики — файл нового Разговора, второй — того же (ADR-0070). */
@@ -269,15 +276,16 @@ class AssistantConversationsTest extends IntegrationTest {
         Map<String, AssemblyDraft> byName = drafts.own().stream()
                 .collect(Collectors.toMap(AssemblyDraft::originalName, Function.identity()));
         assertThat(byName).hasSize(7);
-        StringBuilder expected = new StringBuilder("ответ: шесть листов\n");
+        StringBuilder expected = new StringBuilder();
         for (int i = 1; i <= 6; i++) {
             AssemblyDraft draft = byName.get("лист " + i + ".png");
             assertThat(draft.number()).contains(i);
-            expected.append("\nФайл ").append(i).append(": загружен черновик сборки ").append(draft.id().value())
+            expected.append(i == 1 ? "" : "\n").append("Файл ").append(i).append(": загружен черновик сборки ").append(draft.id().value())
                     .append(" «лист ").append(i).append(".png», страниц: 1.");
         }
-        assertThat(first.prompt()).isEqualTo(expected.toString());
-        assertThat(second.prompt()).isEqualTo("ответ\n\nФайл 7: загружен черновик сборки "
+        assertThat(first.prompt()).isEqualTo("ответ: шесть листов");
+        assertThat(first.filesNote()).isEqualTo(expected.toString());
+        assertThat(second.filesNote()).isEqualTo("Файл 7: загружен черновик сборки "
                 + byName.get("седьмой.png").id().value() + " «седьмой.png», страниц: 1.");
     }
 
@@ -293,7 +301,7 @@ class AssistantConversationsTest extends IntegrationTest {
         AssistantTurn fresh = finished(service.startTurn(Optional.empty(), "ответ",
                 List.of(new TurnAttachment("новый.png", new ByteArrayInputStream(png())))));
 
-        assertThat(fresh.prompt()).contains("Файл 1: загружен черновик сборки").contains("«новый.png»");
+        assertThat(fresh.filesNote()).contains("Файл 1: загружен черновик сборки").contains("«новый.png»");
     }
 
     /**
@@ -315,7 +323,7 @@ class AssistantConversationsTest extends IntegrationTest {
 
         AssistantTurn next = finished(service.startTurn(Optional.of(first.conversation()), "ответ",
                 List.of(new TurnAttachment("второй.png", new ByteArrayInputStream(png())))));
-        assertThat(next.prompt()).contains("Файл 2: ");
+        assertThat(next.filesNote()).contains("Файл 2: ");
     }
 
     /** Отклонённая первая Реплика нового Разговора не оставляет черновиков и Разговора в списке. */
@@ -340,7 +348,8 @@ class AssistantConversationsTest extends IntegrationTest {
         AssistantTurn turn = finished(service.startTurn(Optional.empty(), "  ",
                 List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))));
 
-        assertThat(turn.prompt()).startsWith("Файл 1: загружен черновик сборки ");
+        assertThat(turn.prompt()).isEmpty();
+        assertThat(turn.filesNote()).startsWith("Файл 1: загружен черновик сборки ");
     }
 
     /** Сценарии «Пустой запрос» и «Неподходящий файл». */

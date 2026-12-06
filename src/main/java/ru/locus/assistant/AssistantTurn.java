@@ -13,6 +13,11 @@ import ru.locus.user.UserId;
  * выдать итог, — в том числе у «прервано по шагам»; у зависшей
  * и остановленной их может не быть.
  *
+ * @param prompt       слова учителя — то, что показывает диалог; у запроса
+ *                     из одних файлов — пустая строка
+ * @param filesNote    строки о файлах запроса для Помощника, по одной на файл;
+ *                     {@code null} — Реплика без файлов. В диалоге не показываются
+ *                     (design.md assistant-layout-tidy, Р1)
  * @param answer       ответ Помощника; есть у «готово»
  * @param cause        причина у неудачи и прерываний; у «готово» пусто
  * @param inputTokens  токены входа вместе с кешированными; {@code null}, если итога не было
@@ -23,6 +28,7 @@ public record AssistantTurn(AssistantTurnId id,
                             UserId owner,
                             AssistantConversationId conversation,
                             String prompt,
+                            String filesNote,
                             TurnState state,
                             String answer,
                             String cause,

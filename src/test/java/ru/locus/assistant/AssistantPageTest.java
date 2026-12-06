@@ -26,6 +26,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
 import ru.locus.Addresses;
 import ru.locus.Browser;
+import ru.locus.AssistantDouble;
 import ru.locus.IntegrationTest;
 import ru.locus.LoggedIn;
 import ru.locus.TestAccounts;
@@ -375,7 +376,10 @@ class AssistantPageTest extends IntegrationTest {
         LoggedIn.as(administrator);
         AssemblyDraft draft = drafts.own().getFirst();
         assertThat(draft.originalName()).isEqualTo("лист.jpg");
-        assertThat(page).contains("Файл 1: загружен черновик сборки " + draft.id().value() + " «лист.jpg»");
+        assertThat(AssistantDouble.record(administrator.id()))
+                .contains("Файл 1: загружен черновик сборки " + draft.id().value() + " «лист.jpg»");
+        assertThat(page).as("в диалоге — только слова учителя (assistant-layout-tidy, Р1)")
+                .contains("ответ: что на листе?").doesNotContain("загружен черновик сборки");
     }
 
     /** Три файла одним полем: три черновика, строки в порядке, в каком их прислала страница. */
@@ -392,9 +396,10 @@ class AssistantPageTest extends IntegrationTest {
 
         LoggedIn.as(administrator);
         assertThat(drafts.own()).hasSize(3);
-        int one = page.indexOf("Файл 1: загружен черновик сборки " + draftNamed("кадр один.jpg") + " «кадр один.jpg»");
-        int two = page.indexOf("Файл 2: загружен черновик сборки " + draftNamed("кадр два.jpg") + " «кадр два.jpg»");
-        int three = page.indexOf("Файл 3: загружен черновик сборки " + draftNamed("кадр три.jpg") + " «кадр три.jpg»");
+        String received = AssistantDouble.record(administrator.id());
+        int one = received.indexOf("Файл 1: загружен черновик сборки " + draftNamed("кадр один.jpg") + " «кадр один.jpg»");
+        int two = received.indexOf("Файл 2: загружен черновик сборки " + draftNamed("кадр два.jpg") + " «кадр два.jpg»");
+        int three = received.indexOf("Файл 3: загружен черновик сборки " + draftNamed("кадр три.jpg") + " «кадр три.jpg»");
         assertThat(one).isPositive().isLessThan(two);
         assertThat(two).isLessThan(three);
     }

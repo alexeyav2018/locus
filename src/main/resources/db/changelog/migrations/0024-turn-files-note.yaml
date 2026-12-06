@@ -1,0 +1,33 @@
+# Строки о файлах Реплики — отдельно от слов учителя (assistant-layout-tidy,
+# design.md Р1, Р2).
+#
+# prompt — только то, что написал учитель (у запроса из одних файлов — пустая
+# строка); files_note — строки «Файл N: загружен черновик сборки …» по одной
+# на файл. Помощник получает их склейкой через пустую строку, диалог
+# показывает только prompt. Прежние Реплики хранили склейку в prompt — второй
+# набор изменений отделяет её хвост по образцу строк (0024-turn-files-note.sql).
+databaseChangeLog:
+  - changeSet:
+      id: 0024-turn-files-note
+      author: locus
+      comment: Строки о файлах Реплики отдельно от запроса учителя
+      changes:
+        - addColumn:
+            tableName: assistant_turn
+            columns:
+              - column:
+                  name: files_note
+                  type: TEXT
+                  remarks: >-
+                    Строки о файлах Реплики для Помощника, по одной на файл; пусто — Реплика без
+                    файлов. В диалоге не показываются
+
+  - changeSet:
+      id: 0024-turn-files-note-split
+      author: locus
+      comment: Прежние Реплики — строки о файлах из хвоста запроса в files_note
+      changes:
+        - sqlFile:
+            path: 0024-turn-files-note.sql
+            relativeToChangelogFile: true
+            splitStatements: false

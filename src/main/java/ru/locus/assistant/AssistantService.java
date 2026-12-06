@@ -128,6 +128,8 @@ public class AssistantService {
      * Помощнику — текст учителя и через пустую строку строки ответчика
      * по одной на файл, в порядке списка и номеров в Разговоре (design.md
      * assistant-multiple-files, Р3; conversation-files, Р2); запрос может состоять из одних файлов.
+     * Реплика хранит слова учителя и строки о файлах порознь: диалог показывает
+     * только слова (design.md assistant-layout-tidy, Р1).
      * Пока у Разговора нет названия, Помощнику запрос уходит с пометкой
      * {@link #UNTITLED_NOTE} в конце; хранится он без неё. Отказы, не требующие
      * файла, — недоступность, пустота, идущая Реплика — проверяются
@@ -171,24 +173,28 @@ public class AssistantService {
                         .orElseThrow(() -> new AssistantConversationNotFoundException(id))
                         .id())
                 .orElseGet(() -> repository.createConversation(owner, clock.instant())));
+        String filesNote = null;
         if (!files.isEmpty()) {
             TurnAttachments receiver = attachments.getIfUnique();
             if (receiver == null) {
                 throw new IllegalArgumentException("Файлы Помощнику не принимаются");
             }
-            String note = String.join("\n", receiver.attach(target, files));
-            text = text.isEmpty() ? note : text + "\n\n" + note;
+            filesNote = String.join("\n", receiver.attach(target, files));
         }
-        if (text.codePointCount(0, text.length()) > PROMPT_LIMIT) {
+        // Помощнику — слова и строки о файлах через пустую строку; в Реплике — порознь
+        // (design.md assistant-layout-tidy, Р1, Р4).
+        String request = filesNote == null ? text : text.isEmpty() ? filesNote : text + "\n\n" + filesNote;
+        if (request.codePointCount(0, request.length()) > PROMPT_LIMIT) {
             throw new IllegalArgumentException("Запрос Помощнику длиннее 20 000 знаков");
         }
-        String request = text;
+        String words = text;
+        String note = filesNote;
         TurnRunner.Job job = transactions.execute(status -> {
             AssistantConversation found = repository.findConversation(owner, target)
                     .orElseThrow(() -> new AssistantConversationNotFoundException(target));
             AssistantTurnId turn;
             try {
-                turn = repository.startTurn(owner, found.id(), request, clock.instant());
+                turn = repository.startTurn(owner, found.id(), words, note, clock.instant());
             } catch (DataIntegrityViolationException deleted) {
                 // Разговор удалён, пока Реплика ждала его ключа (design.md conversation-owns-drafts, Р4).
                 throw new AssistantConversationNotFoundException(target);
