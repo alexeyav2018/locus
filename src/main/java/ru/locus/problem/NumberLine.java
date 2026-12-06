@@ -46,7 +46,7 @@ import org.scilab.forge.jlatexmath.TeXIcon;
  * снимаются, а в отрисовке черновика элемент получает подложку
  * (Р4). Подложка — единственный не чёрно-белый цвет рисунка.
  */
-final class NumberLine {
+final class NumberLine implements Figure {
 
     /** Имя языка в ограде блока. */
     static final String LANGUAGE = "numberline";
@@ -389,8 +389,8 @@ final class NumberLine {
         return signed;
     }
 
-    /** Ширина рисунка в пикселях CSS. */
-    float width() {
+    @Override
+    public float width() {
         return 2 * MARGIN + (points.size() - 1) * step();
     }
 
@@ -452,8 +452,8 @@ final class NumberLine {
         return tiers;
     }
 
-    /** Высота рисунка в пикселях CSS. */
-    float height() {
+    @Override
+    public float height() {
         return axis() + RADIUS + GAP + labelsHeight() + GAP;
     }
 
@@ -467,12 +467,9 @@ final class NumberLine {
         return MARGIN + index * step();
     }
 
-    /**
-     * Рисует прямую в одностраничный PDF размером рисунка.
-     *
-     * @param highlight подложка под сомнительными элементами — только у черновика
-     */
-    byte[] pdf(boolean highlight) {
+    /** Рисует прямую в одностраничный PDF размером рисунка. */
+    @Override
+    public byte[] pdf(boolean highlight) {
         return ProblemTextRendering.drawing(width(), height(), graphics -> paint(graphics, highlight));
     }
 

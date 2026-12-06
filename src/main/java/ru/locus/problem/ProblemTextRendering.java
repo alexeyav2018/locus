@@ -91,7 +91,8 @@ public final class ProblemTextRendering {
     private static final char FIGURE_CLOSE = '\uE003';
     private static final Pattern FIGURE = Pattern.compile(FIGURE_OPEN + "(\\d+)" + FIGURE_CLOSE);
     /** Ограды блока рисунка: до трёх пробелов отступа, как у CommonMark. */
-    private static final Pattern FIGURE_FENCE = Pattern.compile("^ {0,3}```\\s*" + NumberLine.LANGUAGE + "\\s*$");
+    private static final Pattern FIGURE_FENCE = Pattern.compile(
+            "^ {0,3}```\\s*(" + NumberLine.LANGUAGE + "|" + Graph.LANGUAGE + ")\\s*$");
     private static final Pattern CLOSING_FENCE = Pattern.compile("^ {0,3}```\\s*$");
     /** Чем рисунок заменяется в подписи без отрисовки. */
     private static final String FIGURE_WORD = "[рисунок]";
@@ -154,7 +155,7 @@ public final class ProblemTextRendering {
     }
 
     /**
-     * Блоки {@code ```numberline} — меткой рисунка отдельным абзацем.
+     * Блоки {@code ```numberline} и {@code ```graph} — меткой рисунка отдельным абзацем.
      * Блок из k строк заменяется k строками (пустая, метка, пустые), чтобы
      * номера строк ниже не сдвинулись для отказов сканера формул.
      * У черновика вне блоков снимаются знаки пометки.
@@ -165,17 +166,22 @@ public final class ProblemTextRendering {
         int at = 0;
         while (at < lines.size()) {
             String line = lines.get(at);
-            if (!FIGURE_FENCE.matcher(line).matches()) {
+            Matcher fence = FIGURE_FENCE.matcher(line);
+            if (!fence.matches()) {
                 marked.append(draft ? DoubtMarks.strip(line) : line).append('\n');
                 at++;
                 continue;
             }
+            String language = fence.group(1);
             int close = closingFence(lines, at);
             if (close < 0) {
                 throw new IllegalArgumentException("Строка " + (at + 1)
-                        + ": блок " + NumberLine.LANGUAGE + " не закрыт строкой ```");
+                        + ": блок " + language + " не закрыт строкой ```");
             }
-            NumberLine figure = NumberLine.parse(lines.subList(at + 1, close), at + 1);
+            List<String> body = lines.subList(at + 1, close);
+            Figure figure = language.equals(Graph.LANGUAGE)
+                    ? Graph.parse(body, at + 1)
+                    : NumberLine.parse(body, at + 1);
             figures.add(figureElement(figure, draft));
             marked.append('\n').append(FIGURE_OPEN).append(figures.size() - 1).append(FIGURE_CLOSE).append('\n');
             marked.append("\n".repeat(close - at - 1));
@@ -184,7 +190,7 @@ public final class ProblemTextRendering {
         return marked.toString();
     }
 
-    private static String figureElement(NumberLine figure, boolean draft) {
+    private static String figureElement(Figure figure, boolean draft) {
         return "<img alt=\"\" class=\"figure\" src=\"data:application/pdf;base64,"
                 + Base64.getEncoder().encodeToString(figure.pdf(draft)) + "\""
                 + " style=\"width: " + figure.width() + "px; height: " + figure.height() + "px;\" />";

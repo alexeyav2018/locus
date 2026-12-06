@@ -153,7 +153,7 @@
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `turn-text-tool-calls` | Т | — | — | S | нет | не затрагивает | |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | построено |
-| `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
+| `figure-graph` | — | `figure-number-line` | — | L | нет | общее | построено |
 
 ## 4. Карточки
 
@@ -4998,6 +4998,9 @@ Code получает его целиком. Около 740 строк свер�
 ---
 
 ### `figure-graph` · L · не ломает
+
+> Построено 06.12.2026, версия 3.53.0. Change:
+> [2026-12-06-figure-graph](changes/archive/2026-12-06-figure-graph/).
 
 **Зачем.** Второй частый вид рисунка в задачах и решениях — график
 функции: схематичные графики показательной и логарифмической функций
