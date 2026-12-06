@@ -152,9 +152,9 @@
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | ✅ |
-| `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | построено |
+| `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | на стенде |
 | `assistant-layout-tidy` | Т | — | — | S | нет | личное | ✅ |
-| `conversation-file-viewer` | — | — | — | M | нет | личное | построено |
+| `conversation-file-viewer` | — | — | — | M | нет | личное | на стенде |
 
 ## 4. Карточки
 
