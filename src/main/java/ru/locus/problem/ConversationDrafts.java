@@ -66,7 +66,7 @@ public class ConversationDrafts implements ConversationContent, ConversationFile
                 .filter(file -> file.number().isPresent())
                 .sorted(Comparator.comparing(file -> file.number().orElseThrow()))
                 .map(file -> new ConversationFile(file.number().orElseThrow(), file.originalName(), file.pageCount(),
-                        Addresses.PROBLEMS + "/drafts/" + file.id().value() + "/pages/1"))
+                        Addresses.PROBLEMS + "/drafts/" + file.id().value() + "/pages/"))
                 .toList();
     }
 

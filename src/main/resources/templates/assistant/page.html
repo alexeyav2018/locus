@@ -66,7 +66,24 @@
     <p class="muted" th:if="${#lists.isEmpty(conversations)}">Разговоров ещё нет.</p>
 </section>
 
-<section class="assistant-pane assistant-pane--dialog">
+<!--/* Просмотр файла Разговора (design.md conversation-file-viewer, Р1) — средней
+       панелью вместо диалога: все страницы столбцом, каждая грузится, когда
+       до неё долистали (ADR-0074); место под страницу задаёт locus.css (Р4).
+       Возврат виден на любой ширине — диалог скрыт и на широком экране (Р6). */-->
+<section class="assistant-pane assistant-pane--dialog file-viewer" th:if="${viewed != null}"
+         aria-labelledby="viewer-title">
+    <p class="file-viewer-back"><a th:href="@{${dialogAddress}}">← К разговору</a></p>
+    <h1 id="viewer-title" th:text="${viewed.name}">лист.pdf</h1>
+    <p class="muted small" th:text="'страниц: ' + ${viewed.pages}">страниц: 29</p>
+    <ol class="file-viewer-pages">
+        <li th:each="address, page : ${viewed.pageAddresses()}">
+            <img th:src="@{${address}}" loading="lazy"
+                 th:attr="alt='Страница ' + ${page.count} + ': ' + ${viewed.name}">
+        </li>
+    </ol>
+</section>
+
+<section class="assistant-pane assistant-pane--dialog" th:if="${viewed == null}">
 <div class="page-head">
     <div>
         <h1>Помощник</h1>
@@ -174,18 +191,23 @@
 </section>
 
 <!--/* Файлы Разговора (Р7) — только у Администратора: files == null у Учителя.
-       Просмотр — первая страница картинкой в строке файла. */-->
+       Строка файла — ссылка на его просмотр без pane: на узком экране касание
+       открывает просмотр во весь экран (conversation-file-viewer, Р7). */-->
 <section class="assistant-pane assistant-pane--files" th:if="${files != null}" aria-labelledby="files-title">
     <p class="assistant-back"><a th:href="@{${dialogAddress}}">← К разговору</a></p>
     <h2 id="files-title">Файлы разговора</h2>
     <ul class="conversation-files" th:unless="${#lists.isEmpty(files)}">
-        <li class="conversation-file" th:each="file : ${files}">
-            <img th:src="@{${file.preview}}" loading="lazy"
-                 th:attr="alt='Первая страница: ' + ${file.name}">
-            <span class="conversation-file-name">
-                <span th:text="${file.number} + ' · ' + ${file.name}">1 · лист.pdf</span>
-                <span class="muted small" th:text="'страниц: ' + ${file.pages}">страниц: 3</span>
-            </span>
+        <li th:each="file : ${files}">
+            <a class="conversation-file"
+               th:href="@{/assistant(conversation=${conversation.id.value},file=${file.number})}"
+               th:attr="aria-current=${viewed != null and viewed.number == file.number} ? 'page' : null">
+                <img th:src="@{${file.preview()}}" loading="lazy"
+                     th:attr="alt='Первая страница: ' + ${file.name}">
+                <span class="conversation-file-name">
+                    <span th:text="${file.number} + ' · ' + ${file.name}">1 · лист.pdf</span>
+                    <span class="muted small" th:text="'страниц: ' + ${file.pages}">страниц: 3</span>
+                </span>
+            </a>
         </li>
     </ul>
     <p class="muted" th:if="${#lists.isEmpty(files)}">Файлов нет. Приложите снимки листа или PDF к запросу

@@ -154,7 +154,7 @@
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | ✅ |
 | `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | построено |
 | `assistant-layout-tidy` | Т | — | — | S | нет | личное | ✅ |
-| `conversation-file-viewer` | — | — | — | M | нет | личное | |
+| `conversation-file-viewer` | — | — | — | M | нет | личное | построено |
 
 ## 4. Карточки
 
