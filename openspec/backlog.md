@@ -151,7 +151,7 @@
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | построено |
 | `conversation-owns-drafts` | — | — | — | L | **да** | личное | ✅ |
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
-| `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | |
+| `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | построено |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
 ## 4. Карточки
