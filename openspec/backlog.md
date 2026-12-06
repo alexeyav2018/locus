@@ -147,11 +147,11 @@
 | `serena-guard` | Т | — | — | M | нет | не затрагивает | ✅ |
 | `serena-guard-measure` | Т | `serena-guard` | — | XS | нет | не затрагивает | ждёт условия |
 | `claude-md-slim` | Т | `serena-guard` | — | M | нет | не затрагивает | ✅ |
-| `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | построено |
+| `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | на стенде |
 | `conversation-owns-drafts` | — | — | — | L | **да** | личное | ✅ |
 | `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
-| `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | построено |
-| `figure-graph` | — | `figure-number-line` | — | L | нет | общее | построено |
+| `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | на стенде |
+| `figure-graph` | — | `figure-number-line` | — | L | нет | общее | на стенде |
 
 ## 4. Карточки
 
