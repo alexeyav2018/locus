@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,20 @@ public class TurnRunner {
 
     /** Сколько последних байт stderr хранится для причины неудачи. */
     static final int STDERR_TAIL = 2048;
+
+    /**
+     * Открывающий тег вызова инструмента MCP, напечатанный в ответе вместо
+     * вызова: необязательная приставка пространства имён, имя с {@code mcp__}
+     * (design.md turn-text-tool-calls, Р1). Клетка разрешает только
+     * {@code mcp__locus__*}, поэтому настоящий вызов текстом всегда несёт
+     * такое имя, а слово {@code invoke} в прозе и коде под признак не попадает.
+     */
+    private static final Pattern TOOL_CALL_MARKUP =
+            Pattern.compile("<(?:[\\w-]+:)?invoke\\s+name\\s*=\\s*\"mcp__", Pattern.CASE_INSENSITIVE);
+
+    /** Причина «не удалось» для ответа с вызовами текстом. */
+    static final String TOOL_CALLS_AS_TEXT =
+            "Помощник написал вызовы инструментов текстом, а не выполнил их — повторите запрос";
 
     /** Сколько ждать дочитывания вывода после конца процесса. */
     private static final Duration DRAIN = Duration.ofSeconds(5);
@@ -164,7 +179,15 @@ public class TurnRunner {
             return outcome(TurnState.FAILED, null,
                     result.text().isBlank() ? "итог Помощника: " + result.kind() : result.text(), result);
         }
+        if (writesToolCallsAsText(result.text())) {
+            return outcome(TurnState.FAILED, null, TOOL_CALLS_AS_TEXT, result);
+        }
         return outcome(TurnState.DONE, result.text(), null, result);
+    }
+
+    /** Стоит ли в ответе вызов инструмента разметкой (design.md turn-text-tool-calls, Р1). */
+    static boolean writesToolCallsAsText(String answer) {
+        return answer != null && TOOL_CALL_MARKUP.matcher(answer).find();
     }
 
     private TurnOutcome outcome(TurnState state, String answer, String cause, StreamEvent.Result result) {

@@ -129,6 +129,35 @@ class TurnRunnerTest extends IntegrationTest {
         assertThat(failed.costUsd()).isNull();
     }
 
+    /** Сценарий «Вызовы инструментов текстом»: разметка вызова в ответе — не ответ. */
+    @Test
+    void toolCallsWrittenAsTextAreFailedWithCause() {
+        LoggedIn.as(accounts.settled(Role.TEACHER));
+
+        AssistantTurn failed = finished(service.startTurn(Optional.empty(), "текст-вызовов"));
+
+        assertThat(failed.state()).isEqualTo(TurnState.FAILED);
+        assertThat(failed.answer()).isNull();
+        assertThat(failed.cause())
+                .contains("вызовы инструментов текстом")
+                .contains("повторите запрос");
+        assertThat(failed.inputTokens()).isPositive();
+        assertThat(failed.outputTokens()).isPositive();
+        assertThat(failed.costUsd()).isPositive();
+    }
+
+    /** Сценарий «Слово invoke в ответе»: слово в прозе и в коде исход не меняет. */
+    @Test
+    void invokeAsAWordIsAnOrdinaryAnswer() {
+        LoggedIn.as(accounts.settled(Role.TEACHER));
+
+        AssistantTurn done = finished(service.startTurn(Optional.empty(), "проза"));
+
+        assertThat(done.state()).isEqualTo(TurnState.DONE);
+        assertThat(done.answer()).contains("method.invoke(target)");
+        assertThat(done.cause()).isNull();
+    }
+
     /** Сценарий «Предел ходов»: токены и стоимость записаны. */
     @Test
     void stepLimitIsItsOwnStateWithTokens() {
