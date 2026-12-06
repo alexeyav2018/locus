@@ -70,7 +70,7 @@
 | `submission-review` | — | `assignments`, `file-storage` | — | M | нет | личное | ✅ |
 | `mastery-marks` | — | `submission-review`, `problem-catalog` | — | M | нет | личное | ✅ |
 | `mastery-views` | — | `mastery-marks`, `rubricator-tree`, `library-search` | — | M | нет | личное | ✅ |
-| `teacher-proposes` | — | `problem-catalog`, `auth-roles` | — | M | нет | общее | ждёт условия |
+| `teacher-proposes` | — | `problem-catalog`, `auth-roles` | — | M | нет | общее | отменено |
 | `mastery-history` | — | `mastery-marks` | — | S | **да** | личное | ждёт условия |
 | `topic-merge` | — | `rubricator-restructure` | — | M | **да** | общее → личное | ждёт условия |
 | `schedule` | — | `students-groups` | — | L | нет | личное | ✅ |
@@ -83,7 +83,7 @@
 | `assembly-refusal-cause` | Т | `problem-pdf-assembly` | — | S | нет | не затрагивает | ✅ |
 | `problem-single-file-field` | Т | `problem-pdf-crop` | — | M | нет | общее | ✅ |
 | `problem-caption-removal` | — | `problem-catalog` | — | S | **да** | общее | ✅ |
-| `heic-images` | Т | `file-storage` | — | S | нет | не затрагивает | ждёт условия |
+| `heic-images` | Т | `file-storage` | — | S | нет | не затрагивает | отменено |
 | `strategy-edition-2` | Д | — | — | M | нет | не затрагивает | ✅ |
 | `versioning` | — | — | — | S | нет | не затрагивает | ✅ |
 | `deployment-decisions-cleanup` | Д | `versioning` | — | S | нет | не затрагивает | ✅ |
@@ -616,6 +616,11 @@
 ---
 
 ### `teacher-proposes` · M · не ломает
+
+> **Отменено 07.12.2026 — решение владельца.** Условие возврата не сработало:
+> учителей на стенде двое (`demo.teacher`, `alexey`), Задачи в библиотеку
+> заводит Администратор. Строка таблицы отложенного в `context/strategy.md`
+> остаётся до следующей редакции стратегии.
 
 **Зачем.** Второй учитель сейчас — потребитель библиотеки: добавить задачу он
 не может, всё идёт через Администратора. При росте числа учителей тот станет
@@ -1230,6 +1235,11 @@ ADR-0044 о двух путях — новая запись журнала (за
 ---
 
 ### `heic-images` · Т · S · не ломает
+
+> **Отменено 07.12.2026 — решение владельца.** Условие возврата не сработало:
+> в журнале Локуса на стенде с 01.11.2026 ни одного отказа по формату
+> картинки. Строка таблицы отложенного
+> в `context/strategy.md` остаётся до следующей редакции стратегии.
 
 **Зачем.** Снимки с iPhone по умолчанию сохраняются в HEIC, а стандартные
 средства Java его не читают: снимок доски, приложенный к Задаче, теории
