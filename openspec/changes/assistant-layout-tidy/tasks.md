@@ -2,10 +2,10 @@
 
 ## 1. Строки о файлах отдельно от запроса
 
-- [ ] 1.1 Миграция `0024-turn-files-note`: колонка `assistant_turn.files_note` и SQL-файл деления прежних Реплик (Р1, Р2); тест миграции на строках вида 3.6.0 и 3.15.0, на запросе из одних файлов и на запросе без файлов
-- [ ] 1.2 `AssistantTurn.filesNote`, запись и чтение в `AssistantRepository`; подпись списка Разговоров — `coalesce(nullif(prompt, ''), files_note)` (Р3)
-- [ ] 1.3 `AssistantService.startTurn`: в Реплику — слова учителя и строки о файлах раздельно, Помощнику — их склейка, предел — по склейке (Р4); `AssistantConversationsTest` сверяет оба поля
-- [ ] 1.4 `assistant/page.html`: в `.turn-request` — только `prompt`, пустой не выводится
+- [x] 1.1 Миграция `0024-turn-files-note`: колонка `assistant_turn.files_note` и SQL-файл деления прежних Реплик (Р1, Р2); тест миграции на строках вида 3.6.0 и 3.15.0, на запросе из одних файлов и на запросе без файлов
+- [x] 1.2 `AssistantTurn.filesNote`, запись и чтение в `AssistantRepository`; подпись списка Разговоров — `coalesce(nullif(prompt, ''), files_note)` (Р3)
+- [x] 1.3 `AssistantService.startTurn`: в Реплику — слова учителя и строки о файлах раздельно, Помощнику — их склейка, предел — по склейке (Р4); `AssistantConversationsTest` сверяет оба поля
+- [x] 1.4 `assistant/page.html`: в `.turn-request` — только `prompt`, пустой не выводится
 
 ## 2. Вид страницы
 

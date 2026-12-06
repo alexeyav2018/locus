@@ -102,7 +102,10 @@
                 <span class="badge" th:classappend="'badge--' + ${view.turn.state.tone()}"
                       th:text="${view.turn.state.word()}">готово</span>
             </p>
-            <p class="turn-request" th:text="${view.turn.prompt}">найди задачи на теорему Виета</p>
+            <!--/* Только слова учителя: строки о файлах — Помощнику, файлы видны
+                   панелью файлов (design.md assistant-layout-tidy, Р1). */-->
+            <p class="turn-request" th:unless="${#strings.isEmpty(view.turn.prompt)}"
+               th:text="${view.turn.prompt}">найди задачи на теорему Виета</p>
         </div>
         <div class="turn-reply">
             <p class="turn-cause" th:if="${view.turn.cause != null}" th:text="${view.turn.cause}">Процесс Помощника завершился с кодом 3</p>

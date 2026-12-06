@@ -33,7 +33,7 @@ import ru.locus.user.UserId;
 public class AssistantRepository {
 
     private static final String TURN_COLUMNS = """
-            select id, user_id, conversation_id, prompt, state, answer, cause,
+            select id, user_id, conversation_id, prompt, files_note, state, answer, cause,
                    input_tokens, output_tokens, cost_usd, started_at, finished_at
             from assistant_turn
             """;
@@ -153,23 +153,36 @@ public class AssistantRepository {
                 .optional();
     }
 
+/**
+     * Заводит Реплику владельца без файлов.
+     *
+     * @see #startTurn(UserId, AssistantConversationId, String, String, Instant)
+     */
+    public AssistantTurnId startTurn(UserId owner, AssistantConversationId conversation, String prompt,
+            Instant startedAt) {
+        return startTurn(owner, conversation, prompt, null, startedAt);
+    }
+
     /**
      * Заводит Реплику владельца в его Разговоре в состоянии «работаю».
      *
+     * @param prompt    слова учителя; у запроса из одних файлов — пустая строка
+     * @param filesNote строки о файлах запроса; {@code null} — без файлов
+     *                  (design.md assistant-layout-tidy, Р1)
      * @throws AssistantBusyException у владельца уже идёт Реплика — отказ
      *                                частичного уникального индекса
      * @throws org.springframework.dao.DataIntegrityViolationException Разговор
      *                                чужой: составной ключ строку не примет
      */
     public AssistantTurnId startTurn(UserId owner, AssistantConversationId conversation, String prompt,
-            Instant startedAt) {
+            String filesNote, Instant startedAt) {
         try {
             Long id = database.sql("""
-                            insert into assistant_turn (user_id, conversation_id, prompt, state, started_at)
-                            values (?, ?, ?, 'RUNNING', ?)
+                            insert into assistant_turn (user_id, conversation_id, prompt, files_note, state, started_at)
+                            values (?, ?, ?, ?, 'RUNNING', ?)
                             returning id
                             """)
-                    .params(owner.value(), conversation.value(), prompt, Timestamp.from(startedAt))
+                    .params(owner.value(), conversation.value(), prompt, filesNote, Timestamp.from(startedAt))
                     .query(Long.class)
                     .single();
             return new AssistantTurnId(id);
@@ -213,7 +226,7 @@ public class AssistantRepository {
     public List<ConversationSummary> conversationsOf(UserId owner, int limit) {
         return database.sql("""
                         select c.id, c.title, max(t.started_at) as last_turn_at,
-                               (select f.prompt from assistant_turn f
+                               (select coalesce(nullif(f.prompt, ''), f.files_note) from assistant_turn f
                                 where f.user_id = c.user_id and f.conversation_id = c.id
                                 order by f.id limit 1) as first_prompt
                         from assistant_conversation c
@@ -243,7 +256,7 @@ public class AssistantRepository {
         }
         return database.sql("""
                         select c.id, c.title, max(t.started_at) as last_turn_at,
-                               (select f.prompt from assistant_turn f
+                               (select coalesce(nullif(f.prompt, ''), f.files_note) from assistant_turn f
                                 where f.user_id = c.user_id and f.conversation_id = c.id
                                 order by f.id limit 1) as first_prompt
                         from assistant_conversation c
@@ -366,6 +379,7 @@ public class AssistantRepository {
                 new UserId(rs.getLong("user_id")),
                 new AssistantConversationId(rs.getLong("conversation_id")),
                 rs.getString("prompt"),
+                rs.getString("files_note"),
                 TurnState.valueOf(rs.getString("state")),
                 rs.getString("answer"),
                 rs.getString("cause"),

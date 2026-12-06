@@ -80,7 +80,8 @@ class AssistantAttachBrowserTest extends IntegrationTest {
     @Test
     void pastedPictureJoinsTheSetAndRemovedFileIsNotSent() throws IOException {
         try (BrowserContext context = tablet.tablet(TabletBrowser.LANDSCAPE)) {
-            Page page = TabletBrowser.loggedIn(context, accounts.settled(Role.ADMINISTRATOR));
+            TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+            Page page = TabletBrowser.loggedIn(context, administrator);
             page.navigate(Addresses.ASSISTANT);
             String png = Base64.getEncoder().encodeToString(png());
 
@@ -109,11 +110,14 @@ class AssistantAttachBrowserTest extends IntegrationTest {
             page.waitForSelector("text=Отправить", new Page.WaitForSelectorOptions().setTimeout(PATIENCE_MS));
 
             String content = page.content();
-            int first = content.indexOf("Файл 1: загружен черновик сборки");
-            int third = content.indexOf("Файл 2: загружен черновик сборки");
+            assertThat(content).as("в диалоге строк о файлах нет (assistant-layout-tidy, Р1)")
+                    .doesNotContain("загружен черновик сборки");
+            String received = AssistantDouble.record(administrator.id());
+            int first = received.indexOf("Файл 1: загружен черновик сборки");
+            int third = received.indexOf("Файл 2: загружен черновик сборки");
             assertThat(first).isPositive().isLessThan(third);
-            assertThat(content.substring(first, content.indexOf('\n', first))).contains("«один.png»");
-            assertThat(content.substring(third, content.indexOf('\n', third))).contains("«Вставка 1.png»");
+            assertThat(received.substring(first, received.indexOf('\n', first))).contains("«один.png»");
+            assertThat(received.substring(third, received.indexOf('\n', third))).contains("«Вставка 1.png»");
             assertThat(content).doesNotContain("два.png");
             TabletBrowser.shot(page, "assistant-attached");
         }
