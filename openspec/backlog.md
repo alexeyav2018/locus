@@ -155,7 +155,7 @@
 | `conversation-title-after-interrupt` | Т | — | — | XS | нет | личное | ✅ |
 | `assistant-layout-tidy` | Т | — | — | S | нет | личное | ✅ |
 | `conversation-file-viewer` | — | — | — | M | нет | личное | ✅ |
-| `formula-page-break` | Т | — | — | S | нет | общее | |
+| `formula-page-break` | Т | — | — | S | нет | общее | построено |
 | `intake-skill-teacher-remarks` | Д | — | — | S | нет | не затрагивает | |
 
 ## 4. Карточки
