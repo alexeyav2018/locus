@@ -13,6 +13,10 @@
 #                шаги        init, вызов, итог error_max_turns;
 #                ссылки      init, итог success с ответом, где ссылка внутрь
 #                            Локуса и ссылка наружу (assistant-chat, 3.5);
+#                текст-вызовов  init, итог success, где вызов инструмента
+#                            напечатан разметкой (turn-text-tool-calls);
+#                проза       init, итог success, где invoke — слово в прозе
+#                            и в коде (turn-text-tool-calls);
 #                название    по-настоящему вызывает name_conversation:
 #                            tools/call curl'ом на LOCUS_MCP_URL с токеном
 #                            Реплики (название — остаток запроса, иначе
@@ -115,6 +119,14 @@ case "$word" in
   ссылки)
     emit init
     emit result-links
+    ;;
+  текст-вызовов)
+    emit init
+    emit result-text-calls
+    ;;
+  проза)
+    emit init
+    emit result-invoke-prose
     ;;
   название)
     emit init
