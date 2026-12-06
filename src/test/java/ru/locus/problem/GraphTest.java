@@ -171,6 +171,23 @@ class GraphTest {
         Files.write(out.resolve("page-28.pdf"), pdf);
     }
 
+    /** Образец из подсказки {@code figure-hint.html} отрисовывается без отказа (design.md Р6). */
+    @Test
+    void hintSampleIsDrawn() throws IOException {
+        String sample = """
+                Решите уравнение.
+
+                ```graph
+                x от -2 до 4
+                y от -1 до 9
+                клетки
+                кривая y = 2^x
+                проекция x = 1, подписи x_1; y_1
+                проекция x = 3, подписи x_2; y_2
+                ```""";
+        assertThat(darkPixels(ProblemTextRendering.render(sample))).isGreaterThan(300);
+    }
+
     @Test
     void curveIsNotDrawnWhereItIsUndefined() {
         Graph graph = Graph.parse(List.of("x от -3 до 3", "y от -3 до 3", "кривая y = ln(x)"), 1);

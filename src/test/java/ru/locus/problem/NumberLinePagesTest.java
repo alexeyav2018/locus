@@ -122,11 +122,14 @@ class NumberLinePagesTest extends IntegrationTest {
     void hintIsBesideTheTextFields() {
         assertThat(browser().get("/problems/new").body())
                 .contains("Как нарисовать числовую прямую")
-                .contains("```numberline");
+                .contains("```numberline")
+                .as("подсказка графика рядом (figure-graph)")
+                .contains("Как нарисовать график")
+                .contains("```graph");
         ProblemId withText = problems.create(ExamPart.SECOND, List.of(library.topic()), List.of(library.method()),
                 List.of(), CONDITION, SOLUTION, null, null);
         assertThat(browser().get("/problems/" + withText.value() + "/edit").body())
-                .contains("Как нарисовать числовую прямую");
+                .contains("Как нарисовать числовую прямую", "Как нарисовать график");
     }
 
     /**
@@ -142,7 +145,7 @@ class NumberLinePagesTest extends IntegrationTest {
         String page = admin.get(address(draft)).body();
         assertThat(page).as("отрисовка без отказа").contains("alt=\"Условие, страница 1\"")
                 .doesNotContain("Строка 4");
-        assertThat(page).contains("Как нарисовать числовую прямую");
+        assertThat(page).contains("Как нарисовать числовую прямую", "Как нарисовать график");
         assertThat(admin.get("/problems/intake").body()).contains("Решите неравенство.")
                 .doesNotContain("точка -2 выколота");
 

@@ -46,11 +46,11 @@
 
 ## 3. Подсказка, навык, документы, приёмка
 
-- [ ] 3.1 `figure-hint.html` — блок «Как нарисовать график» (Р6);
+- [x] 3.1 `figure-hint.html` — блок «Как нарисовать график» (Р6);
       тест подсказки в форме и на вычитке
-- [ ] 3.2 Навык `agent/.claude/skills/problem-intake/SKILL.md`,
+- [x] 3.2 Навык `agent/.claude/skills/problem-intake/SKILL.md`,
       подраздел «Рисунок» (Р7)
-- [ ] 3.3 `glossary.md`, `architecture.md` — по списку в начале файла
-- [ ] 3.4 Поднять версию в `pom.xml` до 3.53.0 и дописать в
+- [x] 3.3 `glossary.md`, `architecture.md` — по списку в начале файла
+- [x] 3.4 Поднять версию в `pom.xml` до 3.53.0 и дописать в
       `CHANGELOG.md` строку о графике функции
-- [ ] 3.5 `mvn clean package` зелёный
+- [x] 3.5 `mvn clean package` зелёный

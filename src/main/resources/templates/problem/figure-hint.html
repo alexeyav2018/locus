@@ -2,11 +2,13 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/*
-    Подсказка языка числовой прямой у полей текста Задачи и черновика
-    (design.md изменения figure-number-line, Р6): образец блока и перечень
-    строк. Обычный <details> — работает без скрипта.
+    Подсказки языков рисунков у полей текста Задачи и черновика: числовая
+    прямая (design.md изменения figure-number-line, Р6) и график функции
+    (figure-graph, Р6) — образец блока и перечень строк. Обычные <details> —
+    работают без скрипта.
 */-->
-<details class="more figure-hint" th:fragment="hint">
+<th:block th:fragment="hint">
+<details class="more figure-hint">
     <summary>Как нарисовать числовую прямую</summary>
     <div class="more-body">
         <p class="hint">Блок между строками <code>```numberline</code> и <code>```</code>, по строке
@@ -37,8 +39,43 @@
         <p class="hint">Система: <code>точка \frac{1}{8} выколота</code>, <code>точка \frac{1}{2} закрашена</code>,
             <code>точка 1 выколота</code>, <code>рамка от \frac{1}{8} до 1, ярус 2</code>,
             <code>луч от \frac{1}{2}, ярус 1</code>, <code>штриховка от \frac{1}{2} до 1</code>.</p>
-        <p class="hint">Дуги, масштаб и прочие чертежи язык не передаёт — такую Задачу оставьте снимком.</p>
+        <p class="hint">Кривую без формулы, дуги и чертежи язык не передаёт — такую Задачу оставьте снимком.</p>
     </div>
 </details>
+<details class="more figure-hint">
+    <summary>Как нарисовать график</summary>
+    <div class="more-body">
+        <p class="hint">Блок между строками <code>```graph</code> и <code>```</code>, по строке
+            на элемент. Локус рисует график в масштабе осей; кривую строит по формуле.</p>
+        <pre><code>```graph
+x от -2 до 4
+y от -1 до 9
+клетки
+кривая y = 2^x
+проекция x = 1, подписи x_1; y_1
+проекция x = 3, подписи x_2; y_2
+```</code></pre>
+        <ul class="hint">
+            <li><code>x от A до B</code>, затем <code>y от A до B</code> — оси, обе обязательны;
+                имя оси — одна латинская буква;</li>
+            <li><code>клетки</code> или <code>клетки 0.5</code> — клетчатое поле, масштаб по осям одинаковый;</li>
+            <li><code>кривая y = формула</code>, к ней <code>, от A до B</code> — только на промежутке,
+                <code>, пунктиром</code>; формула: <code>+ - * / ^</code>, <code>2x</code>, <code>|x|</code>,
+                <code>sqrt</code>, <code>sin cos tg ctg</code>, <code>arcsin arccos arctg</code>,
+                <code>ln lg log(2, x)</code>, <code>pi e</code>;</li>
+            <li>кусочная функция — по строке <code>кривая …, от A до B</code> на кусок;
+                концы на скачке — строками <code>точка</code>;</li>
+            <li><code>ломаная (0; 0) (2; 4) (3; 1)</code>; <code>прямая x = 2</code>, <code>прямая y = 1</code>;</li>
+            <li><code>точка (2; 4) закрашена</code> или <code>выколота</code>, к ней <code>, подпись A</code>;</li>
+            <li><code>проекция x = a, подписи P; Q</code> — пунктир от кривой до обеих осей;
+                <code>, кривая 2</code> — от второй строки <code>кривая</code>; <code>_</code> — без подписи;
+                <code>проекция (x; y)</code> — от точки;</li>
+            <li><code>засечка x = 1, подпись \frac{1}{2}</code>; <code>подпись (x; y) формула</code>;
+                <code>штриховка от A до B</code> — на горизонтальной оси.</li>
+        </ul>
+        <p class="hint">Координаты — через <code>;</code>, подписи — LaTeX без долларов.</p>
+    </div>
+</details>
+</th:block>
 </body>
 </html>
