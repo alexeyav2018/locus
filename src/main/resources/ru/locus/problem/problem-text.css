@@ -34,11 +34,17 @@ blockquote {
     padding-left: 1em;
     border-left: 1pt solid #888;
 }
+/*
+ * Выключная формула и рисунок границей страниц не режутся: не помещаются
+ * на остаток страницы — уходят на следующую целиком (formula-page-break).
+ */
 img.display {
     display: block;
     margin: 0.4em auto;
+    page-break-inside: avoid;
 }
 img.figure {
     display: block;
     margin: 0.5em auto;
+    page-break-inside: avoid;
 }
