@@ -311,36 +311,38 @@ class AssistantPageTest extends IntegrationTest {
                 .contains("несохранённые 3 файла.");
     }
 
-    /** Сценарий «Учитель без роли Администратора»: четыре поля и вставка — только у Администратора. */
+    /** Сценарий «Учитель без роли Администратора»: поле файлов и набор — только у Администратора. */
     @Test
-    void onlyAdministratorHasTheFileFields() {
+    void onlyAdministratorHasTheFileField() {
         String teachers = loggedIn(port, accounts.settled(Role.TEACHER)).get(Addresses.ASSISTANT).body();
         String administrators = loggedIn(port, accounts.settled(Role.ADMINISTRATOR)).get(Addresses.ASSISTANT).body();
 
-        assertThat(teachers).doesNotContain("type=\"file\"").doesNotContain("data-paste-file");
-        for (int number = 1; number <= 4; number++) {
-            assertThat(administrators).contains("Файл " + number).contains("name=\"file" + number + "\"");
-        }
-        assertThat(administrators).doesNotContain("name=\"file5\"")
-                .contains("data-paste-file").contains("data-paste-status")
-                .contains("до четырёх файлов");
+        assertThat(teachers).doesNotContain("type=\"file\"").doesNotContain("data-attach-files");
+        assertThat(administrators).containsOnlyOnce("type=\"file\"")
+                .contains("name=\"files\" multiple")
+                .contains("data-attach-files").contains("data-attachments").contains("data-paste-status")
+                .contains("сколько угодно")
+                .doesNotContain("name=\"file1\"");
     }
 
     /**
-     * Вставка из буфера (Р5) — точечный раздел {@code locus.js}: текст в буфере
-     * не трогается, картинка ложится в первое пустое поле «Вставка N.ext»,
-     * нет пустого или браузер не даёт присвоить — сообщение в строке формы.
+     * Набор вложений и вставка (Р4, Р5) — раздел 9 {@code locus.js}: набор —
+     * {@code DataTransfer}, присваиваемый полю; вставка в редактируемое поле
+     * при тексте в буфере не трогается; картинка — «Вставка N». Поведение
+     * в браузере проверяет {@link AssistantAttachBrowserTest}.
      */
     @Test
-    void pasteSectionFillsTheFirstEmptyField() throws IOException {
+    void attachSectionKeepsTheSetInTheField() throws IOException {
         String script = Files.readString(Path.of("src/main/resources/static/js/locus.js"), StandardCharsets.UTF_8);
-        String paste = script.substring(script.indexOf("// 9. Вставка картинки из буфера"));
+        String attach = script.substring(script.indexOf("// 9. Набор вложений Реплики"),
+                script.indexOf("// 10. Счётчик отмеченного"));
         String styles = Files.readString(Path.of("src/main/resources/static/css/locus.css"), StandardCharsets.UTF_8);
 
-        assertThat(paste).contains("[data-paste-status]", "addEventListener('paste'", "'text/plain'",
-                "'image/'", "input.files.length === 0", "'Вставка ' + number", "'jpeg' ? 'jpg'",
-                "new DataTransfer()", "Свободного поля нет", "выберите файл кнопкой");
-        assertThat(styles).contains(".turn-files {", "repeat(2, minmax(0, 1fr))");
+        assertThat(attach).contains("new DataTransfer()", "field.files = state.set.files",
+                "addEventListener('paste'", "'text/plain'", "'Вставка ' + state.pasted", "'jpeg' ? 'jpg'",
+                "[data-attachments]", "[data-paste-status]");
+        assertThat(script).doesNotContain("data-paste-file");
+        assertThat(styles).contains(".attachments {", ".attachments button");
     }
 
     /** Сценарий «Снимок листа». */
@@ -350,7 +352,7 @@ class AssistantPageTest extends IntegrationTest {
         Browser browser = loggedIn(port, administrator);
 
         Browser.Page sent = browser.postMultipart(TURNS, Map.of("prompt", "ответ: что на листе?"),
-                List.of(new Browser.FilePart("file1", "лист.jpg", "image/jpeg", jpeg())));
+                List.of(new Browser.FilePart("files", "лист.jpg", "image/jpeg", jpeg())));
         String page = finished(browser, turn(sent));
 
         LoggedIn.as(administrator);
@@ -359,55 +361,40 @@ class AssistantPageTest extends IntegrationTest {
         assertThat(page).contains("Файл 1: загружен черновик сборки " + draft.id().value() + " «лист.jpg»");
     }
 
-    /** Сценарий «Два файла»: два черновика, строки в порядке полей. */
+    /** Три файла одним полем: три черновика, строки в порядке, в каком их прислала страница. */
     @Test
-    void twoFilesBecomeTwoDraftsInFieldOrder() throws IOException {
+    void threeFilesInOneFieldBecomeThreeDraftsInOrder() throws IOException {
         TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
         Browser browser = loggedIn(port, administrator);
 
         Browser.Page sent = browser.postMultipart(TURNS, Map.of("prompt", "ответ: что на листе?"),
-                List.of(new Browser.FilePart("file2", "кадр два.jpg", "image/jpeg", jpeg()),
-                        new Browser.FilePart("file1", "кадр один.jpg", "image/jpeg", jpeg())));
+                List.of(new Browser.FilePart("files", "кадр один.jpg", "image/jpeg", jpeg()),
+                        new Browser.FilePart("files", "кадр два.jpg", "image/jpeg", jpeg()),
+                        new Browser.FilePart("files", "кадр три.jpg", "image/jpeg", jpeg())));
         String page = finished(browser, turn(sent));
 
         LoggedIn.as(administrator);
-        assertThat(drafts.own()).hasSize(2);
-        long first = draftNamed("кадр один.jpg");
-        long second = draftNamed("кадр два.jpg");
-        int one = page.indexOf("Файл 1: загружен черновик сборки " + first + " «кадр один.jpg»");
-        int two = page.indexOf("Файл 2: загружен черновик сборки " + second + " «кадр два.jpg»");
+        assertThat(drafts.own()).hasSize(3);
+        int one = page.indexOf("Файл 1: загружен черновик сборки " + draftNamed("кадр один.jpg") + " «кадр один.jpg»");
+        int two = page.indexOf("Файл 2: загружен черновик сборки " + draftNamed("кадр два.jpg") + " «кадр два.jpg»");
+        int three = page.indexOf("Файл 3: загружен черновик сборки " + draftNamed("кадр три.jpg") + " «кадр три.jpg»");
         assertThat(one).isPositive().isLessThan(two);
+        assertThat(two).isLessThan(three);
     }
 
-    /** Сценарий «Пустое поле между заполненными»: номера не сдвигаются. */
-    @Test
-    void emptyFieldKeepsTheNumbersOfOthers() throws IOException {
-        Browser browser = loggedIn(port, accounts.settled(Role.ADMINISTRATOR));
-
-        Browser.Page sent = browser.postMultipart(TURNS, Map.of("prompt", "ответ: что на листе?"),
-                List.of(new Browser.FilePart("file1", "условия.jpg", "image/jpeg", jpeg()),
-                        new Browser.FilePart("file2", "", "application/octet-stream", new byte[0]),
-                        new Browser.FilePart("file3", "решения.jpg", "image/jpeg", jpeg())));
-        String page = finished(browser, turn(sent));
-
-        assertThat(page).contains("Файл 1: загружен черновик сборки").contains("«условия.jpg»")
-                .contains("Файл 3: загружен черновик сборки").contains("«решения.jpg»")
-                .doesNotContain("Файл 2:");
-    }
-
-    /** Сценарий «Неподходящий файл»: отказ называет поле, черновиков нет, текст на месте. */
+    /** Сценарий «Неподходящий файл»: отказ называет файл, черновиков нет, текст на месте. */
     @Test
     void unsuitableFileRefusesTheWholeRequest() throws IOException {
         TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
         Browser browser = loggedIn(port, administrator);
 
         Browser.Page refused = browser.postMultipart(TURNS, Map.of("prompt", "разбери лист двумя кадрами"),
-                List.of(new Browser.FilePart("file1", "лист.jpg", "image/jpeg", jpeg()),
-                        new Browser.FilePart("file2", "заметки.txt", "text/plain",
+                List.of(new Browser.FilePart("files", "лист.jpg", "image/jpeg", jpeg()),
+                        new Browser.FilePart("files", "заметки.txt", "text/plain",
                                 "не картинка".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
 
         assertThat(refused.status()).isEqualTo(200);
-        assertThat(refused.body()).contains("Файл 2: ").contains("«заметки.txt»")
+        assertThat(refused.body()).contains("Файл «заметки.txt» не подходит")
                 .contains("разбери лист двумя кадрами")
                 .doesNotContain("id=\"turn-");
         LoggedIn.as(administrator);
@@ -538,7 +525,7 @@ class AssistantPageTest extends IntegrationTest {
 
             Browser.Page refused = browser.postMultipart(TURNS + "?conversation=" + earlier.conversation(),
                     Map.of("prompt", "разбери тяжёлый лист"),
-                    List.of(new Browser.FilePart("file1", "тяжёлый.pdf", "application/pdf", new byte[8 * 1024])));
+                    List.of(new Browser.FilePart("files", "тяжёлый.pdf", "application/pdf", new byte[8 * 1024])));
 
             assertThat(refused.location()).endsWith(earlier.page());
             String page = browser.get(earlier.page()).body();

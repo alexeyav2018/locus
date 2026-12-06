@@ -25,11 +25,15 @@ public interface TurnAttachments {
      * (ADR-0070; design.md conversation-owns-drafts, Р3).
      *
      * @param conversation Разговор вошедшего, к Реплике которого приложены файлы
+     * <p>Принятый файл получает номер, сквозной по Разговору, — «Файл N»
+     * (design.md conversation-files, Р1, Р2); отклонённый номера не тратит.
+     *
+     * @param conversation Разговор вошедшего, к Реплике которого приложены файлы
      * @return по строке запроса на файл, в порядке списка: каждая скажет
-     *         Помощнику, где файл, и начинается с {@link TurnAttachment#label()}
+     *         Помощнику, где файл, и начинается с «Файл N» — номера в Разговоре
      * @throws IllegalArgumentException файл не подходит — ни один не принят;
-     *                                  текст начинается с {@link TurnAttachment#label()}
-     *                                  отклонённого и называет причину
+     *                                  текст называет {@link TurnAttachment#name()}
+     *                                  отклонённого и причину
      */
     List<String> attach(AssistantConversationId conversation, List<TurnAttachment> files);
 }

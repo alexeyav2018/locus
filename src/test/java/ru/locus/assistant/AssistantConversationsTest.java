@@ -109,7 +109,7 @@ class AssistantConversationsTest extends IntegrationTest {
         LoggedIn.as(admin);
         clock.shift(Duration.ofDays(-31));
         AssistantTurn old = finished(service.startTurn(Optional.empty(), "ответ",
-                List.of(new TurnAttachment(1, "лист.png", new ByteArrayInputStream(png())))));
+                List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))));
         clock.shift(Duration.ofDays(-1));
         AssistantTurn recent = finished(service.startTurn(Optional.empty(), "ответ"));
         clock.reset();
@@ -227,7 +227,7 @@ class AssistantConversationsTest extends IntegrationTest {
         LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
 
         AssistantTurn turn = finished(service.startTurn(Optional.empty(), "ответ: что на листе?",
-                List.of(new TurnAttachment(1, "лист.png", new ByteArrayInputStream(png())))));
+                List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))));
 
         AssemblyDraft draft = drafts.own().getFirst();
         assertThat(draft.originalName()).isEqualTo("лист.png");
@@ -241,45 +241,92 @@ class AssistantConversationsTest extends IntegrationTest {
         LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
 
         AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ",
-                List.of(new TurnAttachment(1, "первый.png", new ByteArrayInputStream(png())))));
+                List.of(new TurnAttachment("первый.png", new ByteArrayInputStream(png())))));
         AssistantTurn second = finished(service.startTurn(Optional.of(first.conversation()), "ответ",
-                List.of(new TurnAttachment(1, "второй.png", new ByteArrayInputStream(png())))));
+                List.of(new TurnAttachment("второй.png", new ByteArrayInputStream(png())))));
 
         assertThat(second.conversation()).isEqualTo(first.conversation());
         assertThat(drafts.own()).hasSize(2)
                 .allSatisfy(draft -> assertThat(draft.conversation()).contains(first.conversation()));
     }
 
-    /** Сценарии «Два файла» и «Пустое поле между заполненными». */
+    /**
+     * Сценарий «Шесть файлов и следующая Реплика»: номера сквозные по Разговору
+     * (conversation-files, Р1).
+     */
     @Test
-    void severalFilesAreNamedByTheirFieldsInOrder() throws IOException {
+    void filesAreNumberedThroughTheConversation() throws IOException {
         LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
 
-        AssistantTurn turn = finished(service.startTurn(Optional.empty(), "ответ: в первом условия",
-                List.of(new TurnAttachment(1, "условия.png", new ByteArrayInputStream(png())),
-                        new TurnAttachment(3, "решения.png", new ByteArrayInputStream(png())))));
+        List<TurnAttachment> six = new java.util.ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            six.add(new TurnAttachment("лист " + i + ".png", new ByteArrayInputStream(png())));
+        }
+        AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ: шесть листов", six));
+        AssistantTurn second = finished(service.startTurn(Optional.of(first.conversation()), "ответ",
+                List.of(new TurnAttachment("седьмой.png", new ByteArrayInputStream(png())))));
 
         Map<String, AssemblyDraft> byName = drafts.own().stream()
                 .collect(Collectors.toMap(AssemblyDraft::originalName, Function.identity()));
-        assertThat(byName).hasSize(2);
-        assertThat(turn.prompt()).isEqualTo("ответ: в первом условия\n\n"
-                + "Файл 1: загружен черновик сборки " + byName.get("условия.png").id().value()
-                + " «условия.png», страниц: 1.\n"
-                + "Файл 3: загружен черновик сборки " + byName.get("решения.png").id().value()
-                + " «решения.png», страниц: 1.");
+        assertThat(byName).hasSize(7);
+        StringBuilder expected = new StringBuilder("ответ: шесть листов\n");
+        for (int i = 1; i <= 6; i++) {
+            AssemblyDraft draft = byName.get("лист " + i + ".png");
+            assertThat(draft.number()).contains(i);
+            expected.append("\nФайл ").append(i).append(": загружен черновик сборки ").append(draft.id().value())
+                    .append(" «лист ").append(i).append(".png», страниц: 1.");
+        }
+        assertThat(first.prompt()).isEqualTo(expected.toString());
+        assertThat(second.prompt()).isEqualTo("ответ\n\nФайл 7: загружен черновик сборки "
+                + byName.get("седьмой.png").id().value() + " «седьмой.png», страниц: 1.");
     }
 
-    /** Сценарий «Неподходящий файл»: отклоняется весь запрос. */
+    /** Сценарий «Новый Разговор нумерует заново». */
     @Test
-    void oneUnsuitableFileRefusesAllAndNamesItsField() throws IOException {
+    void newConversationNumbersFromOne() throws IOException {
+        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+
+        finished(service.startTurn(Optional.empty(), "ответ", List.of(
+                new TurnAttachment("a.png", new ByteArrayInputStream(png())),
+                new TurnAttachment("b.png", new ByteArrayInputStream(png())),
+                new TurnAttachment("c.png", new ByteArrayInputStream(png())))));
+        AssistantTurn fresh = finished(service.startTurn(Optional.empty(), "ответ",
+                List.of(new TurnAttachment("новый.png", new ByteArrayInputStream(png())))));
+
+        assertThat(fresh.prompt()).contains("Файл 1: загружен черновик сборки").contains("«новый.png»");
+    }
+
+    /**
+     * Сценарий «Неподходящий файл»: отклоняется весь запрос, отказ называет
+     * имя файла, номера не тратятся (conversation-files, Р1, Р2).
+     */
+    @Test
+    void oneUnsuitableFileRefusesAllAndNamesIt() throws IOException {
+        LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
+        AssistantTurn first = finished(service.startTurn(Optional.empty(), "ответ",
+                List.of(new TurnAttachment("первый.png", new ByteArrayInputStream(png())))));
+
+        assertThatThrownBy(() -> service.startTurn(Optional.of(first.conversation()), "ответ", List.of(
+                new TurnAttachment("лист.png", new ByteArrayInputStream(png())),
+                new TurnAttachment("заметки.txt", new ByteArrayInputStream("текст".getBytes())))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Файл «заметки.txt» не подходит");
+        assertThat(drafts.own()).hasSize(1);
+
+        AssistantTurn next = finished(service.startTurn(Optional.of(first.conversation()), "ответ",
+                List.of(new TurnAttachment("второй.png", new ByteArrayInputStream(png())))));
+        assertThat(next.prompt()).contains("Файл 2: ");
+    }
+
+    /** Отклонённая первая Реплика нового Разговора не оставляет черновиков и Разговора в списке. */
+    @Test
+    void refusedFirstTurnLeavesNothing() throws IOException {
         LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
 
         assertThatThrownBy(() -> service.startTurn(Optional.empty(), "ответ", List.of(
-                new TurnAttachment(1, "лист.png", new ByteArrayInputStream(png())),
-                new TurnAttachment(2, "заметки.txt", new ByteArrayInputStream("текст".getBytes())))))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageStartingWith("Файл 2: ")
-                .hasMessageContaining("заметки.txt");
+                new TurnAttachment("лист.png", new ByteArrayInputStream(png())),
+                new TurnAttachment("заметки.txt", new ByteArrayInputStream("текст".getBytes())))))
+                .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(drafts.own()).isEmpty();
         assertThat(service.conversations()).isEmpty();
@@ -291,7 +338,7 @@ class AssistantConversationsTest extends IntegrationTest {
         LoggedIn.as(accounts.settled(Role.ADMINISTRATOR));
 
         AssistantTurn turn = finished(service.startTurn(Optional.empty(), "  ",
-                List.of(new TurnAttachment(1, "лист.png", new ByteArrayInputStream(png())))));
+                List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))));
 
         assertThat(turn.prompt()).startsWith("Файл 1: загружен черновик сборки ");
     }
@@ -304,7 +351,7 @@ class AssistantConversationsTest extends IntegrationTest {
         assertThatThrownBy(() -> service.startTurn(Optional.empty(), " ", List.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("пуст");
         assertThatThrownBy(() -> service.startTurn(Optional.empty(), "ответ", List.of(
-                new TurnAttachment(1, "заметки.txt", new ByteArrayInputStream("текст".getBytes())))))
+                new TurnAttachment("заметки.txt", new ByteArrayInputStream("текст".getBytes())))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("JPEG и PNG");
 
         assertThat(service.conversations()).isEmpty();
@@ -317,7 +364,7 @@ class AssistantConversationsTest extends IntegrationTest {
         AssistantTurn running = service.startTurn(Optional.empty(), "зависание");
 
         assertThatThrownBy(() -> service.startTurn(Optional.empty(), "ответ",
-                List.of(new TurnAttachment(1, "лист.png", new ByteArrayInputStream(png())))))
+                List.of(new TurnAttachment("лист.png", new ByteArrayInputStream(png())))))
                 .isInstanceOf(AssistantBusyException.class);
         assertThat(drafts.own()).isEmpty();
 

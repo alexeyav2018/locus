@@ -74,7 +74,7 @@ class AssemblyDraftRepositoryTest extends IntegrationTest {
                 file, NOW);
 
         assertThat(drafts.findByIds(alice, ConversationScope.all(), List.of(id))).containsExactly(new AssemblyDraft(
-                id, alice, Optional.empty(), "сборник.pdf", AssemblyDraft.Kind.PDF, FileType.PDF, 300, file, NOW));
+                id, alice, Optional.empty(), Optional.empty(), "сборник.pdf", AssemblyDraft.Kind.PDF, FileType.PDF, 300, file, NOW));
     }
 
     @Test
@@ -85,6 +85,25 @@ class AssemblyDraftRepositoryTest extends IntegrationTest {
         assertThat(drafts.findByIds(alice, ConversationScope.all(), List.of(id)))
                 .extracting(AssemblyDraft::conversation)
                 .containsExactly(Optional.of(conversation));
+    }
+
+    /** Номер файла сквозной по Разговору, у другого Разговора — свой (conversation-files, Р1). */
+    @Test
+    void conversationFilesAreNumberedWithinTheirConversation() {
+        AssistantConversationId first = conversations.of(aliceAccount);
+        AssistantConversationId second = conversations.of(aliceAccount);
+        AssemblyDraftId one = file(first, NOW);
+        AssemblyDraftId two = file(first, NOW);
+        AssemblyDraftId other = file(second, NOW);
+        AssemblyDraftId three = file(first, NOW);
+
+        assertThat(drafts.findByIds(alice, ConversationScope.all(), List.of(one, two, three, other)))
+                .extracting(AssemblyDraft::id, AssemblyDraft::number)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(one, Optional.of(1)),
+                        org.assertj.core.groups.Tuple.tuple(two, Optional.of(2)),
+                        org.assertj.core.groups.Tuple.tuple(other, Optional.of(1)),
+                        org.assertj.core.groups.Tuple.tuple(three, Optional.of(3)));
     }
 
     @Test

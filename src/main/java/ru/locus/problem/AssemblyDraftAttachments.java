@@ -1,7 +1,6 @@
 package ru.locus.problem;
 
 import java.util.List;
-import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 import ru.locus.assistant.AssistantConversationId;
 import ru.locus.assistant.TurnAttachment;
@@ -15,11 +14,12 @@ import ru.locus.assistant.TurnAttachments;
  * (Администратор), распознаванием вида и отказами (design.md
  * assistant-chat, Р5).
  *
- * <p>Файлы принимаются все или ни одного; отказ называет поле
- * отклонённого файла (design.md assistant-multiple-files, Р2, Р3).
- * Помощник получает по каждому файлу номер поля и номер черновика: по нему
- * он смотрит страницы и режет куски инструментами черновиков
- * ({@link AssemblyDraftTools}).
+ * <p>Файлы принимаются все или ни одного; отказ называет имя отклонённого
+ * файла — номера у него нет (design.md assistant-multiple-files, Р3;
+ * conversation-files, Р2). Помощник получает по каждому файлу его номер
+ * в Разговоре — «Файл N», сквозной (conversation-files, Р1), — и номер
+ * черновика: по нему он смотрит страницы и режет куски инструментами
+ * черновиков ({@link AssemblyDraftTools}).
  */
 @Component
 public class AssemblyDraftAttachments implements TurnAttachments {
@@ -38,12 +38,12 @@ public class AssemblyDraftAttachments implements TurnAttachments {
                     .map(file -> new AssemblyDraftService.Source(file.name(), file.content()))
                     .toList());
         } catch (SourceRefusedException refusal) {
-            throw new IllegalArgumentException(files.get(refusal.position()).label() + ": " + refusal.getMessage(),
-                    refusal.getCause());
+            // Отказ черновика сам называет файл «имя» — номера у отклонённого нет (Р2)
+            throw new IllegalArgumentException(refusal.getMessage(), refusal.getCause());
         }
-        return IntStream.range(0, files.size())
-                .mapToObj(i -> files.get(i).label() + ": загружен черновик сборки " + created.get(i).id().value()
-                        + " «" + created.get(i).originalName() + "», страниц: " + created.get(i).pageCount() + ".")
+        return created.stream()
+                .map(draft -> "Файл " + draft.number().orElseThrow() + ": загружен черновик сборки "
+                        + draft.id().value() + " «" + draft.originalName() + "», страниц: " + draft.pageCount() + ".")
                 .toList();
     }
 }

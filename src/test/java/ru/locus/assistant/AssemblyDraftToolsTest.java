@@ -92,6 +92,18 @@ class AssemblyDraftToolsTest extends IntegrationTest {
         assertThat(book.get("pages").asInt()).isEqualTo(3);
     }
 
+    /** Сценарий «Номер файла в списке»: номера сквозные по Разговору, по порядку (conversation-files, Р6). */
+    @Test
+    void listNumbersTheConversationFiles() {
+        upload(alice, "второй.pdf", TestLibrary.renderablePdf(1));
+        upload(alice, "третий.pdf", TestLibrary.renderablePdf(1));
+
+        JsonNode list = tools.json(tools.call(alice, "list_assembly_drafts", Map.of()));
+
+        assertThat(stream(list).map(entry -> entry.get("number").asInt() + " " + entry.get("name").asString()))
+                .containsExactly("1 сборник.pdf", "2 второй.pdf", "3 третий.pdf");
+    }
+
     /** Страница своего черновика — JPEG обычного размера, как на странице сборки. */
     @Test
     void pageOfOwnDraftIsAJpegOfTheNormalSize() throws IOException {

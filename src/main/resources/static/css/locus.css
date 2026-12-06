@@ -831,14 +831,20 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 .step-tool { font-weight: 600; }
 .step-arguments { display: block; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .turn-form textarea { max-width: none; }
-/* Поля файла к запросу: столбцом на телефоне, в две колонки на широком экране. */
-.turn-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem 1rem; }
+/* Поле файлов к запросу и набор вложений под ним (conversation-files, Р4):
+   имя файла и кнопка «×», убирающая его из набора. */
+.turn-files { display: grid; gap: 0.25rem; }
 .turn-files > label { margin: 0; min-width: 0; }
-.turn-files > [data-paste-status] { grid-column: 1 / -1; margin: 0; }
+.turn-files > [data-paste-status] { margin: 0; }
 .turn-files > [data-paste-status]:empty { display: none; }
-@media (min-width: 760px) {
-    .turn-files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.attachments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.attachments:empty { display: none; }
+.attachments li { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 0 0 0.5rem; }
+.attachments li > span { overflow-wrap: anywhere; }
+.attachments button { border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1;
+    min-width: 2.25rem; min-height: 2.25rem; padding: 0; cursor: pointer; }
+.attachments button:hover, .attachments button:focus-visible { color: var(--bad); }
 /* Содержимое ответа — только теги самого CommonMark (AnswerMarkdown). */
 .answer { overflow-wrap: anywhere; }
 .answer > :first-child { margin-top: 0; }

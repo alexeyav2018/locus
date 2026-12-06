@@ -16,12 +16,16 @@ import ru.locus.user.UserId;
  * к Реплике Помощника и живёт, пока жив Разговор.
  *
  * @param conversation Разговор файла; пусто — черновик формы Задачи
+ * @param number номер файла в Разговоре — «Файл N», сквозной, от единицы,
+ *               не меняется и не переиспользуется (design.md
+ *               conversation-files, Р1); у черновика формы пусто
  * @param fileName имя файла в рабочей папке черновиков; наружу не уходит
  * @param pageCount у картинки — единица: она становится одной страницей
  */
 public record AssemblyDraft(AssemblyDraftId id,
                             UserId owner,
                             Optional<AssistantConversationId> conversation,
+                            Optional<Integer> number,
                             String originalName,
                             Kind kind,
                             String contentType,
