@@ -248,16 +248,20 @@ public class AssistantService {
     /**
      * Файлы показанного Разговора вошедшего — панель файлов (design.md
      * assistant-three-panes, Р7). Пусто — панели нет: файлы прикладывает
-     * к Реплике только Администратор, у Учителя их нет. Чужой Разговор —
-     * пустой список.
+     * к Реплике только Администратор, у Учителя их нет. Без показанного
+     * Разговора у Администратора панель есть, файлов в ней нет. Чужой
+     * Разговор — пустой список.
      */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
-    public Optional<List<ConversationFile>> files(AssistantConversationId conversation) {
+    public Optional<List<ConversationFile>> files(Optional<AssistantConversationId> conversation) {
         if (currentUser.loggedIn().filter(user -> user.hasRole(Role.ADMINISTRATOR)).isEmpty()) {
             return Optional.empty();
         }
         ConversationFiles answering = files.getIfUnique();
-        return Optional.of(answering == null ? List.of() : answering.files(currentUser.id(), conversation));
+        if (answering == null || conversation.isEmpty()) {
+            return Optional.of(List.of());
+        }
+        return Optional.of(answering.files(currentUser.id(), conversation.get()));
     }
 
     /**

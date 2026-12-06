@@ -6,6 +6,9 @@
     <!--/*
         Страница разговора с Помощником (design.md assistant-chat).
 
+        Три панели — Разговоры, диалог и у Администратора файлы
+        (design.md assistant-three-panes); ход Реплики не показывается.
+
         Показанный Разговор и прежние читаются всегда — и у недоступного
         Помощника (Р11). Форма запроса есть, только когда Помощник доступен
         и у вошедшего не идёт Реплика: идущая в этом Разговоре — «Остановить»
@@ -29,11 +32,41 @@
 <body class="workspace">
 <th:block th:replace="~{fragments/shell :: rail}"/>
 <main id="main" class="workspace-main" th:classappend="${shell?.areaClass()}" th:attr="data-section=${shell?.section}">
-<!--/* Полосой и одной колонкой; раздел не в WORKSPACE_SECTIONS, а при
+<!--/* Полосой; раздел не в WORKSPACE_SECTIONS, а при
        самообновлении все пункты полосы — обычные ссылки: подмена main
        не принесла бы meta refresh и не сняла бы его таймер
        (design.md tablet-rest, Р5). */-->
-<div class="page page--medium">
+<!--/* Три панели (design.md assistant-three-panes, Р1, Р8): Разговоры,
+       диалог, у Администратора — файлы Разговора. Сколько их рядом, решает
+       ширина .assistant (контейнерный запрос, порог 60rem); на узком
+       экране видна панель из параметра pane, без него — диалог. Кнопки
+       панелей и «К разговору» — обычные ссылки: без скрипта работает. */-->
+<div class="page assistant">
+<div class="assistant-panes" th:attr="data-pane=${pane}">
+
+<section class="assistant-pane assistant-pane--conversations" aria-labelledby="conversations-title">
+    <p class="assistant-back"><a th:href="@{${dialogAddress}}">← К разговору</a></p>
+    <h2 id="conversations-title">Разговоры</h2>
+    <p th:if="${availability.available and conversation != null}">
+        <a class="btn btn-sm" th:href="@{/assistant(new=true)}">Новый разговор</a>
+    </p>
+    <!--/* Ссылки pane не несут: выбор Разговора на узком экране открывает его диалог (Р1). */-->
+    <ul class="picklist" th:unless="${#lists.isEmpty(conversations)}">
+        <li th:each="listed : ${conversations}">
+            <a th:href="@{/assistant(conversation=${listed.summary.id.value})}"
+               th:attr="aria-current=${conversation != null and conversation.id == listed.summary.id} ? 'page' : null">
+                <span class="picklist-title" th:text="${listed.summary.label()}">Лист по логарифмам</span>
+                <span class="picklist-meta">
+                    <span th:text="${#temporals.format(listed.lastTurnAt, 'dd.MM.yyyy HH:mm')}">23.10.2026 18:40</span>
+                    <span th:if="${listed.drafts > 0}" th:text="'черновиков: ' + ${listed.drafts}">черновиков: 2</span>
+                </span>
+            </a>
+        </li>
+    </ul>
+    <p class="muted" th:if="${#lists.isEmpty(conversations)}">Разговоров ещё нет.</p>
+</section>
+
+<section class="assistant-pane assistant-pane--dialog">
 <div class="page-head">
     <div>
         <h1>Помощник</h1>
@@ -43,20 +76,24 @@
     </div>
 </div>
 
+<p class="row assistant-pane-buttons">
+    <a class="btn btn-sm" th:href="@{${conversationsAddress}}">Разговоры</a>
+    <a class="btn btn-sm" th:if="${files != null}" th:href="@{${filesAddress}}"
+       th:text="'Файлы (' + ${#lists.size(files)} + ')'">Файлы (2)</a>
+</p>
+
 <div class="alert" role="alert" th:unless="${availability.available}">
     <p th:text="'Помощник недоступен: ' + ${availability.cause}">Помощник недоступен: команда Claude Code не найдена</p>
 </div>
 
-<p class="row" th:if="${(availability.available and conversation != null) or (awaiting != null and awaiting.count > 0)}">
-    <a class="btn btn-sm" th:if="${availability.available and conversation != null}"
-       th:href="@{/assistant(new=true)}">Новый разговор</a>
-    <!--/* Очередь вычитки сделанного Помощником (problem-intake, Р6): вопрос
-           AwaitingReview, у Администратора — Черновики Задач. */-->
-    <a class="btn btn-sm" th:if="${awaiting != null and awaiting.count > 0}"
-       th:href="@{${awaiting.address}(from=${shell.here})}"
+<!--/* Очередь вычитки показанного Разговора (assistant-three-panes, Р6): вопрос
+       AwaitingReview, у Администратора — Черновики Задач этого Разговора. */-->
+<p class="row" th:if="${awaiting != null and awaiting.count > 0}">
+    <a class="btn btn-sm" th:href="@{${awaiting.address}(from=${shell.here})}"
        th:text="${awaiting.label} + ': ' + ${awaiting.count}">Вычитать черновики: 2</a>
 </p>
 
+<!--/* Ход Реплики не показывается (Р2): строки хода остаются в базе. */-->
 <ol class="turns" th:unless="${#lists.isEmpty(turns)}">
     <li class="turn" th:each="view : ${turns}" th:id="'turn-' + ${view.turn.id.value}">
         <div class="turn-prompt">
@@ -72,18 +109,6 @@
             <p class="hint" th:if="${view.turn.state.name() == 'STEP_LIMIT'}">Помощник исчерпал предел шагов.
                 Напишите «продолжай», и он продолжит в этом разговоре.</p>
             <div class="answer" th:if="${view.answer != null}" th:utext="${view.answer}"><p>Нашёл три Задачи.</p></div>
-            <details class="more turn-steps" th:unless="${#lists.isEmpty(view.steps)}">
-                <summary th:text="'Ход · вызовов: ' + ${#lists.size(view.steps)}">Ход · вызовов: 2</summary>
-                <div class="more-body">
-                    <ol class="steps">
-                        <li th:each="step : ${view.steps}">
-                            <span class="step-tool" th:text="${step.tool()}">find_problems</span>
-                            <code class="step-arguments" th:if="${step.arguments != null and not #strings.isEmpty(step.arguments)}"
-                                  th:text="${step.arguments}">{"topic":12}</code>
-                        </li>
-                    </ol>
-                </div>
-            </details>
             <p class="muted small" th:if="${view.total != null}" th:text="${view.total}">6510 токенов входа, 100 выхода · $0.0014</p>
             <form method="post" th:if="${view.turn.state.running()}"
                   th:action="@{/assistant/turns/{id}/stop(id=${view.turn.id.value})}">
@@ -143,19 +168,28 @@
         </form>
     </div>
 </details>
+</section>
 
-<details class="more" th:unless="${#lists.isEmpty(conversations)}">
-    <summary>Прежние разговоры</summary>
-    <div class="more-body">
-        <ul class="items">
-            <li class="item" th:each="earlier : ${conversations}">
-                <a class="grow" th:href="@{/assistant(conversation=${earlier.summary.id.value})}"
-                   th:text="${earlier.summary.opening()}">найди задачи на теорему Виета</a>
-                <span class="muted small" th:text="${#temporals.format(earlier.lastTurnAt, 'dd.MM.yyyy HH:mm')}">23.10.2026 18:40</span>
-            </li>
-        </ul>
-    </div>
-</details>
+<!--/* Файлы Разговора (Р7) — только у Администратора: files == null у Учителя.
+       Просмотр — первая страница картинкой в строке файла. */-->
+<section class="assistant-pane assistant-pane--files" th:if="${files != null}" aria-labelledby="files-title">
+    <p class="assistant-back"><a th:href="@{${dialogAddress}}">← К разговору</a></p>
+    <h2 id="files-title">Файлы разговора</h2>
+    <ul class="conversation-files" th:unless="${#lists.isEmpty(files)}">
+        <li class="conversation-file" th:each="file : ${files}">
+            <img th:src="@{${file.preview}}" loading="lazy"
+                 th:attr="alt='Первая страница: ' + ${file.name}">
+            <span class="conversation-file-name">
+                <span th:text="${file.number} + ' · ' + ${file.name}">1 · лист.pdf</span>
+                <span class="muted small" th:text="'страниц: ' + ${file.pages}">страниц: 3</span>
+            </span>
+        </li>
+    </ul>
+    <p class="muted" th:if="${#lists.isEmpty(files)}">Файлов нет. Приложите снимки листа или PDF к запросу
+        полем «Файлы» или вставкой из буфера обмена.</p>
+</section>
+
+</div>
 </div>
 </main>
 <th:block th:replace="~{fragments/shell :: footer}"/>
