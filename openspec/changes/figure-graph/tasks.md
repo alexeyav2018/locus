@@ -13,11 +13,11 @@
 
 ## 1. Вычислитель формул
 
-- [ ] 1.1 `GraphExpression` в `ru.locus.problem` (design.md Р1):
+- [x] 1.1 `GraphExpression` в `ru.locus.problem` (design.md Р1):
       разбор рекурсивным спуском, неявное умножение, `|…|`, перечень
       функций и констант, отказы `IllegalArgumentException` с причиной
       по-русски; вычисление `double`, вне области — `NaN`
-- [ ] 1.2 `GraphExpressionTest`: приоритеты и `-x^2`, правая
+- [x] 1.2 `GraphExpressionTest`: приоритеты и `-x^2`, правая
       ассоциативность `^`, `2x`, `2(x+1)`, `(x+1)(x-1)`, `2pi`,
       `pi(x-2)`, `x(x-1)`, `|x-1|`, `log(2, 8) = 3`, `lg`, `ln`, `tg`, `ctg`, `arctg`;
       `ln(-1)` — `NaN`; отказы: `2^^x`, `sinh(x)` (называет имя),
