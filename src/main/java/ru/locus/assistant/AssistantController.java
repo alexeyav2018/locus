@@ -78,12 +78,21 @@ public class AssistantController {
     public record EarlierConversation(ConversationSummary summary, int drafts, LocalDateTime lastTurnAt) {
     }
 
+    /**
+     * Страница Помощника; с {@code file} — просмотр файла показанного Разговора
+     * в средней панели вместо диалога (design.md conversation-file-viewer, Р1).
+     * Просмотр без названного Разговора и с не положительным номером — 404 (Р2).
+     */
     @GetMapping(Addresses.ASSISTANT)
     public String page(@RequestParam(required = false) Long conversation,
                        @RequestParam(name = "new", defaultValue = "false") boolean fresh,
                        @RequestParam(required = false) String pane,
+                       @RequestParam(required = false) Integer file,
                        Model model) {
-        return render(named(conversation), fresh, pane(pane), true, model);
+        if (file != null && (conversation == null || file <= 0)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return render(named(conversation), fresh, pane(pane), file, true, model);
     }
 
     /**
@@ -108,7 +117,7 @@ public class AssistantController {
         } catch (IllegalArgumentException | AssistantBusyException | AssistantUnavailableException refusal) {
             model.addAttribute("error", refusal.getMessage());
             model.addAttribute("prompt", prompt);
-            return render(target, true, null, false, model);
+            return render(target, true, null, null, false, model);
         }
     }
 
@@ -137,7 +146,7 @@ public class AssistantController {
             return "redirect:" + Addresses.ASSISTANT;
         } catch (ConversationBusyException refusal) {
             model.addAttribute("deletionError", refusal.getMessage());
-            return render(target, false, null, false, model);
+            return render(target, false, null, null, false, model);
         }
     }
 
@@ -186,12 +195,14 @@ public class AssistantController {
     /**
      * @param pane боковая панель, открытая на узком экране ({@link #pane(String)}),
      *             либо {@code null} — диалог
+     * @param file номер файла Разговора для просмотра ({@link #page}) либо
+     *             {@code null} — диалог
      * @param get  страница показана на GET: только она может перечитываться
      *             сама — {@code meta refresh} на ответе POST перечитал бы адрес
      *             действия
      */
-    private String render(Optional<AssistantConversationId> named, boolean fresh, String pane, boolean get,
-                          Model model) {
+    private String render(Optional<AssistantConversationId> named, boolean fresh, String pane, Integer file,
+                          boolean get, Model model) {
         Optional<AssistantConversation> shown = service.conversation(named, fresh);
         Optional<AssistantTurn> running = service.runningTurn();
         String back = shown.map(conversation -> conversationAddress(conversation.id())).orElse(Addresses.ASSISTANT);
@@ -200,7 +211,11 @@ public class AssistantController {
         // Файлы — только Администратору (Р7); у Учителя панели файлов нет,
         // и pane=files у него — как без панели (Р1)
         List<ConversationFile> files = service.files(shown.map(AssistantConversation::id)).orElse(null);
-        String open = PANE_FILES.equals(pane) && files == null ? null : pane;
+        // Просмотр — файл с этим номером в показанном Разговоре; у Учителя
+        // и номера вне Разговора — 404 (conversation-file-viewer, Р2)
+        ConversationFile viewed = file == null ? null : viewed(files, file);
+        // На просмотре pane не действует (Р7)
+        String open = viewed != null || PANE_FILES.equals(pane) && files == null ? null : pane;
         model.addAttribute("availability", get ? service.availability() : service.lastAvailability());
         model.addAttribute("awaiting", shown.flatMap(conversation -> service.awaitingReview(conversation.id()))
                 .orElse(null));
@@ -214,11 +229,13 @@ public class AssistantController {
         model.addAttribute("conversationsAddress", withPane(back, PANE_CONVERSATIONS));
         model.addAttribute("filesAddress", withPane(back, PANE_FILES));
         model.addAttribute("files", files);
+        model.addAttribute("viewed", viewed);
         // Адрес самообновления — Разговор без якоря: переход на адрес, отличный
         // от текущего только якорем, браузер делает прокруткой и страницу
         // не перечитывает (design.md assistant-refresh-anchor, Р1, Р2); открытая
-        // панель переживает самообновление (assistant-three-panes, Р1)
-        model.addAttribute("refresh", get && runningHere ? withPane(back, open) : null);
+        // панель переживает самообновление (assistant-three-panes, Р1). На просмотре
+        // файла самообновления нет: оно выбрасывало бы из файла (conversation-file-viewer, Р5)
+        model.addAttribute("refresh", get && runningHere && viewed == null ? withPane(back, open) : null);
         // Удаление — у показанного Разговора без идущей в нём Реплики; подтверждение
         // называет, что пропадёт несохранённым (Р8)
         model.addAttribute("deletion", shown.isPresent() && !runningHere
@@ -230,6 +247,20 @@ public class AssistantController {
                         LocalDateTime.ofInstant(listed.summary().lastTurnAt(), clock.getZone())))
                 .toList());
         return "assistant/page";
+    }
+
+    /**
+     * Файл показанного Разговора с этим номером; у Учителя ({@code files == null})
+     * и номера, которого в Разговоре нет, — 404 (design.md conversation-file-viewer, Р2).
+     */
+    private static ConversationFile viewed(List<ConversationFile> files, int number) {
+        if (files == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return files.stream()
+                .filter(listed -> listed.number() == number)
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     /** Открытая боковая панель из адреса; иное значение — как без неё (design.md assistant-three-panes, Р1). */

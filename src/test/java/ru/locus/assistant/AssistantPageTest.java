@@ -16,7 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -404,6 +408,83 @@ class AssistantPageTest extends IntegrationTest {
         assertThat(two).isLessThan(three);
     }
 
+    /**
+     * Сценарии «Лист на 29 страниц» и «Возврат к диалогу» (design.md
+     * conversation-file-viewer, Р1, Р3, Р6): все страницы картинками
+     * с отложенной загрузкой, каждая — своим адресом; строка панели файлов —
+     * ссылка на просмотр, открытый файл отмечен.
+     */
+    @Test
+    void conversationFileIsViewedWithAllItsPagesLoadedLazily() throws IOException {
+        TestAccounts.Account administrator = accounts.settled(Role.ADMINISTRATOR);
+        Browser browser = loggedIn(port, administrator);
+        Turn turn = turn(browser.postMultipart(TURNS, Map.of("prompt", "ответ: что на листе?"),
+                List.of(new Browser.FilePart("files", "лист.pdf", "application/pdf", pdf(29)),
+                        new Browser.FilePart("files", "снимок.jpg", "image/jpeg", jpeg()))));
+        String dialog = finished(browser, turn);
+        LoggedIn.as(administrator);
+        long sheet = draftNamed("лист.pdf");
+        String viewer = turn.page() + "&file=1";
+
+        assertThat(dialog).as("строка панели файлов — ссылка на просмотр без pane (Р7)")
+                .contains("href=\"" + turn.page().replace("&", "&amp;") + "&amp;file=1\"")
+                .contains("href=\"" + turn.page() + "&amp;file=2\"")
+                .doesNotContain("file-viewer-pages");
+
+        String page = browser.get(viewer).body();
+        assertThat(page).contains("file-viewer-pages").contains("страниц: 29")
+                .contains("<h1 id=\"viewer-title\">лист.pdf</h1>")
+                .contains("class=\"file-viewer-back\"><a href=\"" + turn.page() + "\">← К разговору</a>")
+                .as("диалог заменён просмотром").doesNotContain(FORM).doesNotContain("class=\"turns\"");
+        Matcher pages = Pattern.compile("<img src=\"(/problems/drafts/" + sheet + "/pages/(\\d+))\" loading=\"lazy\"")
+                .matcher(page.substring(page.indexOf("file-viewer-pages"), page.indexOf("</ol>", page.indexOf("file-viewer-pages"))));
+        List<Integer> numbers = pages.results().map(found -> Integer.parseInt(found.group(2))).toList();
+        assertThat(numbers).hasSize(29).isEqualTo(IntStream.rangeClosed(1, 29).boxed().toList());
+        assertThat(page).as("открытый файл отмечен в панели файлов (Р6)")
+                .containsPattern("file=1\"\\s+aria-current=\"page\"")
+                .doesNotContainPattern("file=2\"\\s+aria-current");
+
+        Browser.Page last = browser.get("/problems/drafts/" + sheet + "/pages/29");
+        assertThat(last.status()).as("страница отдаётся по одной").isEqualTo(200);
+        assertThat(browser.get(turn.page() + "&file=2").body()).contains("страниц: 1")
+                .contains("/problems/drafts/" + draftNamed("снимок.jpg") + "/pages/1\" loading=\"lazy\"");
+    }
+
+    /** Сценарии «Чужой файл» и «Номера нет в Разговоре» (design.md conversation-file-viewer, Р2). */
+    @Test
+    void foreignOrAbsentFileIsNotFound() throws IOException {
+        Browser owner = loggedIn(port, accounts.settled(Role.ADMINISTRATOR));
+        Turn turn = turn(owner.postMultipart(TURNS, Map.of("prompt", "ответ: лист"),
+                List.of(new Browser.FilePart("files", "лист.jpg", "image/jpeg", jpeg()))));
+        finished(owner, turn);
+        Browser other = loggedIn(port, accounts.settled(Role.ADMINISTRATOR));
+        Browser teacher = loggedIn(port, accounts.settled(Role.TEACHER));
+        Turn teachers = send(teacher, "ответ учителю");
+        finished(teacher, teachers);
+
+        assertThat(owner.get(turn.page() + "&file=1").status()).isEqualTo(200);
+        assertThat(other.get(turn.page() + "&file=1").status()).as("чужой Разговор").isEqualTo(404);
+        assertThat(owner.get(turn.page() + "&file=2").status()).as("номера нет в Разговоре").isEqualTo(404);
+        assertThat(owner.get(turn.page() + "&file=0").status()).as("не положительный номер").isEqualTo(404);
+        assertThat(owner.get(Addresses.ASSISTANT + "?file=1").status()).as("без Разговора").isEqualTo(404);
+        assertThat(teacher.get(teachers.page() + "&file=1").status()).as("у Учителя файлов нет").isEqualTo(404);
+    }
+
+    /** Пока идёт Реплика, просмотр не перечитывает себя (design.md conversation-file-viewer, Р5). */
+    @Test
+    void viewerDoesNotRefreshItselfWhileTheTurnRuns() throws IOException {
+        Browser browser = loggedIn(port, accounts.settled(Role.ADMINISTRATOR));
+        Turn running = turn(browser.postMultipart(TURNS, Map.of("prompt", "зависание"),
+                List.of(new Browser.FilePart("files", "лист.jpg", "image/jpeg", jpeg()))));
+
+        assertThat(browser.get(running.page()).body()).contains(REFRESH);
+        assertThat(browser.get(running.page() + "&file=1").body()).contains("file-viewer-pages")
+                .doesNotContain(REFRESH);
+
+        browser.postForm(TURNS + "/" + running.id() + "/stop", Map.of());
+        finished(browser, running);
+    }
+
     /** Сценарий «Неподходящий файл»: отказ называет файл, черновиков нет, текст на месте. */
     @Test
     void unsuitableFileRefusesTheWholeRequest() throws IOException {
@@ -627,5 +708,17 @@ class AssistantPageTest extends IntegrationTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB), "jpg", out);
         return out.toByteArray();
+    }
+
+    /** PDF с этим числом пустых страниц A4. */
+    private static byte[] pdf(int pages) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            for (int page = 0; page < pages; page++) {
+                document.addPage(new PDPage(PDRectangle.A4));
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
     }
 }

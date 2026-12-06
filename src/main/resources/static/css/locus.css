@@ -852,6 +852,22 @@ ol.assembly { margin: 0.35rem 0 1rem; padding-left: 1.5rem; }
 }
 .conversation-file > img { flex: 0 0 4.5rem; width: 4.5rem; height: auto; border: 1px solid var(--border); background: #fff; }
 .conversation-file-name { display: grid; gap: 0.1rem; min-width: 0; overflow-wrap: anywhere; }
+/* Строка файла — ссылка на его просмотр (conversation-file-viewer, Р1, Р6). */
+a.conversation-file { color: inherit; text-decoration: none; }
+a.conversation-file:hover { border-color: var(--muted); }
+a.conversation-file[aria-current="page"] { border-color: var(--personal); box-shadow: inset 3px 0 0 var(--personal); }
+/* Просмотр файла Разговора: все страницы столбцом. Место под незагруженную
+   страницу — лист A4, иначе нулевая высота поставила бы все страницы у края
+   видимой области и отложенная загрузка взяла бы их разом (Р4, ADR-0074);
+   загруженная берёт свои пропорции. Возврат виден на любой ширине (Р6). */
+.file-viewer > h1 { margin: 0 0 0.25rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+.file-viewer-back { margin: 0 0 0.75rem; font-size: 0.92rem; }
+.file-viewer-back a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.file-viewer-pages { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.75rem; }
+.file-viewer-pages img {
+    display: block; width: 100%; height: auto; aspect-ratio: auto 210 / 297;
+    border: 1px solid var(--border); background: #fff;
+}
 
 /* Разговор с Помощником: Реплики столбцом; запрос учителя — полосой личного,
    ответ — на поверхности. Поле запроса и всё содержимое ответа — во всю ширину
