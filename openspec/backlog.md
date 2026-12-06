@@ -156,7 +156,7 @@
 | `assistant-layout-tidy` | Т | — | — | S | нет | личное | ✅ |
 | `conversation-file-viewer` | — | — | — | M | нет | личное | ✅ |
 | `formula-page-break` | Т | — | — | S | нет | общее | построено |
-| `intake-skill-teacher-remarks` | Д | — | — | S | нет | не затрагивает | |
+| `intake-skill-teacher-remarks` | Д | — | — | S | нет | не затрагивает | построено |
 
 ## 4. Карточки
 
