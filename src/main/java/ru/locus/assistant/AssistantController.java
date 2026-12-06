@@ -68,8 +68,11 @@ public class AssistantController {
                            String total) {
     }
 
-    /** Прежний Разговор в списке: когда говорили последний раз — в зоне часов приложения. */
-    public record EarlierConversation(ConversationSummary summary, LocalDateTime lastTurnAt) {
+    /**
+     * Разговор в списке: сколько в нём черновиков и когда говорили последний
+     * раз — в зоне часов приложения.
+     */
+    public record EarlierConversation(ConversationSummary summary, int drafts, LocalDateTime lastTurnAt) {
     }
 
     @GetMapping(Addresses.ASSISTANT)
@@ -188,7 +191,8 @@ public class AssistantController {
         boolean runningHere = running.isPresent() && shown.isPresent()
                 && running.get().conversation().equals(shown.get().id());
         model.addAttribute("availability", get ? service.availability() : service.lastAvailability());
-        model.addAttribute("awaiting", service.awaitingReview().orElse(null));
+        model.addAttribute("awaiting", shown.flatMap(conversation -> service.awaitingReview(conversation.id()))
+                .orElse(null));
         model.addAttribute("conversation", shown.orElse(null));
         model.addAttribute("turns", shown
                 .map(conversation -> service.turns(conversation.id()).stream().map(turn -> view(turn, back)).toList())
@@ -205,8 +209,8 @@ public class AssistantController {
                 : null);
         model.addAttribute("elsewhere", running.isPresent() && !runningHere ? turnAddress(running.get()) : null);
         model.addAttribute("conversations", service.conversations().stream()
-                .map(summary -> new EarlierConversation(summary,
-                        LocalDateTime.ofInstant(summary.lastTurnAt(), clock.getZone())))
+                .map(listed -> new EarlierConversation(listed.summary(), listed.drafts(),
+                        LocalDateTime.ofInstant(listed.summary().lastTurnAt(), clock.getZone())))
                 .toList());
         return "assistant/page";
     }

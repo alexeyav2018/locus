@@ -16,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.locus.user.CurrentUser;
+import ru.locus.user.Role;
 import ru.locus.user.UserId;
 
 /**
@@ -54,6 +55,7 @@ public class AssistantService {
     private final ObjectProvider<AwaitingReview> reviews;
     private final AvailabilityCheck availability;
     private final ObjectProvider<ConversationContent> contents;
+    private final ObjectProvider<ConversationFiles> files;
     private final AgentWorkspaces workspaces;
     private final AgentProperties properties;
     private final CurrentConversation currentConversation;
@@ -62,7 +64,7 @@ public class AssistantService {
             CurrentUser currentUser, TransactionTemplate transactions, Clock clock,
             ObjectProvider<TurnAttachments> attachments, ObjectProvider<AwaitingReview> reviews,
             AvailabilityCheck availability, ObjectProvider<ConversationContent> contents,
-            AgentWorkspaces workspaces, AgentProperties properties, CurrentConversation currentConversation) {
+            ObjectProvider<ConversationFiles> files, AgentWorkspaces workspaces, AgentProperties properties, CurrentConversation currentConversation) {
         this.currentConversation = currentConversation;
         this.repository = repository;
         this.runner = runner;
@@ -74,19 +76,21 @@ public class AssistantService {
         this.reviews = reviews;
         this.availability = availability;
         this.contents = contents;
+        this.files = files;
         this.workspaces = workspaces;
         this.properties = properties;
     }
 
     /**
-     * Очередь вычитки сделанного Помощником у вошедшего — ссылка на странице
-     * разговора (problem-intake, design.md, Р6); пусто — ответчика нет или
-     * вошедшему очередь не положена.
+     * Очередь вычитки сделанного Помощником в Разговоре вошедшего — ссылка
+     * на странице разговора (problem-intake, design.md, Р6;
+     * assistant-three-panes, Р6); пусто — ответчика нет или вошедшему очередь
+     * не положена.
      */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
-    public Optional<AwaitingReview.Queue> awaitingReview() {
+    public Optional<AwaitingReview.Queue> awaitingReview(AssistantConversationId conversation) {
         AwaitingReview review = reviews.getIfUnique();
-        return review == null ? Optional.empty() : review.awaiting();
+        return review == null ? Optional.empty() : review.awaiting(conversation);
     }
 
     /** Доступен ли Помощник; недоступный проверяется заново ({@link AvailabilityCheck}). */
@@ -220,10 +224,40 @@ public class AssistantService {
         return shown.flatMap(id -> repository.findConversation(owner, id));
     }
 
-    /** Прежние Разговоры вошедшего учителя, новые сверху, не больше {@link #CONVERSATIONS_SHOWN}. */
+    /**
+     * Разговоры вошедшего учителя, новые сверху, не больше
+     * {@link #CONVERSATIONS_SHOWN}, с числом черновиков каждого — одним
+     * вопросом к областям на весь список (design.md assistant-three-panes, Р5).
+     */
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
-    public List<ConversationSummary> conversations() {
-        return repository.conversationsOf(currentUser.id(), CONVERSATIONS_SHOWN);
+    public List<ListedConversation> conversations() {
+        UserId owner = currentUser.id();
+        List<ConversationSummary> summaries = repository.conversationsOf(owner, CONVERSATIONS_SHOWN);
+        List<AssistantConversationId> ids = summaries.stream().map(ConversationSummary::id).toList();
+        List<Map<AssistantConversationId, ConversationContent.Held>> answers = contents.orderedStream()
+                .map(content -> content.held(owner, ids))
+                .toList();
+        return summaries.stream()
+                .map(summary -> new ListedConversation(summary, answers.stream()
+                        .map(answer -> answer.getOrDefault(summary.id(), ConversationContent.Held.NONE))
+                        .reduce(ConversationContent.Held.NONE, ConversationContent.Held::plus)
+                        .drafts()))
+                .toList();
+    }
+
+    /**
+     * Файлы показанного Разговора вошедшего — панель файлов (design.md
+     * assistant-three-panes, Р7). Пусто — панели нет: файлы прикладывает
+     * к Реплике только Администратор, у Учителя их нет. Чужой Разговор —
+     * пустой список.
+     */
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMINISTRATOR')")
+    public Optional<List<ConversationFile>> files(AssistantConversationId conversation) {
+        if (currentUser.loggedIn().filter(user -> user.hasRole(Role.ADMINISTRATOR)).isEmpty()) {
+            return Optional.empty();
+        }
+        ConversationFiles answering = files.getIfUnique();
+        return Optional.of(answering == null ? List.of() : answering.files(currentUser.id(), conversation));
     }
 
     /**

@@ -134,12 +134,21 @@ public class ProblemDraftService {
 
     /**
      * Сколько своих черновиков во всех Разговорах — для ссылки на очередь
-     * вычитки на странице Помощника (по Разговору счёт поведёт
-     * {@code assistant-three-panes}).
+     * вычитки после ухода с последнего черновика.
      */
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public int count() {
         return drafts.findByOwner(currentUser.id(), ConversationScope.all()).size();
+    }
+
+    /**
+     * Сколько своих черновиков в одном Разговоре — для ссылки «Вычитать
+     * черновики: N» показанного Разговора (design.md assistant-three-panes, Р6).
+     * Чужой и несуществующий Разговор — ноль.
+     */
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
+    public int count(AssistantConversationId conversation) {
+        return drafts.countInConversation(currentUser.id(), conversation);
     }
 
     /** Свой черновик в области вызова; чужой, другого Разговора и несуществующий — один отказ. */

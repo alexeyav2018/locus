@@ -31,15 +31,15 @@
 
 ## 2. Данные панелей: черновики, файлы, вычитка
 
-- [ ] 2.1 `ConversationContent.held(owner, conversations)` пакетом (Р5)
+- [x] 2.1 `ConversationContent.held(owner, conversations)` пакетом (Р5)
   и ответ `ConversationDrafts` группировкой с владельцем;
   `AssistantService.conversations()` отдаёт число черновиков.
-- [ ] 2.2 `AwaitingReview.awaiting(conversation)` (Р6) и ответ
+- [x] 2.2 `AwaitingReview.awaiting(conversation)` (Р6) и ответ
   `ProblemDraftQueue` с адресом отбора по Разговору и числом его
   черновиков.
-- [ ] 2.3 `ConversationFiles` и `ConversationFile` (Р7), ответчик в области
+- [x] 2.3 `ConversationFiles` и `ConversationFile` (Р7), ответчик в области
   Задач с владельцем, по номеру файла.
-- [ ] 2.4 Тесты изоляции: число черновиков и файлы чужого Разговора —
+- [x] 2.4 Тесты изоляции: число черновиков и файлы чужого Разговора —
   пусто/ноль; «Вычитать черновики» считает только показанный Разговор
   своего учителя.
 

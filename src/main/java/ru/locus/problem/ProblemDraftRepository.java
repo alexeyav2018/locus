@@ -5,8 +5,12 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.OptionalLong;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -163,6 +167,28 @@ public class ProblemDraftRepository {
                 .params(owner.value(), conversation.value())
                 .query(Integer.class)
                 .single();
+    }
+
+    /**
+     * Число Черновиков Задачи в каждом из Разговоров владельца — одним
+     * запросом группировкой; Разговора без черновиков и чужого в ответе нет.
+     */
+    public Map<AssistantConversationId, Integer> countByConversation(UserId owner,
+            Collection<AssistantConversationId> conversations) {
+        if (conversations.isEmpty()) {
+            return Map.of();
+        }
+        List<Object> params = new ArrayList<>();
+        params.add(owner.value());
+        conversations.forEach(id -> params.add(id.value()));
+        return database.sql("select conversation_id, count(*) as drafts from problem_draft where user_id = ?"
+                        + " and conversation_id in (" + String.join(", ", Collections.nCopies(conversations.size(), "?"))
+                        + ") group by conversation_id")
+                .params(params)
+                .query((rs, rowNum) -> Map.entry(new AssistantConversationId(rs.getLong("conversation_id")),
+                        rs.getInt("drafts")))
+                .list().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /**
