@@ -150,7 +150,7 @@
 | `claude-md-slim` | Т | `serena-guard` | — | M | нет | не затрагивает | ✅ |
 | `numberline-tiers` | — | `figure-number-line` | — | M | нет | общее | построено |
 | `conversation-owns-drafts` | — | — | — | L | **да** | личное | ✅ |
-| `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | |
+| `conversation-files` | — | `conversation-owns-drafts` | — | M | нет | личное | ✅ |
 | `assistant-three-panes` | — | `conversation-owns-drafts` | — | M | нет | личное | |
 | `figure-graph` | — | `figure-number-line` | — | L | нет | общее | |
 
@@ -4865,6 +4865,10 @@ Code получает его целиком. Около 740 строк свер�
 ---
 
 ### `conversation-files` · M · не ломает
+
+> ✅ Выполнено 06.12.2026, версия 3.51.0. Change:
+> [2026-12-06-conversation-files](changes/archive/2026-12-06-conversation-files/).
+> Признак готовности закрыт тестами: шесть файлов — номера 1–6, следующая Реплика — 7, новый Разговор — 1; запрос называет файл номером и именем; браузерный тест — вставка картинки вне поля кладёт её в набор.
 
 **Зачем.** Учитель прикладывает к листу больше четырёх снимков
 и ссылается на них в следующих Репликах: «в файле 1 прочитай…».
